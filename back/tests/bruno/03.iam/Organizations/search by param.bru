@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{host.iam}}/api/{{version}}/iam/organizations/?pageNumber=1&pageSize=25&isActive=false
+  url: {{host.iam}}/api/{{version}}/iam/organizations/?pageNumber=1&pageSize=25&isActive=false&LanguageCode=en-US
   body: none
   auth: bearer
 }
@@ -14,6 +14,7 @@ params:query {
   pageNumber: 1
   pageSize: 25
   isActive: false
+  LanguageCode: en-US
   ~type: 1
   ~code: sa
   ~name: sa

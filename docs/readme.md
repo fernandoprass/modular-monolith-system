@@ -32,6 +32,7 @@ The files are grouped by prefix:
 
 | File | Description |
 | :--- | :--- |
+| [01.Shared.lookups.md](01.Shared.lookups.md) | Lookup decisions, type settings, translations, metadata, API contracts, frontend guidance, and seed definitions. |
 | `01.shared.entities.md` | Explains Shared base entities, audited entities, parameters, parameter overrides, and parameter relationships. |
 | `01.shared.enums.md` | Explains Shared enums such as parameter type, override type, audit privacy level, and system log status/level. |
 | `01.shared.exception-handling.md` | Explains shared API exception responses, system log publishing, request metadata, and retention policies. |
