@@ -17,8 +17,8 @@ internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRe
       var normalizedType = type.Trim().ToLowerInvariant();
       return await dbContext.LookupTypes.AsNoTracking()
          .Where(x => x.Type == normalizedType)
-         .Select(x => new LookupTypeDto(x.Type, x.AllowTenantEdit, x.CodeFormat,
-            x.CodeMaxLength, x.CodePaddingWidth, x.CodeGenerationMode))
+         .Select(x => new LookupTypeDto(x.Type, x.ParentType, x.AllowTenantEdit, x.CodeFormat,
+            x.CodeMaxLength, x.CodePaddingWidth, x.PadCodeWithZeros, x.CodeGenerationMode, x.MetadataSchema, x.SortedBy, x.ShowCode))
          .SingleOrDefaultAsync(cancellationToken);
    }
 
@@ -71,7 +71,7 @@ internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRe
          .Skip(checked((request.PageNumber - 1) * pageSize)).Take(pageSize)
          .Select(x => new
          {
-            x.Id, x.Type, x.Code, x.IsActive, x.ParentId, x.OrganizationId,
+            x.Id, x.Type, x.Code, x.IsActive, x.ParentId, x.OrganizationId, x.Metadata,
             Translation = x.Translations.Where(t => t.IsActive &&
                (t.LanguageCode == language || t.LanguageCode == SharedConst.System.DefaultLanguage))
                .OrderByDescending(t => t.LanguageCode == language).FirstOrDefault()
@@ -79,7 +79,7 @@ internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRe
          .Select(x => new LookupLiteDto(x.Id, x.Type, x.Code, x.IsActive, x.ParentId, x.OrganizationId,
             x.Translation == null ? x.Code : x.Translation.Value,
             x.Translation == null ? null : x.Translation.Description,
-            x.Translation == null ? null : x.Translation.LanguageCode))
+            x.Translation == null ? null : x.Translation.LanguageCode, x.Metadata))
          .ToListAsync(cancellationToken);
       return new(items, request.PageNumber, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
    }

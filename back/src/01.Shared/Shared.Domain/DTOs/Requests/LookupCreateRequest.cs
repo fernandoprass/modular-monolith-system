@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Shared.Domain.DTOs.Requests;
 
 public record LookupCreateRequest(
@@ -5,4 +7,5 @@ public record LookupCreateRequest(
    Guid? ParentId,
    Guid? OrganizationId,
    bool IsActive,
-   IReadOnlyList<LookupTranslationRequest> Translations);
+   IReadOnlyList<LookupTranslationRequest> Translations,
+   JsonDocument? Metadata = null);

@@ -40,6 +40,9 @@ internal class LookupService(
          var validation = validator.ValidateCreate(request);
          if (validation.HasError) return Result<LookupDto>.Failure(validation.Messages);
          await using var transaction = await repository.BeginWriteAsync(ct);
+         request = request with { Translations = await FormatCodesAsync(request.Type, request.Translations, ct) };
+         validation = validator.ValidateCreate(request);
+         if (validation.HasError) return Result<LookupDto>.Failure(validation.Messages);
          validation = await ValidateRelationsAsync(null, request.Type, request.ParentId, request.OrganizationId, request.Translations, ct);
          if (validation.HasError) 
          {
@@ -62,6 +65,9 @@ internal class LookupService(
       if (lookup == null) return Result.Failure(new NotFoundError(SharedConst.Entity.Lookup));
       return await ExecuteIfUserOwnsAsync(lookup.OrganizationId, async ct =>
       {
+         request = request with { Translations = await FormatCodesAsync(lookup.Type, request.Translations, ct) };
+         var formattedValidation = validator.ValidateUpdate(request);
+         if (formattedValidation.HasError) return Result.Failure(formattedValidation.Messages);
          var relations = await ValidateRelationsAsync(id, lookup.Type, request.ParentId, lookup.OrganizationId, request.Translations, ct);
          if (relations.HasError) 
          {
@@ -92,6 +98,18 @@ internal class LookupService(
          await auditLogger.LogAsync(lookup, SharedConst.Logger.Action.Delete, ct);
          return Result.Success();
       }, cancellationToken);
+   }
+
+   private async Task<IReadOnlyList<LookupTranslationRequest>> FormatCodesAsync(
+      string type, IReadOnlyList<LookupTranslationRequest> translations, CancellationToken cancellationToken = default)
+   {
+      var definition = await queryRepository.GetTypeAsync(type, cancellationToken);
+      if (definition == null) return translations;
+
+      return translations.Select(t => t with
+      {
+         Code = LookupCodeFormatter.Format(t.Code, definition.CodeFormat, definition.PadCodeWithZeros, definition.CodePaddingWidth)
+      }).ToList();
    }
 
    private async Task<Result> ValidateRelationsAsync(Guid? id, string type, Guid? parentId, Guid? organizationId,

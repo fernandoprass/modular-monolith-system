@@ -146,6 +146,9 @@ public static partial class SharedConst
 
    public static class Lookup
    {
+      public const string Country = "country";
+      public const string CountrySubdivision = "country-subdivision";
+
       public const int TypeMaxLength = 100;
       public const int CodeMaxLength = 100;
       public const int ValueMaxLength = 500;
