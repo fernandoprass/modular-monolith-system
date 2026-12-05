@@ -1,16 +1,19 @@
 meta {
   name: update translations
   type: http
-  seq: 4
+  seq: 2
 }
+
 put {
   url: {{host.shared}}/api/{{version}}/shared/lookups/{{lookupId}}
   body: json
   auth: bearer
 }
+
 auth:bearer {
   token: {{token}}
 }
+
 body:json {
   {
     "parentId": null,

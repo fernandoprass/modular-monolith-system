@@ -12,7 +12,8 @@ internal class LookupTypeConfiguration : IEntityTypeConfiguration<LookupType>
    {
       builder.HasKey(x => x.Type);
       builder.Property(x => x.MetadataSchema).HasColumnType("jsonb");
-      builder.Property(x => x.SortedBy).IsRequired().HasDefaultValue(LookupSortBy.Code);
+      builder.Property(x => x.SortedBy).IsRequired()
+         .HasDefaultValue(LookupSortBy.Code).HasSentinel(LookupSortBy.Code);
       builder.Property(x => x.ShowCode).IsRequired().HasDefaultValue(false);
       builder.Property(x => x.Type).IsRequired().HasMaxLength(SharedConst.Lookup.TypeMaxLength).ValueGeneratedNever();
       builder.Property(x => x.ParentType).HasMaxLength(SharedConst.Lookup.TypeMaxLength);

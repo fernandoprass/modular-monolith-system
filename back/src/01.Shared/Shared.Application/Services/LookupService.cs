@@ -15,6 +15,38 @@ internal class LookupService(
    ILookupValidator validator, IUserContext userContext, IEventPublisher eventPublisher,
    LookupAuditLogger auditLogger) : BaseService(userContext, eventPublisher), ILookupService
 {
+   public async Task<Result<LookupItemsResponse>> GetItemsAsync(LookupItemsRequest request, CancellationToken cancellationToken = default)
+   {
+      var validation = validator.ValidateItems(request);
+      if (validation.HasError) return Result<LookupItemsResponse>.Failure(validation.Messages);
+
+      var normalized = request with
+      {
+         Type = request.Type.Trim().ToLowerInvariant(),
+         LanguageCode = LanguageOptions.Normalize(request.LanguageCode ?? _userContext.Language),
+         Search = request.Search?.Trim(),
+         Take = Math.Min(request.Take, SharedConst.Pagination.MaxPageSize)
+      };
+      var type = await queryRepository.GetTypeAsync(normalized.Type, cancellationToken);
+      if (type == null)
+         return Result<LookupItemsResponse>.Failure(new NotFoundError(nameof(LookupType)));
+
+      LookupParentDto? parent = null;
+      if (normalized.ParentId.HasValue)
+      {
+         var lookup = await queryRepository.GetByIdAsync(normalized.ParentId.Value, _userContext.OrganizationId, cancellationToken);
+         if (lookup == null || lookup.Type != type.ParentType)
+            return Result<LookupItemsResponse>.Failure(new LookupInvalidParentError());
+         var translation = lookup.Translations.Where(t => t.IsActive &&
+               (t.LanguageCode == normalized.LanguageCode || t.LanguageCode == SharedConst.System.DefaultLanguage))
+            .OrderByDescending(t => t.LanguageCode == normalized.LanguageCode).FirstOrDefault();
+         parent = new(lookup.Id, lookup.Code, translation?.Value ?? lookup.Code, lookup.Type);
+      }
+
+      var items = await queryRepository.GetItemsAsync(normalized, _userContext.OrganizationId, type.SortedBy, cancellationToken);
+      return Result<LookupItemsResponse>.Success(new(type, normalized.LanguageCode, parent, items));
+   }
+
    public async Task<Result<LookupDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
       var lookup = await queryRepository.GetByIdAsync(id, _userContext.OrganizationId, cancellationToken);

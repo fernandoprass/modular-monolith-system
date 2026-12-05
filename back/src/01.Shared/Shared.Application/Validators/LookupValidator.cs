@@ -9,6 +9,18 @@ namespace Shared.Application.Validators;
 
 internal class LookupValidator : ILookupValidator
 {
+   public Result ValidateItems(LookupItemsRequest request)
+   {
+      var validator = new FluentValidator<LookupItemsRequest>()
+         .RuleFor(x => x.Type).IsRequired().MaxLength(SharedConst.Lookup.TypeMaxLength)
+         .RuleFor(x => x.Take).IsGreaterThan(0);
+      if (!validator.Validate(request)) return Result.Failure(validator.Messages);
+      if (request.ParentId == Guid.Empty) return Result.Failure(new LookupInvalidParentError());
+      if (request.LanguageCode != null && !LanguageOptions.IsSupported(request.LanguageCode))
+         return Result.Failure(new InvalidLanguageError(request.LanguageCode));
+      return Result.Success();
+   }
+
    public Result ValidateCreate(LookupCreateRequest request)
    {
       var validator = new FluentValidator<LookupCreateRequest>()

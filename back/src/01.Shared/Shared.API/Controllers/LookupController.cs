@@ -13,6 +13,11 @@ namespace Shared.API.Controllers;
 [Route("api/v{version:apiVersion}/shared/lookups")]
 public class LookupController(ILookupService service, IUserContext userContext) : BaseController(userContext)
 {
+   [HttpGet("items")]
+   [RequirePermission(SharedPermission.Lookups.Read)]
+   public async Task<IActionResult> GetItems([FromQuery] LookupItemsRequest request, CancellationToken cancellationToken = default) =>
+      OkOrNotFound(await service.GetItemsAsync(request, cancellationToken));
+
    [HttpGet]
    [RequirePermission(SharedPermission.Lookups.Read)]
    public async Task<IActionResult> Get([FromQuery] LookupSearchRequest request, CancellationToken cancellationToken = default) =>

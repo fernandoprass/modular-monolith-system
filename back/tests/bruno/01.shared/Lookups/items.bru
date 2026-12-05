@@ -1,0 +1,25 @@
+meta {
+  name: items
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{host.shared}}/api/{{version}}/shared/lookups/items?type=country&languageCode=en-US&take=25
+  body: none
+  auth: bearer
+}
+
+params:query {
+  type: country
+  languageCode: en-US
+  take: 25
+  ~parentId: 
+  ~search: bra
+  ~selectedId: 
+  ~includeInactive: false
+}
+
+auth:bearer {
+  token: {{token}}
+}

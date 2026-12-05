@@ -9,6 +9,47 @@ namespace Shared.Infrastructure.QueryRepositories;
 
 internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRepository
 {
+   public async Task<IReadOnlyList<LookupItemDto>> GetItemsAsync(LookupItemsRequest request, Guid organizationId,
+      Shared.Domain.Enums.LookupSortBy sortedBy, CancellationToken cancellationToken = default)
+   {
+      var language = LanguageOptions.Normalize(request.LanguageCode ?? SharedConst.System.DefaultLanguage);
+      var type = request.Type.Trim().ToLowerInvariant();
+      var query = dbContext.Lookups.AsNoTracking()
+         .Where(x => x.Type == type && (x.OrganizationId == null || x.OrganizationId == organizationId));
+      if (request.ParentId.HasValue) query = query.Where(x => x.ParentId == request.ParentId);
+
+      var localized = query.Select(x => new
+      {
+         x.Id, x.Code, x.IsActive,
+         Value = x.Translations.Where(t => t.IsActive &&
+               (t.LanguageCode == language || t.LanguageCode == SharedConst.System.DefaultLanguage))
+            .OrderByDescending(t => t.LanguageCode == language)
+            .Select(t => t.Value).FirstOrDefault() ?? x.Code
+      });
+      var matches = localized.Where(x => request.IncludeInactive || x.IsActive);
+      if (!string.IsNullOrWhiteSpace(request.Search))
+      {
+         var pattern = "%" + EscapeLike(request.Search.Trim()) + "%";
+         matches = matches.Where(x => EF.Functions.ILike(x.Code, pattern, "\\") || EF.Functions.ILike(x.Value, pattern, "\\"));
+      }
+
+      var ordered = sortedBy == Shared.Domain.Enums.LookupSortBy.Value
+         ? matches.OrderBy(x => x.Value).ThenBy(x => x.Code).ThenBy(x => x.Id)
+         : matches.OrderBy(x => x.Code).ThenBy(x => x.Id);
+      var items = await ordered.Take(Math.Min(request.Take, SharedConst.Pagination.MaxPageSize))
+         .Select(x => new LookupItemDto(x.Id, x.Code, x.Value, x.IsActive)).ToListAsync(cancellationToken);
+
+      // Preserve the saved selection, including inactive items, without widening tenant/type/parent scope.
+      if (request.SelectedId.HasValue && items.All(x => x.Id != request.SelectedId.Value))
+      {
+         var selected = await localized.Where(x => x.Id == request.SelectedId.Value)
+            .Select(x => new LookupItemDto(x.Id, x.Code, x.Value, x.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+         if (selected != null) items.Add(selected);
+      }
+      return items;
+   }
+
    public async Task<LookupTypeDto?> GetTypeAsync(string type, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
