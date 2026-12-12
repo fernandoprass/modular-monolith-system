@@ -42,6 +42,7 @@ export const InputSelect: React.FC<{
   disabled?: boolean;
   className?: string;
   searchValue?: string;
+  loading?: boolean;
   onSearchChange?: (v: string) => void;
   style?: React.CSSProperties;
   children: (v: InputSelectProvided) => React.ReactNode;
@@ -54,6 +55,7 @@ export const InputSelect: React.FC<{
   disabled = false,
   className,
   searchValue,
+  loading = false,
   onSearchChange,
   children,
   ...restProps
@@ -107,7 +109,8 @@ export const InputSelect: React.FC<{
             placeholder={t('common.actions.lookupSearch')}
             value={searchValue}
           />
-          <CommandList className="max-h-[unset] overflow-y-hidden">
+          <CommandList aria-busy={loading} className="max-h-[unset] overflow-y-hidden">
+            {loading ? <div role="status" className="py-6 text-center text-sm">{t('common.states.loading')}</div> : <>
             <CommandEmpty>{t('common.messages.lookup.empty')}</CommandEmpty>
             <CommandGroup className="max-h-[16rem] min-h-[10rem] overflow-y-auto">
               {options.map((option) => {
@@ -134,6 +137,7 @@ export const InputSelect: React.FC<{
                 );
               })}
             </CommandGroup>
+            </>}
           </CommandList>
         </Command>
       </PopoverContent>
@@ -144,7 +148,7 @@ InputSelect.displayName = "InputSelect";
 
 export const InputSelectTrigger = React.forwardRef<
   HTMLButtonElement,
-  InputSelectProvided & Pick<React.ComponentProps<"button">, "id" | "aria-invalid" | "aria-describedby" | "onBlur"> & {
+  InputSelectProvided & Pick<React.ComponentProps<"button">, "id" | "aria-invalid" | "aria-describedby" | "aria-label" | "onBlur"> & {
     className?: string;
     children?: (v: SelectOption) => React.ReactNode;
     style?: React.CSSProperties;
@@ -165,6 +169,7 @@ export const InputSelectTrigger = React.forwardRef<
       id,
       'aria-invalid': ariaInvalid,
       'aria-describedby': ariaDescribedBy,
+      'aria-label': ariaLabel,
       onBlur,
     },
     ref,
@@ -178,6 +183,7 @@ export const InputSelectTrigger = React.forwardRef<
         id={id}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
+        aria-label={ariaLabel}
         onBlur={onBlur}
         ref={ref}
         onClick={onTogglePopover}

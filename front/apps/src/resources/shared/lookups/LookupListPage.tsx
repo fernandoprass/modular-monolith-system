@@ -1,11 +1,12 @@
 import type { SortingState } from '@tanstack/react-table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslate } from '../../../app/i18n/i18n'
 import { APP_ROUTES } from '../../../app/routes'
 import { useAuth, useNotifyError } from '../../../auth/AuthProvider'
 import { DataTable } from '../../../components/ui/data-table'
+import { Button } from '../../../components/ui/button'
 import { DataTablePagination } from '../../../components/ui/data-table-pagination'
 import { FilterToolbar } from '../../../components/ui/filter-toolbar'
 import { Field, FieldLabel } from '../../../components/ui/form'
@@ -38,6 +39,10 @@ export function LookupListPage() {
 }
 
 function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage: LanguageCode; isSystemAdmin: boolean }) {
+  const navigate = useNavigate()
+  const { permissions, user } = useAuth()
+  const organizationId = user?.organizationId
+  const canUpdate = hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.update)
   const t = useTranslate()
   const notifyError = useNotifyError()
   const emptySearch = useMemo(() => ({ ...EMPTY_LOOKUP_SEARCH, languageCode: defaultLanguage }), [defaultLanguage])
@@ -48,7 +53,9 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
   const [isLoading, setIsLoading] = useState(false)
   const [sorting, setSorting] = useState<SortingState>([])
   const { control, handleSubmit, register, reset } = useForm<LookupSearchForm>({ defaultValues: emptySearch })
-  const columns = useMemo(() => createLookupTableColumns(t), [t])
+  const columns = useMemo(() => createLookupTableColumns(t,
+    lookup => isSystemAdmin || (canUpdate && lookup.organizationId !== null && lookup.organizationId === organizationId),
+    lookup => navigate(APP_ROUTES.lookupEdit(lookup.id))), [t, isSystemAdmin, canUpdate, organizationId, navigate])
 
   const loadLookups = useCallback(async (isCurrent: () => boolean) => {
     setIsLoading(true)
@@ -89,7 +96,10 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
 
   return (
     <main className="page">
-      <div className="page-header"><h1 className="page-title">{t('features.shared.labels.lookups')}</h1></div>
+      <div className="page-header"><h1 className="page-title">{t('features.shared.labels.lookups')}</h1>
+        {(isSystemAdmin || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.create)) &&
+          <Button onClick={() => navigate(APP_ROUTES.lookupCreate)}>{t('common.actions.create')}</Button>}
+      </div>
       <FilterToolbar onReset={handleReset} onSubmit={handleSubmit(handleSearch)}>
         {isSystemAdmin && <Controller control={control} name="type" render={({ field }) => (
           <Field>

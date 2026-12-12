@@ -7,6 +7,8 @@ export const APP_ROUTES = {
   emails: '/emails',
   login: '/login',
   lookups: '/lookups',
+  lookupCreate: '/lookups/create',
+  lookupEdit: (id: string) => `/lookups/${id}`,
   notifications: '/notifications',
   organizationEdit: (id: string) => `/organizations/${id}`,
   organizationProfile: '/organization-profile',

@@ -3,7 +3,7 @@
 // 01. Shared
 export const LOOKUP_TYPE_ENUM = {
   country: 'Country',
-  state: 'State',
+  countrySubdivision: 'Country subdivision',
 } as const
 
 export const AUDIT_PRIVACY_LEVEL_ENUM = {

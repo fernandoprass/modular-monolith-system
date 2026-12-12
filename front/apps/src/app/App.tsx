@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import { AuthProvider, useAuth } from '../auth/AuthProvider'
 import { LookupListPage } from '../resources/shared/lookups/LookupListPage'
+import { LookupEditPage } from '../resources/shared/lookups/LookupEditPage'
 import { LoginPage } from '../auth/LoginPage'
 import { EmailCreatePage } from '../resources/courier/emails/EmailCreatePage'
 import { EmailListPage } from '../resources/courier/emails/EmailListPage'
@@ -47,6 +48,8 @@ function App() {
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
                 <Route path={APP_ROUTES.lookups.slice(1)} element={<LookupListPage />} />
+                <Route path="lookups/:id" element={<LookupEditPage />} />
+                <Route path={APP_ROUTES.lookupCreate.slice(1)} element={<LookupEditPage />} />
                 <Route path={APP_ROUTES.organizationProfile.slice(1)} element={<OrganizationProfilePage />} />
                 <Route path={APP_ROUTES.organizationSettings.slice(1)} element={<ParameterSettingsPage owner="organization" />} />
                 <Route path={APP_ROUTES.organizations.slice(1)} element={<OrganizationListPage />} />

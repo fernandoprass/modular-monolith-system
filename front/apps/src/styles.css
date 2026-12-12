@@ -1085,6 +1085,20 @@ h2 {
   gap: 10px;
 }
 
+.lookup-edit-fields {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.lookup-translation-dialog-body {
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+}
+
 .section-header {
   display: flex;
   align-items: center;

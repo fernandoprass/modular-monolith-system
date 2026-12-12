@@ -1,6 +1,8 @@
 export const API_PATHS = {
   shared: {
     lookups: {
+      byId: (id: string) => `/api/v1/shared/lookups/${encodeURIComponent(id)}`,
+      items: '/api/v1/shared/lookups/items',
       list: '/api/v1/shared/lookups',
     },
   },

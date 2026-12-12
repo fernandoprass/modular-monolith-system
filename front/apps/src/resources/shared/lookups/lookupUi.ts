@@ -3,13 +3,13 @@ import { LOOKUP_TYPE_ENUM, type LookupType } from './lookupTypes'
 
 export const LOOKUP_TYPE_ENUM_KEYS: Record<LookupType, PlainTranslationKey> = {
   [LOOKUP_TYPE_ENUM.country]: 'features.shared.enums.lookupType.country',
-  [LOOKUP_TYPE_ENUM.state]: 'features.shared.enums.lookupType.state',
+  [LOOKUP_TYPE_ENUM.countrySubdivision]: 'features.shared.enums.lookupType.countrySubdivision',
 }
 
 export function getLookupTypeEnum(value: string, t: Translate): string {
   switch (value) {
     case LOOKUP_TYPE_ENUM.country: return t(LOOKUP_TYPE_ENUM_KEYS.country)
-    case LOOKUP_TYPE_ENUM.state: return t(LOOKUP_TYPE_ENUM_KEYS.state)
+    case LOOKUP_TYPE_ENUM.countrySubdivision: return t(LOOKUP_TYPE_ENUM_KEYS[LOOKUP_TYPE_ENUM.countrySubdivision])
     default: return value
   }
 }
