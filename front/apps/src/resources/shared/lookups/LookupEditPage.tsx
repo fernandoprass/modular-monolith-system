@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useTranslate } from '../../../app/i18n/i18n'
 import { APP_ROUTES } from '../../../app/routes'
 import { useToast } from '../../../app/ToastProvider'
@@ -22,11 +23,11 @@ import { LANGUAGE_OPTIONS } from '../../../shared/languages'
 import { hasPermissionCode } from '../../../shared/permissions'
 import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
 import { createValidationErrorMap } from '../../../shared/validation'
-import { createLookup, getLookup, getLookupItems, updateLookup } from './lookupApi'
+import { createLookup, getLookup, getLookupItems, getLookupTypes, updateLookup } from './lookupApi'
 import { createLookupEditorSchema, toLookupCreateRequest, toLookupForm, toLookupUpdateRequest, type LookupEditorForm, type LookupTranslationForm } from './lookupForm'
 import { LookupSelect } from './LookupSelect'
 import { LookupTranslationDialog } from './LookupTranslationDialog'
-import { LOOKUP_TYPE_ENUM, type LookupDto, type LookupTypeDto } from './lookupTypes'
+import { type LookupDto, type LookupTypeDto } from './lookupTypes'
 import { getLookupTypeEnum } from './lookupUi'
 
 export function LookupEditPage() {
@@ -51,8 +52,8 @@ function LookupCreateLoader() {
     let cancelled = false
     async function load() {
       try {
-        const results = await Promise.all(Object.values(LOOKUP_TYPE_ENUM).map(type => getLookupItems({ type, take: 1 })))
-        if (!cancelled) setTypes(results.map(result => result.type))
+        const results = await getLookupTypes()
+        if (!cancelled) setTypes(results)
       } catch (error) {
         if (!cancelled) { setFailed(true); notifyError(error, t('common.messages.errors.generic')) }
       }
@@ -112,6 +113,7 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
     resolver: zodResolver(createLookupEditorSchema(t, types.filter(item => item.parentType).map(item => item.type)), { error: createValidationErrorMap(t) }) })
   const selectedType = useWatch({ control: form.control, name: 'type' })
   const type = types.find(item => item.type === selectedType)!
+  const organizationId = useWatch({ control: form.control, name: 'organizationId' })
   const translations = useWatch({ control: form.control, name: 'translations' })
   const [editing, setEditing] = useState<LookupTranslationForm | null | undefined>(undefined)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -119,18 +121,20 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
   const [discard, setDiscard] = useState(false)
   const { isDirty, isSubmitting } = form.formState
 
-  // Protect refresh/close and ordinary in-app links without changing the app's router.
+  const [saved, setSaved] = useState(false)
+  const blocker = useBlocker(isDirty && !saved)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm(t('features.shared.messages.discard'))) blocker.proceed()
+    else blocker.reset()
+  }, [blocker, t])
+
+  // Router blocker covers Back/Forward, links and programmatic navigation.
   useEffect(() => {
     if (!isDirty) return
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
-    const leaveLink = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest('a') : null
-      if (!link || link.target === '_blank' || link.href === window.location.href || event.ctrlKey || event.metaKey) return
-      if (!window.confirm(t('features.shared.messages.discard'))) { event.preventDefault(); event.stopPropagation() }
-    }
     window.addEventListener('beforeunload', beforeUnload)
-    document.addEventListener('click', leaveLink, true)
-    return () => { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('click', leaveLink, true) }
+    return () => window.removeEventListener('beforeunload', beforeUnload)
   }, [isDirty, t])
 
   function applyTranslation(value: LookupTranslationForm) {
@@ -152,7 +156,7 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
       const created = isCreate ? await createLookup(toLookupCreateRequest({ ...value,
         organizationId: user?.isSystemAdmin ? value.organizationId : user?.organizationId ?? '' })) : null
       const message = created ? created.message : await updateLookup(lookup!.id, toLookupUpdateRequest(value, lookup!))
-      form.reset(value)
+      flushSync(() => { setSaved(true); form.reset(value) })
       showSuccess(message || t('features.shared.messages.saved'))
       navigate(created && (user?.isSystemAdmin || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.update))
         ? APP_ROUTES.lookupEdit(created.data.id) : APP_ROUTES.lookups)
@@ -209,7 +213,7 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
           {type.parentType && <Controller control={form.control} name="parentId" render={({ field }) =>
             <Field data-invalid={!!form.formState.errors.parentId}>
               <FieldLabel htmlFor="lookup-parent">{t('features.shared.labels.parent')}</FieldLabel>
-              <LookupSelect id="lookup-parent" type={type.parentType!} value={field.value} onValueChange={field.onChange}
+              <LookupSelect id="lookup-parent" type={type.parentType!} organizationId={organizationId || undefined} value={field.value} onValueChange={field.onChange}
                 onBlur={field.onBlur} ref={field.ref} clearable includeInactive disabled={isSubmitting}
                 aria-invalid={!!form.formState.errors.parentId} aria-describedby="lookup-parent-error" />
               <FieldError id="lookup-parent-error">{form.formState.errors.parentId?.message}</FieldError>
@@ -241,7 +245,10 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
         setRemoving(null)
       }}>{t('features.shared.messages.removeTranslation')}</ConfirmDialog>
     <ConfirmDialog open={discard} onOpenChange={setDiscard} title={t('common.actions.cancel')} backLabel={t('common.actions.cancel')}
-      cancelText={t('common.actions.back')} confirmText={t('common.actions.cancel')} onConfirm={() => navigate(APP_ROUTES.lookups)}>
+      cancelText={t('common.actions.back')} confirmText={t('common.actions.cancel')} onConfirm={() => {
+        flushSync(() => setSaved(true))
+        navigate(APP_ROUTES.lookups)
+      }}>
       {t('features.shared.messages.discard')}
     </ConfirmDialog>
   </main>

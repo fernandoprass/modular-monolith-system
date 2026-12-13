@@ -15,7 +15,7 @@ after(async () => {
   globalThis.fetch = originalFetch
 })
 const { tokenStorage } = await server.ssrLoadModule('/src/auth/tokenStorage.ts')
-const { getLookups, getLookupItems, getLookup, updateLookup, createLookup } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupApi.ts')
+const { getLookups, getLookupItems, getLookup, updateLookup, createLookup, getLookupTypes } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupApi.ts')
 const { toLookupForm, toLookupUpdateRequest, createLookupFormSchema, createLookupEditorSchema, toLookupCreateRequest } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupForm.ts')
 const { createTranslate } = await server.ssrLoadModule('/src/app/i18n/i18n.ts')
 const { LookupListPage } = await server.ssrLoadModule('/src/resources/shared/lookups/LookupListPage.tsx')
@@ -40,7 +40,7 @@ test('lookup API sends server filters and pagination and unwraps empty pages', a
   }
   const result = await getLookups({ code: ' BR ', value: ' Brasil ', type: 'state', languageCode: 'pt-BR', pageNumber: 2, pageSize: 10 })
   assert.equal(requested.pathname, '/api/v1/shared/lookups')
-  assert.deepEqual(Object.fromEntries(requested.searchParams), { LanguageCode: 'pt-BR', PageNumber: '2', PageSize: '10', Type: 'state', Code: 'BR', Value: 'Brasil' })
+  assert.deepEqual(Object.fromEntries(requested.searchParams), { LanguageCode: 'pt-BR', PageNumber: '2', PageSize: '10', IsActive: 'true', Type: 'state', Code: 'BR', Value: 'Brasil' })
   assert.deepEqual(result, page)
   await getLookups({ code: ' ', value: '', type: 'all', languageCode: 'en-US', pageNumber: 1, pageSize: 25 })
   assert.equal(requested.searchParams.has('Type'), false)
@@ -115,7 +115,7 @@ test('lookup creation posts all translations, preserves code case and returns th
     assert.equal(options.method, 'POST')
     assert.deepEqual(JSON.parse(options.body), request)
     return new Response(JSON.stringify({ isSuccess: true, title: 'Created', messages: [], data: {
-      ...request, id: 'brazil', code: 'BRA',
+      ...request, id: 'brazil', code: 'BRA', revision: 1,
       translations: request.translations.map((item, index) => ({ ...item, id: String(index), lookupId: 'brazil' })),
     } }), { status: 201 })
   }
@@ -139,7 +139,7 @@ test('only sysadmins see Type; readers retain language, Code and Value filters',
 
 test('lookup edit keeps all languages and metadata while omitting immutable fields from PUT', async () => {
   const detail = {
-    id: 'brazil', type: 'country', code: 'BRA', parentId: null, organizationId: null, isActive: true,
+    id: 'brazil', type: 'country', code: 'BRA', revision: 2, parentId: null, organizationId: null, isActive: true,
     metadata: { subdivisionLabels: { 'pt-BR': { singular: 'Estado', plural: 'Estados' } } },
     translations: [
       { id: 'english', lookupId: 'brazil', languageCode: 'en-US', code: 'BRA', value: 'Brazil', description: null, isActive: true },
@@ -160,8 +160,9 @@ test('lookup edit keeps all languages and metadata while omitting immutable fiel
   form.translations[0].value = 'Brazil updated'
   form.translations.push({ languageCode: 'es-ES', code: 'BRA', value: 'Brasil', description: '', isActive: true })
   assert.equal(await updateLookup(loaded.id, toLookupUpdateRequest(form, loaded)), 'Saved')
-  assert.deepEqual(Object.keys(submitted).sort(), ['isActive', 'metadata', 'parentId', 'translations'])
-  assert.deepEqual(submitted.metadata, detail.metadata)
+  assert.deepEqual(Object.keys(submitted).sort(), ['isActive', 'parentId', 'revision', 'translations'])
+  assert.equal(submitted.metadata, undefined)
+  assert.equal(submitted.revision, 2)
   assert.equal(submitted.translations.length, 3)
   assert.deepEqual(submitted.translations[1], { languageCode: 'pt-BR', code: 'BRA', value: 'Brasil', description: 'Existing', isActive: false })
   assert.equal(submitted.translations[2].description, null)
@@ -181,7 +182,7 @@ test('lookup form rejects missing, duplicate and unsupported translations while 
 
 test('lookup edit accepts omitted optional metadata without relaxing required translation fields', async () => {
   const detail = {
-    id: 'country', type: 'country', code: 'ALA', isActive: true, parentId: null, organizationId: null,
+    id: 'country', type: 'country', code: 'ALA', revision: 1, isActive: true, parentId: null, organizationId: null,
     translations: [{ id: 'translation', lookupId: 'country', languageCode: 'en-US', code: 'ALA', value: 'Åland Islands', description: null, isActive: true }],
   }
   globalThis.fetch = async () => new Response(JSON.stringify({ data: detail, isSuccess: true, messages: [] }))
@@ -193,4 +194,44 @@ test('lookup edit accepts omitted optional metadata without relaxing required tr
   const invalidDetail = { ...detail, translations: [{ ...detail.translations[0], code: null }] }
   globalThis.fetch = async () => new Response(JSON.stringify({ data: invalidDetail, isSuccess: true, messages: [] }))
   await assert.rejects(() => getLookup('country'))
+})
+
+
+test('type catalog includes newly seeded types without a frontend enum change', async () => {
+  const type = { ...lookupItemsResponse.type, type: 'project-kind', parentType: null, allowTenantEdit: true }
+  globalThis.fetch = async url => {
+    assert.equal(new URL(url).pathname, '/api/v1/shared/lookups/types')
+    return new Response(JSON.stringify({ data: [type], isSuccess: true, messages: [] }))
+  }
+  assert.deepEqual(await getLookupTypes(), [type])
+})
+
+test('management queries send inactive/all status and explicit organization scope', async () => {
+  let requested
+  globalThis.fetch = async url => {
+    requested = new URL(url)
+    return new Response(JSON.stringify({ data: { items: [], pageNumber: 1, pageSize: 25, totalCount: 0, totalPages: 0 }, isSuccess: true, messages: [] }))
+  }
+  const request = { code: '', value: '', type: 'all', languageCode: 'en-US', pageNumber: 1, pageSize: 25, organizationId: 'tenant', isActive: 'all' }
+  await getLookups(request)
+  assert.equal(requested.searchParams.get('IsActive'), '')
+  assert.equal(requested.searchParams.get('OrganizationId'), 'tenant')
+  await getLookups({ ...request, isActive: 'false' })
+  assert.equal(requested.searchParams.get('IsActive'), 'false')
+})
+
+test('lookup list accepts the current lite contract and sends the parent filter', async () => {
+  const item = { id: 'rs', type: 'country-subdivision', code: 'RS', value: 'Rio Grande do Sul',
+    languageCode: 'en-US', isActive: false, parentId: 'brazil', organizationId: null, revision: 3 }
+  globalThis.fetch = async url => {
+    const query = new URL(url).searchParams
+    assert.equal(query.get('ParentId'), 'brazil')
+    assert.equal(query.has('RootsOnly'), false)
+    return new Response(JSON.stringify({ data: {
+      items: [item], pageNumber: 1, pageSize: 25, totalCount: 1, totalPages: 1,
+    }, isSuccess: true, messages: [] }))
+  }
+  const result = await getLookups({ code: '', value: '', type: 'all', languageCode: 'en-US',
+    pageNumber: 1, pageSize: 25, isActive: 'all', organizationId: '', parentId: 'brazil' })
+  assert.deepEqual(result.items, [item])
 })

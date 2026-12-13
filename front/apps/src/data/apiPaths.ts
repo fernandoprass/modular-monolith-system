@@ -3,6 +3,7 @@ export const API_PATHS = {
     lookups: {
       byId: (id: string) => `/api/v1/shared/lookups/${encodeURIComponent(id)}`,
       items: '/api/v1/shared/lookups/items',
+      types: '/api/v1/shared/lookups/types',
       list: '/api/v1/shared/lookups',
     },
   },

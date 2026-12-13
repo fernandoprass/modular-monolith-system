@@ -14,6 +14,7 @@ export type LookupItemsRequest = {
   selectedId?: string
   includeInactive?: boolean
   take?: number
+  organizationId?: string
 }
 
 export type LookupTypeDto = {
@@ -50,11 +51,14 @@ export const LOOKUP_FILTER_VALUES = { all: 'all' } as const
 export type LookupSearchForm = {
   code: string
   languageCode: LanguageCode
-  type: LookupType | typeof LOOKUP_FILTER_VALUES.all
+  type: string
+  isActive: 'all' | 'true' | 'false'
+  organizationId: string
   value: string
 }
 
 export type LookupListQuery = LookupSearchForm & {
+  parentId?: string | null
   pageNumber: number
   pageSize: number
 }
@@ -64,11 +68,11 @@ export type LookupLiteDto = {
   type: string
   code: string
   value: string
-  description: string | null
   languageCode: string | null
   isActive: boolean
   parentId: string | null
   organizationId: string | null
+  revision: number
 }
 
 export type LookupTranslationRequest = {
@@ -80,7 +84,7 @@ export type LookupTranslationRequest = {
 }
 
 export type LookupTranslationDto = LookupTranslationRequest & { id: string; lookupId: string }
-export type LookupDto = Omit<LookupLiteDto, 'value' | 'description' | 'languageCode'> & {
+export type LookupDto = Omit<LookupLiteDto, 'value' | 'languageCode'> & {
   translations: LookupTranslationDto[]
   metadata: unknown
 }
@@ -88,6 +92,8 @@ export type LookupUpdateRequest = {
   parentId: string | null
   isActive: boolean
   translations: LookupTranslationRequest[]
-  metadata: unknown
+  revision: number
+  metadata?: unknown
+  updateMetadata?: boolean
 }
-export type LookupCreateRequest = LookupUpdateRequest & { type: string; organizationId: string | null }
+export type LookupCreateRequest = Omit<LookupUpdateRequest, 'revision' | 'updateMetadata'> & { type: string; organizationId: string | null }

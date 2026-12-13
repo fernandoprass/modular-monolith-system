@@ -1,5 +1,5 @@
-import { useEffect, useMemo, type PropsWithChildren } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
+import { createBrowserRouter, createRoutesFromElements, Navigate, Route, RouterProvider } from 'react-router-dom'
 
 import { AuthProvider, useAuth } from '../auth/AuthProvider'
 import { LookupListPage } from '../resources/shared/lookups/LookupListPage'
@@ -36,13 +36,8 @@ import { UserAccountPage } from './UserAccountPage'
 import { createTranslate, I18nContext, LocaleContext, resolveLocale, useTranslate } from './i18n/i18n'
 import { APP_ROUTES } from './routes'
 
-function App() {
-  return (
-    <AuthProvider>
-      <UserLanguageProvider>
-        <ToastProvider>
-          <BrowserRouter>
-            <Routes>
+function createAppRouter() {
+  return createBrowserRouter(createRoutesFromElements(<>
               <Route path={APP_ROUTES.login} element={<LoginPage />} />
               <Route path={APP_ROUTES.registerOrganization} element={<PublicOrganizationCreatePage />} />
               <Route element={<AppLayout />}>
@@ -89,8 +84,16 @@ function App() {
                 <Route path={APP_ROUTES.permissions.slice(1)} element={<PermissionListPage />} />
                 <Route path="*" element={<Navigate to={APP_ROUTES.dashboard} replace />} />
               </Route>
-            </Routes>
-          </BrowserRouter>
+</>))
+}
+
+function App() {
+  const [router] = useState(createAppRouter)
+  return (
+    <AuthProvider>
+      <UserLanguageProvider>
+        <ToastProvider>
+          <RouterProvider router={router} />
         </ToastProvider>
       </UserLanguageProvider>
     </AuthProvider>

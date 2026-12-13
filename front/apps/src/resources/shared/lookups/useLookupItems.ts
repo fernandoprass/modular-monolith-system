@@ -12,7 +12,7 @@ type LookupItemsState = {
 
 /** Keeps type settings and parent context available to selectors and future item editors. */
 export function useLookupItems({
-  type, parentId, search = '', languageCode, selectedId = '',
+  type, parentId, organizationId: requestedOrganizationId, search = '', languageCode, selectedId = '',
   includeInactive = false, take = LOOKUP_ITEMS_DEFAULTS.take,
 }: LookupItemsRequest, enabled = true) {
   const { user } = useAuth()
@@ -21,7 +21,7 @@ export function useLookupItems({
   const userLanguage = user?.language
   const normalizedType = type.trim().toLowerCase()
   const normalizedParentId = parentId?.trim() || undefined
-  const scope = JSON.stringify([normalizedType, normalizedParentId, languageCode, userLanguage, userId, organizationId])
+  const scope = JSON.stringify([normalizedType, normalizedParentId, languageCode, userLanguage, userId, organizationId, requestedOrganizationId])
   const requestKey = JSON.stringify([scope, search, selectedId, includeInactive, take, enabled])
   const [state, setState] = useState<LookupItemsState | null>(null)
   const canLoad = enabled && normalizedType.length > 0
@@ -32,7 +32,7 @@ export function useLookupItems({
     const timeoutId = window.setTimeout(async () => {
       try {
         const data = await getLookupItems({ type: normalizedType, parentId: normalizedParentId,
-          search, languageCode, selectedId, includeInactive, take })
+          search, languageCode, selectedId, includeInactive, take, organizationId: requestedOrganizationId })
         if (active) setState({ scope, requestKey, data, error: null })
       } catch (error) {
         if (active) setState({ scope, requestKey, data: null, error })
@@ -42,7 +42,7 @@ export function useLookupItems({
       active = false
       window.clearTimeout(timeoutId)
     }
-  }, [canLoad, normalizedType, normalizedParentId, search, languageCode, selectedId, includeInactive, take, scope, requestKey])
+  }, [canLoad, normalizedType, normalizedParentId, search, languageCode, selectedId, includeInactive, take, scope, requestKey, requestedOrganizationId])
 
   return {
     data: canLoad && state?.scope === scope ? state.data : null,

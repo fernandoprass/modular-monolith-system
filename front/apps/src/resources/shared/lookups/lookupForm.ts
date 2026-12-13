@@ -54,6 +54,6 @@ export function toLookupForm(lookup: LookupDto): LookupForm {
 }
 
 export function toLookupUpdateRequest(form: LookupForm, lookup: LookupDto): LookupUpdateRequest {
-  return { parentId: form.parentId || null, isActive: form.isActive, metadata: lookup.metadata,
+  return { parentId: form.parentId || null, isActive: form.isActive, revision: lookup.revision,
     translations: form.translations.map(item => ({ ...item, description: item.description || null })) }
 }

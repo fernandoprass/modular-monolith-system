@@ -9,6 +9,7 @@ export type LookupSelectProps = Pick<ComponentProps<'button'>,
   'id' | 'aria-invalid' | 'aria-describedby' | 'aria-label' | 'onBlur' | 'ref'> & {
   type: string
   parentId?: string | null
+  organizationId?: string
   value: string
   onValueChange: (value: string) => void
   disabled?: boolean
@@ -19,17 +20,17 @@ export type LookupSelectProps = Pick<ComponentProps<'button'>,
   take?: number
 }
 
-export function LookupSelect({ type, parentId, value, onValueChange, disabled = false,
+export function LookupSelect({ type, parentId, organizationId, value, onValueChange, disabled = false,
   clearable = false, includeInactive = false, languageCode, placeholder, take, ...triggerProps }: LookupSelectProps) {
   const t = useTranslate()
   const notifyError = useNotifyError()
   const [search, setSearch] = useState('')
-  const context = JSON.stringify([type.trim().toLowerCase(), parentId?.trim() || null])
+  const context = JSON.stringify([type.trim().toLowerCase(), parentId?.trim() || null, organizationId])
   const previousContext = useRef(context)
   const [searchContext, setSearchContext] = useState(context)
   const contextChanged = searchContext !== context
   const effectiveValue = contextChanged ? '' : value
-  const { data, error, isLoading } = useLookupItems({ type, parentId,
+  const { data, error, isLoading } = useLookupItems({ type, parentId, organizationId,
     search: contextChanged ? '' : search, selectedId: effectiveValue, languageCode, includeInactive, take }, !disabled || effectiveValue.length > 0)
 
   useEffect(() => {

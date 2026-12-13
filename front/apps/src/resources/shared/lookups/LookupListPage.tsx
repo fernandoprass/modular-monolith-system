@@ -17,13 +17,14 @@ import { DEFAULT_PAGINATION, type PagedResultDto } from '../../../shared/paginat
 import { hasPermissionCode } from '../../../shared/permissions'
 import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
 import { toTranslatedOptions } from '../../../shared/translatedOptions'
-import { getLookups } from './lookupApi'
+import { getLookups, getLookupTypes } from './lookupApi'
 import { createLookupTableColumns } from './LookupListPageColumns'
-import { LOOKUP_FILTER_VALUES, LOOKUP_TYPE_ENUM, type LookupLiteDto, type LookupSearchForm } from './lookupTypes'
+import { LOOKUP_FILTER_VALUES, type LookupTypeDto, type LookupLiteDto, type LookupSearchForm } from './lookupTypes'
 import { getLookupTypeEnum } from './lookupUi'
+import { OrganizationSelect } from '../../iam/organizations/OrganizationSelect'
 
 const EMPTY_LOOKUP_SEARCH: LookupSearchForm = {
-  code: '', languageCode: LANGUAGE_CODES.english, type: LOOKUP_FILTER_VALUES.all, value: '',
+  code: '', languageCode: LANGUAGE_CODES.english, type: LOOKUP_FILTER_VALUES.all, value: '', isActive: 'all', organizationId: '',
 }
 
 export function LookupListPage() {
@@ -51,11 +52,12 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGINATION.pageSize)
   const [result, setResult] = useState<PagedResultDto<LookupLiteDto> | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [types, setTypes] = useState<LookupTypeDto[]>([])
   const [sorting, setSorting] = useState<SortingState>([])
   const { control, handleSubmit, register, reset } = useForm<LookupSearchForm>({ defaultValues: emptySearch })
   const columns = useMemo(() => createLookupTableColumns(t,
-    lookup => isSystemAdmin || (canUpdate && lookup.organizationId !== null && lookup.organizationId === organizationId),
-    lookup => navigate(APP_ROUTES.lookupEdit(lookup.id))), [t, isSystemAdmin, canUpdate, organizationId, navigate])
+    lookup => isSystemAdmin || (canUpdate && types.some(type => type.type === lookup.type && type.allowTenantEdit) && lookup.organizationId !== null && lookup.organizationId === organizationId),
+    lookup => navigate(APP_ROUTES.lookupEdit(lookup.id))), [t, isSystemAdmin, canUpdate, organizationId, navigate, types])
 
   const loadLookups = useCallback(async (isCurrent: () => boolean) => {
     setIsLoading(true)
@@ -77,6 +79,13 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
     void loadLookups(() => !cancelled)
     return () => { cancelled = true }
   }, [loadLookups])
+
+  useEffect(() => {
+    let cancelled = false
+    void getLookupTypes().then(items => { if (!cancelled) setTypes(items) })
+      .catch(error => { if (!cancelled) notifyError(error, t('common.messages.errors.generic')) })
+    return () => { cancelled = true }
+  }, [notifyError, t])
 
   function handleSearch(value: LookupSearchForm) {
     setPageNumber(DEFAULT_PAGINATION.pageNumber)
@@ -101,12 +110,24 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
           <Button onClick={() => navigate(APP_ROUTES.lookupCreate)}>{t('common.actions.create')}</Button>}
       </div>
       <FilterToolbar onReset={handleReset} onSubmit={handleSubmit(handleSearch)}>
+        {isSystemAdmin && <Controller control={control} name="organizationId" render={({ field }) => <Field>
+          <FieldLabel htmlFor="lookup-filter-organization">{t('features.shared.labels.organization')}</FieldLabel>
+          <OrganizationSelect id="lookup-filter-organization" clearable value={field.value} onValueChange={field.onChange} />
+        </Field>} />}
+        <Controller control={control} name="isActive" render={({ field }) => <Field>
+          <FieldLabel htmlFor="lookup-status">{t('common.labels.isActive')}</FieldLabel>
+          <Select id="lookup-status" value={field.value} onValueChange={field.onChange} options={[
+            { value: 'all', label: t('common.actions.all') },
+            { value: 'true', label: t('common.states.active') },
+            { value: 'false', label: t('common.states.inactive') },
+          ]} />
+        </Field>} />
         {isSystemAdmin && <Controller control={control} name="type" render={({ field }) => (
           <Field>
             <FieldLabel htmlFor="lookup-type">{t('common.labels.type')}</FieldLabel>
             <Select id="lookup-type" onValueChange={field.onChange} value={field.value} options={[
               { label: t('common.actions.all'), value: LOOKUP_FILTER_VALUES.all },
-              ...Object.values(LOOKUP_TYPE_ENUM).map(value => ({ label: getLookupTypeEnum(value, t), value })),
+              ...types.map(item => ({ label: getLookupTypeEnum(item.type, t), value: item.type })),
             ]} />
           </Field>
         )} />}
