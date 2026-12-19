@@ -36,10 +36,10 @@ front/
 Frontend rules live in:
 
 ```text
-front/agents.md
+front/AGENTS.md
 ```
 
-Read `front/agents.md` before frontend changes.
+Read `front/AGENTS.md` before frontend changes.
 
 ## Shared Rule
 

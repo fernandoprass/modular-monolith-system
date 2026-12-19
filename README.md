@@ -24,7 +24,7 @@ back/
 
 front/
   apps/
-  agents.md
+  AGENTS.md
   backend.md
 
 docs/
@@ -66,7 +66,7 @@ Test folders:
 Build example:
 
 ```powershell
-dotnet build back/src/03.IAM/IAM.API/IAM.API.csproj --no-restore
+dotnet build back/src/03.IAM/IAM.API/IAM.API.csproj
 ```
 
 Test example:
@@ -154,7 +154,7 @@ back/agents.md
 Frontend rules:
 
 ```text
-front/agents.md
+front/AGENTS.md
 ```
 
 If a task touches both backend and frontend, read both rule files.

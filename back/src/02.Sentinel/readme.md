@@ -8,12 +8,12 @@ It centralizes:
 - Log search APIs.
 - Background log consumers.
 
-Sentinel stores logs in PostgreSQL through EF Core.
+Sentinel stores logs in MongoDB.
 
 The module lives in:
 
 ```text
-src/02.Sentinel
+back/src/02.Sentinel
 ```
 
 ---
@@ -39,7 +39,7 @@ IAM does not need to know Sentinel database details.
 ## 2. Project Structure
 
 ```text
-src/02.Sentinel/
+back/src/02.Sentinel/
 +-- Sentinel.API/
 +-- Sentinel.Application/
 +-- Sentinel.Domain/
@@ -51,7 +51,7 @@ src/02.Sentinel/
 | `Sentinel.API` | HTTP endpoints, middleware, startup, exception handling. |
 | `Sentinel.Application` | Log query services and validation. |
 | `Sentinel.Domain` | Entities, DTOs, constants, permissions, repository contracts. |
-| `Sentinel.Infrastructure` | EF Core, repositories, unit of work, Redis stream consumers. |
+| `Sentinel.Infrastructure` | MongoDB, repositories, unit of work, Redis stream consumers. |
 
 ---
 
@@ -173,7 +173,7 @@ Docker note:
 Sentinel API has a Dockerfile:
 
 ```text
-src/02.Sentinel/Sentinel.API/Dockerfile
+back/src/02.Sentinel/Sentinel.API/Dockerfile
 ```
 
 Docker URL:
@@ -195,7 +195,7 @@ https://localhost:4056
 Sentinel permissions live in:
 
 ```text
-src/02.Sentinel/Sentinel.Domain/SentinelPermission.cs
+back/src/02.Sentinel/Sentinel.Domain/SentinelPermission.cs
 ```
 
 Use permission constants in controllers.

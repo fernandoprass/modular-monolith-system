@@ -7,7 +7,7 @@ It contains reusable domain contracts, base entities, repositories, unit of work
 The module lives in:
 
 ```text
-src/01.Shared
+back/src/01.Shared
 ```
 
 ---
@@ -50,7 +50,7 @@ Bad Shared code:
 ## 2. Project Structure
 
 ```text
-src/01.Shared/
+back/src/01.Shared/
 +-- Shared.Application/
 +-- Shared.Domain/
 +-- Shared.Infrastructure/
@@ -179,7 +179,7 @@ Shared event contracts are used for module communication.
 Events:
 - `AuditLogEvent`
 - `SystemLogEvent`
-- `NotificationEvent`
+- `UserMessageEvent`
 
 These are contracts only.
 
@@ -481,7 +481,7 @@ Contract:
 It publishes:
 - `AuditLogEvent` to Redis Stream `audit-log-events`.
 - `SystemLogEvent` to Redis Stream `system-log-events`.
-- `NotificationEvent` to Redis Pub/Sub channel `notification-events`.
+- `UserMessageEvent` to Redis stream `user-message-events`.
 
 The publisher does not know Sentinel.
 
@@ -639,9 +639,7 @@ System log event:
 - Technical event.
 - Example: unhandled exception.
 
-Notification event:
-- Real-time message.
-- Fire-and-forget.
+A user message requests email or in-app delivery. See the [stream mismatch](../../../docs/redis.messaging-system.md#streams) before troubleshooting Courier delivery.
 
 See also:
 - `docs/redis.messaging-system.md`
@@ -727,7 +725,7 @@ Do not add cross-layer test references without checking ownership.
 
 Useful documentation:
 
-- `docs/01.shared.entities.md`
+- `docs/01.Shared.entities.md`
 - `docs/01.shared.enums.md`
 - `docs/01.shared.repositories.md`
 - `docs/01.shared.uow.md`

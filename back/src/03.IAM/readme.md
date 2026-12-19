@@ -14,7 +14,7 @@ This module owns:
 The module lives in:
 
 ```text
-src/03.IAM
+back/src/03.IAM
 ```
 
 ---
@@ -42,7 +42,7 @@ It should not own cross-module infrastructure like Redis publisher implementatio
 ## 2. Project Structure
 
 ```text
-src/03.IAM/
+back/src/03.IAM/
 +-- IAM.API/
 +-- IAM.Application/
 +-- IAM.Domain/
@@ -92,7 +92,7 @@ Role many -> many Permissions through RolePermission
 Entities live in:
 
 ```text
-src/03.IAM/IAM.Domain/Entities
+back/src/03.IAM/IAM.Domain/Entities
 ```
 
 See also:
@@ -107,7 +107,7 @@ Authentication is handled by `AuthService`.
 Location:
 
 ```text
-src/03.IAM/IAM.Application/Services/AuthService.cs
+back/src/03.IAM/IAM.Application/Services/AuthService.cs
 ```
 
 Login flow:
@@ -167,15 +167,15 @@ module.resource.action
 Examples:
 
 ```text
-iam.users.create
+iam.users.write
 iam.roles.assign
-iam.permissions.update
+iam.permissions.write
 ```
 
 Permission constants live in:
 
 ```text
-src/03.IAM/IAM.Domain/IamPermission.cs
+back/src/03.IAM/IAM.Domain/IamPermission.cs
 ```
 
 Controllers should use constants.
@@ -185,7 +185,7 @@ Do not hardcode permission strings.
 Example:
 
 ```csharp
-[RequirePermission(IamPermission.Users.Update)]
+[RequirePermission(IamPermission.Users.Write)]
 ```
 
 Authorization support comes from Shared:
@@ -253,7 +253,7 @@ Main orchestrator:
 
 | Orchestrator | Responsibility |
 | :--- | :--- |
-| `ResgisterOrchestrator` | Coordinates registration flows across organization, user, and role operations. |
+| `RegisterOrchestrator` | Coordinates registration flows across organization, user, and role operations. |
 
 Application services should:
 - Validate using validators.
@@ -275,13 +275,13 @@ Application services should not:
 
 IAM publishes audit logs for important business and security actions.
 
-IAM does not write directly to Sentinel tables.
+IAM does not write directly to Sentinel collections.
 
 Instead:
 
 ```text
 IAM service
-  -> IamAuditLogger
+  -> IamEventPublisher
     -> IEventPublisher
       -> Redis audit-log-events stream
         -> Sentinel AuditLogConsumer
@@ -291,13 +291,13 @@ IAM service
 IAM audit helper:
 
 ```text
-src/03.IAM/IAM.Application/Services/IamAuditLogger.cs
+back/src/03.IAM/IAM.Application/Services/IamEventPublisher.cs
 ```
 
 Contract:
 
 ```text
-src/03.IAM/IAM.Application/Contracts/IIamAuditLogger.cs
+back/src/03.IAM/IAM.Application/Contracts/IIamEventPublisher.cs
 ```
 
 Use audit logs for:
@@ -315,7 +315,7 @@ Use audit logs for:
 Logger constants live in:
 
 ```text
-src/03.IAM/IAM.Domain/IamConst.cs
+back/src/03.IAM/IAM.Domain/IamConst.cs
 ```
 
 Use constants for feature/action names.
@@ -337,7 +337,7 @@ Examples:
 Parameter constants live in:
 
 ```text
-src/03.IAM/IAM.Domain/IamParam.cs
+back/src/03.IAM/IAM.Domain/IamParam.cs
 ```
 
 Parameter runtime service comes from Shared:
@@ -349,7 +349,7 @@ IParameterService
 This lets IAM change some behavior without code deployment.
 
 See also:
-- `src/01.Shared/readme.md`
+- `back/src/01.Shared/readme.md`
 - `docs/redis.cache.md`
 
 ---
@@ -361,7 +361,7 @@ IAM uses PostgreSQL through EF Core.
 Main context:
 
 ```text
-src/03.IAM/IAM.Infrastructure/IamDbContext.cs
+back/src/03.IAM/IAM.Infrastructure/IamDbContext.cs
 ```
 
 Infrastructure contains:
@@ -420,7 +420,7 @@ Controllers should stay thin.
 IAM API has a Dockerfile:
 
 ```text
-src/03.IAM/IAM.API/Dockerfile
+back/src/03.IAM/IAM.API/Dockerfile
 ```
 
 Application compose file:
@@ -455,20 +455,10 @@ Default IAM data is created by the external seeder project.
 Seeder project:
 
 ```text
-src/00.Seeder/DatabaseSeeder
+back/src/99.Seeder/DatabaseSeeder
 ```
 
-The seeder creates:
-- Permissions.
-- Roles.
-- Role permissions.
-- Parameters.
-- Organizations.
-
-IAM should not execute its own seeding logic.
-
-See also:
-- `docs/99.database.seeder.md`
+See the [database seeder guide](../../../docs/99.database.seeder.md#seed-order) for seed data and execution order.
 
 ---
 
@@ -497,5 +487,5 @@ See also:
 - `docs/redis.cache.md`
 - `docs/redis.messaging-system.md`
 - `docs/99.database.seeder.md`
-- `src/01.Shared/readme.md`
-- `src/02.Sentinel/readme.md`
+- `back/src/01.Shared/readme.md`
+- `back/src/02.Sentinel/readme.md`

@@ -5,7 +5,7 @@
 - Items always inside their Group component
 - Callouts use Alert
 - Empty states use Empty component
-- Toast notifications use sonner
+- Toast notifications use the app provider
 - Choosing between overlay components
 - Dialog, Sheet, and Drawer always need a Title
 - Card structure
@@ -82,16 +82,13 @@ This applies to all group-based components:
 
 ---
 
-## Toast notifications use sonner
+## Toast notifications use the app provider
 
 ```tsx
-import { toast } from "sonner"
-
-toast.success("Changes saved.")
-toast.error("Something went wrong.")
-toast("File deleted.", {
-  action: { label: "Undo", onClick: () => undoDelete() },
-})
+const { showSuccess, showError } = useToast()
+// In the corresponding success or failure handler, pass the localized message.
+if (result.isSuccess) showSuccess(message)
+else showError(message)
 ```
 
 ---

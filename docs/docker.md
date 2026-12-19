@@ -71,7 +71,8 @@ Docker files live mainly in `infra`.
 | `infra/docker-compose.modules.yaml` | Standalone IAM API, Sentinel API, and Courier API. |
 | `infra/.env` | Local environment values used by Compose. |
 | `infra/start-infra.ps1` | Starts infrastructure containers. |
-| `infra/start-modules.ps1` | Builds and starts API containers. |
+| `infra/start-modules.ps1` | Builds and starts standalone API containers. |
+| `infra/start-core.ps1` | Builds and starts the Core API in the foreground. |
 
 Application Dockerfiles:
 
@@ -129,18 +130,7 @@ Reason:
 - Infrastructure can run without rebuilding APIs.
 - APIs can be rebuilt separately.
 
-Typical flow:
-
-```powershell
-.\infra\start-infra.ps1
-.\infra\start-modules.ps1
-```
-
-`start-infra.ps1` starts databases and Redis.
-
-`start-modules.ps1` builds and starts the standalone module APIs.
-
-`docker-compose.core.yaml` starts Core API.
+See [running infrastructure](#11-running-infrastructure-only) and [running applications](#12-running-applications-in-docker) for startup commands.
 
 Use Core API for modular monolith mode.
 
@@ -320,13 +310,9 @@ Then start Core, IAM, Sentinel, or Courier from Visual Studio.
 
 ## 12. Running Applications in Docker
 
-First start infrastructure:
+Start [infrastructure](#11-running-infrastructure-only) once. Choose either standalone APIs or the Core host.
 
-```powershell
-.\infra\start-infra.ps1
-```
-
-Then start applications:
+For standalone APIs, run the following from the repository root.
 
 ```powershell
 .\infra\start-modules.ps1
@@ -349,7 +335,7 @@ http://localhost:5057
 
 Use the real controller routes for API calls.
 
-To run Core API in Docker, use:
+For Core API, run `.\infra\start-core.ps1` in the foreground or use this detached example.
 
 ```powershell
 docker compose --env-file infra/.env -f infra/docker-compose.core.yaml up -d --build
@@ -399,28 +385,30 @@ So it must use `postgres_db`, not `localhost`.
 
 ## 14. Common Commands
 
+These independent examples target the Core stack from the repository root. Substitute the Compose file for the stack you want to manage.
+
 Start containers:
 
 ```powershell
-docker compose up -d
+docker compose --env-file infra/.env -f infra/docker-compose.core.yaml up -d
 ```
 
 Stop and remove containers:
 
 ```powershell
-docker compose down
+docker compose --env-file infra/.env -f infra/docker-compose.core.yaml down
 ```
 
 View logs:
 
 ```powershell
-docker compose logs -f
+docker compose --env-file infra/.env -f infra/docker-compose.core.yaml logs -f
 ```
 
 Validate final compose config:
 
 ```powershell
-docker compose config
+docker compose --env-file infra/.env -f infra/docker-compose.core.yaml config
 ```
 
 List running containers:

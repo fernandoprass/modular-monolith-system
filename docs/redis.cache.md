@@ -121,7 +121,7 @@ role:{roleId}
 Value:
 
 ```json
-["iam.users.read","iam.users.update"]
+["iam.users.read","iam.users.write"]
 ```
 
 Expiration:

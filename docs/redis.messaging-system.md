@@ -1,90 +1,16 @@
 # Redis Messaging System
 
-This document explains the Redis messaging used for module communication.
-
-It is focused only on messaging.
-
-Redis cache is documented in `redis.cache.md`.
-
----
-
-## Why Redis Messaging Exists
-
-Modules should not call each other databases.
-
-Example:
-- IAM should not insert directly into Sentinel tables.
-- IAM publishes an event.
-- Sentinel consumes the event.
-- Sentinel persists the log.
-
-This keeps modules decoupled.
-
-It also allows more modules later.
-
----
+For cache keys and invalidation, see [Redis cache](redis.cache.md).
 
 ## Architecture Overview
 
-This is the high-level flow.
-
-IAM is the current publisher.
-
-Billing is only an example of a future module.
-
-Sentinel is the current log consumer.
+Modules publish events through Shared. The destination module owns persistence. For example, IAM can record a login without accessing Sentinel collections.
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│                      Redis Server (Port 6379)                   │
-│  ┌──────────────────────┐  ┌──────────────────────────────────┐ │
-│  │ Redis Streams        │  │ Redis Pub/Sub                    │ │
-│  │ - audit-log-events   │  │ - notification-events            │ │
-│  │ - system-log-events  │  │                                  │ │
-│  └──────────────────────┘  └──────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────────┘
-           ↑                              ↑
-           │ Publish                      │ Publish
-           │                              │
-┌──────────┴────────┐          ┌─────────┴──────────┐
-│ IAM Module        │          │ Future Module      │
-│ - Users           │          │ - Business Actions │
-│ - Authentication  │          │ - Domain Events    │
-│ - Roles           │          │                    │
-└───────────────────┘          └────────────────────┘
-           │
-           │ Consume
-           ↓
-┌──────────────────────────────────────────────────────┐
-│ Sentinel Module (Logging & Monitoring)               │
-│ - AuditLogConsumer (Background Service)              │
-│ - SystemLogConsumer (Background Service)             │
-│ - PostgreSQL Storage (AuditLog, SystemLog tables)    │
-└──────────────────────────────────────────────────────┘
+Producer -> Redis stream       -> Consumer         -> Storage
+IAM      -> audit-log-events   -> AuditLogConsumer -> Sentinel MongoDB
+API      -> system-log-events  -> SystemLogConsumer -> Sentinel MongoDB
 ```
-
-The important idea:
-
-```text
-Source module -> Redis -> Sentinel -> Database
-```
-
-The source module does not reference Sentinel entities or repositories.
-
----
-
-## Current Messaging Patterns
-
-| Pattern | Use Case | Persistence | Delivery Guarantee |
-|---------|----------|-------------|-------------------|
-| **Redis Streams** | Audit events, system logs, Courier user messages | Persistent when Redis persistence is enabled | At-least-once with consumer groups |
-| **Redis Pub/Sub** | Real-time notifications | Ephemeral memory only | Fire-and-forget |
-
-Streams are the main pattern today.
-
-Pub/Sub exists in the publisher, but notifications are not the main focus yet.
-
----
 
 ## Streams
 
@@ -96,7 +22,7 @@ A consumer group reads entries from the stream.
 
 The consumer acknowledges the entry after processing.
 
-If processing fails, the entry is not acknowledged.
+Unexpected failures can leave entries pending. Courier also acknowledges invalid messages that it discards.
 
 That makes it possible to inspect or retry pending messages.
 
@@ -106,9 +32,10 @@ Current streams:
 | --- | --- | --- |
 | `audit-log-events` | `AuditLogEvent` | `AuditLogConsumer` |
 | `system-log-events` | `SystemLogEvent` | `SystemLogConsumer` |
-| `user-message-events` | `UserMessageEvent` | `MessageRequestConsumer` |
+| `user-message-events` | `UserMessageEvent` | No matching Courier reader |
+| `courier-message-requests` | `CourierMessageRequest` | `MessageRequestConsumer` |
 
-The stream names are centralized in `SharedConst.Redis`.
+**Delivery gap:** Shared writes to `SharedConst.Redis.UserMessageEventsStream`. Courier reads from `CourierConst.Redis.MessageRequestsStream`. These names differ, so a Shared publication does not reach that consumer directly.
 
 Sentinel-specific consumer group names are centralized in `SentinelConst.Redis`.
 
@@ -118,7 +45,7 @@ Sentinel-specific consumer group names are centralized in `SentinelConst.Redis`.
 
 The messaging contract starts in Shared.
 
-The consumer implementation lives in Sentinel.
+Sentinel and Courier own their respective consumers.
 
 ### Shared
 
@@ -128,7 +55,7 @@ back/src/01.Shared/
 │   ├── Events/
 │   │   ├── AuditLogEvent.cs
 │   │   ├── SystemLogEvent.cs
-│   │   └── NotificationEvent.cs
+│   │   └── UserMessageEvent.cs
 │   ├── Enums/
 │   │   ├── AuditPrivacyLevel.cs
 │   │   ├── SystemLogLevel.cs
@@ -199,7 +126,6 @@ Methods:
 Task PublishAuditLogEventAsync(AuditLogEvent auditEvent, CancellationToken cancellationToken = default);
 Task PublishSystemLogEventAsync(SystemLogEvent systemLog, CancellationToken cancellationToken = default);
 Task PublishUserMessageEventAsync(UserMessageEvent messageRequest, CancellationToken cancellationToken = default);
-Task PublishNotificationEventAsync(NotificationEvent notification, CancellationToken cancellationToken = default);
 ```
 
 Implementation:
@@ -208,14 +134,12 @@ Implementation:
 The implementation uses:
 - `IConnectionMultiplexer`
 - `IDatabase.StreamAddAsync` for streams
-- `ISubscriber.PublishAsync` for Pub/Sub
 
 Important behavior:
 - Events are serialized as JSON.
 - The Redis stream field name is `event`.
 - The publisher checks `CancellationToken`.
 - The publisher does not know Sentinel.
-- User messages are published to Courier through `courier-message-requests`.
 
 ---
 
@@ -234,7 +158,7 @@ Most services should not manually build the whole event every time.
 Prefer module helpers.
 
 Example:
-- IAM uses `IamAuditLogger`.
+- IAM uses `IamEventPublisher.NotifyAuditLogAsync`.
 
 Small direct example:
 
@@ -251,7 +175,7 @@ await _eventPublisher.PublishAuditLogEventAsync(new AuditLogEvent
    TargetId = user.Id,
    IpAddress = _userContext.IpAddress,
    UserAgent = _userContext.UserAgent,
-   Metadata = JsonSerializer.Serialize(request)
+   Metadata = JsonSerializer.Serialize(new { user.Id })
 }, cancellationToken);
 ```
 
@@ -286,7 +210,7 @@ await _eventPublisher.PublishSystemLogEventAsync(new SystemLogEvent
 {
    Level = SystemLogLevel.Error,
    Status = SystemLogStatus.Error,
-   Source = "IAM.API",
+   Module = "IAM.API",
    Message = exception.Message,
    Exception = exception.GetType().Name,
    StackTrace = exception.StackTrace,
@@ -347,7 +271,7 @@ Files:
 - `back/src/02.Sentinel/Sentinel.Infrastructure/BackgroundServices/RedisStreamConsumer.cs`
 - `back/src/02.Sentinel/Sentinel.Infrastructure/BackgroundServices/AuditLogConsumer.cs`
 - `back/src/02.Sentinel/Sentinel.Infrastructure/BackgroundServices/SystemLogConsumer.cs`
-- `back/src/04.Courier/Courier.Infrastructure/BackgroundServices/CourierMessageRequestConsumer.cs`
+- `back/src/04.Courier/Courier.Infrastructure/BackgroundServices/MessageRequestConsumer.cs`
 
 `RedisStreamConsumer<TEvent>` contains the generic stream loop.
 
@@ -394,71 +318,12 @@ That will fail service validation.
 
 ---
 
-## Audit Consumer Flow
+## Sentinel consumer flow
 
-`AuditLogConsumer`:
-
-1. Reads `AuditLogEvent` from Redis.
-2. Creates a DI scope.
-3. Resolves `ISentinelUnitOfWork`.
-4. Maps the event to `AuditLog`.
-5. Adds the log.
-6. Saves changes.
-7. Acknowledges the Redis stream entry.
-
-Small mapping example:
-
-```csharp
-var auditLog = AuditLog.Create(
-   auditEvent.Id,
-   auditEvent.Timestamp,
-   auditEvent.Module,
-   auditEvent.Feature,
-   auditEvent.Action,
-   auditEvent.PrivacyLevel,
-   auditEvent.Description,
-   auditEvent.UserId,
-   auditEvent.OrganizationId,
-   auditEvent.TargetId,
-   auditEvent.IpAddress,
-   auditEvent.UserAgent,
-   auditEvent.Metadata);
-```
-
----
-
-## System Log Consumer Flow
-
-`SystemLogConsumer`:
-
-1. Reads `SystemLogEvent` from Redis.
-2. Creates a DI scope.
-3. Resolves `ISentinelUnitOfWork`.
-4. Serializes `Properties`.
-5. Maps the event to `SystemLog`.
-6. Adds the log.
-7. Saves changes.
-8. Acknowledges the Redis stream entry.
-
-Small mapping example:
-
-```csharp
-var propertiesJson = JsonSerializer.Serialize(systemLogEvent.Properties, JsonOptions);
-
-var systemLog = SystemLog.Create(
-   systemLogEvent.Id,
-   systemLogEvent.Timestamp,
-   systemLogEvent.Level,
-   systemLogEvent.Status,
-   systemLogEvent.Source,
-   systemLogEvent.Message,
-   systemLogEvent.Exception,
-   systemLogEvent.StackTrace,
-   systemLogEvent.RequestId,
-   systemLogEvent.UserId,
-   systemLogEvent.OrganizationId,
-   propertiesJson);
-```
+1. Read the audit or system log event and resolve `ISentinelUnitOfWork` inside a scope.
+2. Map the event using the [Sentinel factories](02.sentinel.entities.md#4-event-mapping). System log properties are serialized to JSON.
+3. The repository writes to MongoDB. `SaveChangesAsync` is a no-op in this unit of work.
+4. Acknowledge the stream entry after successful processing.
 
 ---
 
@@ -471,7 +336,7 @@ Steps:
 1. Create an event contract in Shared Domain if multiple modules use it.
 2. Add stream constants.
 3. Add a publisher method if needed.
-4. Create a concrete consumer that inherits `RedisStreamConsumer<TEvent>`.
+4. In Sentinel, inherit `RedisStreamConsumer<TEvent>`. Other modules can own a separate consumer, as Courier does.
 5. Implement `ProcessEventAsync`.
 6. Register it as hosted service.
 7. Add tests for processing and bad payload behavior.
@@ -485,6 +350,7 @@ public class MyEventConsumer(
    ILogger<MyEventConsumer> logger)
    : RedisStreamConsumer<MyEvent>(redis, logger)
 {
+   protected override string ExpectedEventName => "my-event";
    protected override string StreamName => "my-events";
    protected override string ConsumerGroup => "my-consumer-group";
    protected override string ConsumerNamePrefix => "my-consumer";
@@ -505,10 +371,10 @@ public class MyEventConsumer(
 
 ## Troubleshooting
 
-Use Redis CLI:
+Open the Redis CLI from the repository root.
 
 ```bash
-docker exec -it redis redis-cli
+docker compose --env-file infra/.env -f infra/docker-compose.redis.yaml exec redis redis-cli
 ```
 
 Useful commands:
@@ -539,4 +405,3 @@ Common problems:
 - Events should contain enough context to persist the log.
 - Events should not contain secrets.
 - Use streams for durable processing.
-- Use Pub/Sub only for messages that can be missed.
