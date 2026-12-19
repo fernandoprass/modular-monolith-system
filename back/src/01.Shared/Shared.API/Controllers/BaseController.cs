@@ -19,6 +19,8 @@ public abstract class BaseController(IUserContext userContext) : ControllerBase
       }
 
       var translatedResult = Translate(result);
+      if (translatedResult.Messages.Any(message => message.Code == SharedTranslatedMessagesProvider.LookupConcurrencyError))
+         return Conflict(translatedResult);
       return translatedResult.HasError ? BadRequest(translatedResult) : Ok(translatedResult);
    }
 
@@ -30,6 +32,8 @@ public abstract class BaseController(IUserContext userContext) : ControllerBase
       }
 
       var translatedResult = Translate(result);
+      if (translatedResult.Messages.Any(message => message.Code == SharedTranslatedMessagesProvider.LookupConcurrencyError))
+         return Conflict(translatedResult);
       return translatedResult.HasError ? BadRequest(translatedResult) : Ok(translatedResult);
    }
 

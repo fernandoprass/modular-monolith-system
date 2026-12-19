@@ -58,6 +58,25 @@ internal class LookupRepository(SharedDbContext dbContext) : BaseRepository<Look
       return false;
    }
 
+   public Task<bool> HasDuplicateCodeAsync(string type, Guid? parentId, Guid? organizationId, string code, Guid? excludedId = null, CancellationToken cancellationToken = default) =>
+      dbContext.Lookups.AnyAsync(x => x.Type == type.Trim().ToLowerInvariant() && x.ParentId == parentId &&
+         x.OrganizationId == organizationId && x.Code == code && (!excludedId.HasValue || x.Id != excludedId), cancellationToken);
+
+   public async Task<bool> HasProtectedDescendantsAsync(Guid id, CancellationToken cancellationToken = default)
+   {
+      var pending = new List<Guid> { id };
+      var visited = new HashSet<Guid>();
+      while (pending.Count > 0)
+      {
+         var children = await dbContext.Lookups.AsNoTracking().Where(x => x.ParentId.HasValue && pending.Contains(x.ParentId.Value))
+            .Select(x => new { x.Id, Allowed = dbContext.LookupTypes.Any(t => t.Type == x.Type && t.AllowTenantEdit) })
+            .ToListAsync(cancellationToken);
+         if (children.Any(x => !x.Allowed)) return true;
+         pending = children.Where(x => visited.Add(x.Id)).Select(x => x.Id).ToList();
+      }
+      return false;
+   }
+
    public async Task<bool> WouldCreateCycleAsync(Guid id, Guid? parentId, CancellationToken cancellationToken = default)
    {
       var visited = new HashSet<Guid> { id };

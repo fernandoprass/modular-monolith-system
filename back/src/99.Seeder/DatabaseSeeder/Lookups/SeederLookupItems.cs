@@ -50,7 +50,7 @@ internal class SeederLookupItems(SharedDbContext dbContext)
             var translations = lookup.Translations.Select(t => new LookupTranslationRequest(
                t.LanguageCode, t.Code, t.Value, t.Description, t.IsActive)).ToList();
             translations.AddRange(missingTranslations);
-            lookup.Update(new(parentId, lookup.IsActive, translations, metadata));
+            lookup.Update(new(parentId, lookup.IsActive, translations, metadata, UpdateMetadata: true));
             dbContext.Entry(lookup).State = EntityState.Modified;
          }
       }

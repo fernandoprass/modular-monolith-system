@@ -44,11 +44,13 @@ internal class LookupValidator : ILookupValidator
          .RuleFor(x => x.PageSize).IsGreaterThan(0)
          .RuleForValue(((long)request.PageNumber - 1) * Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize) <= int.MaxValue)
             .IsTrue(new LookupInvalidPageError());
-      if (!validator.Validate(request)) return Result.Failure(validator.Messages);
-      if (request.RootsOnly && request.ParentId.HasValue)
-         return Result.Failure(new LookupInvalidSearchError());
+
+      if (!validator.Validate(request)) 
+         return Result.Failure(validator.Messages);
+
       if (request.LanguageCode != null && !LanguageOptions.IsSupported(request.LanguageCode))
          return Result.Failure(new InvalidLanguageError(request.LanguageCode));
+
       return Result.Success();
    }
 

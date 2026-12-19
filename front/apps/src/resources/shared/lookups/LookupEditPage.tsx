@@ -61,7 +61,7 @@ function LookupCreateLoader() {
     void load()
     return () => { cancelled = true }
   }, [notifyError, t])
-  const available = types?.filter(type => user?.isSystemAdmin || (type.allowTenantEdit && user?.organizationId))
+  const available = types?.filter(type => type.allowTenantEdit && (user?.isSystemAdmin || user?.organizationId))
   if (!available?.length) return <main className="page">
     <p role="status">{t(failed ? 'features.shared.messages.loadFailed' : types ? 'features.shared.messages.noEditableTypes' : 'common.states.loading')}</p>
     <Button variant="outline" onClick={() => navigate(APP_ROUTES.lookups)}>{t('common.actions.back')}</Button>
@@ -93,8 +93,8 @@ function LookupEditLoader({ id }: { id: string }) {
 
   if (!loaded) return <main className="page"><p role="status">{t(failed ? 'features.shared.messages.loadFailed' : 'common.states.loading')}</p>
     {failed && <Button variant="outline" onClick={() => navigate(APP_ROUTES.lookups)}>{t('common.actions.back')}</Button>}</main>
-  const canEdit = user?.isSystemAdmin === true || (loaded.type.allowTenantEdit && loaded.lookup.organizationId !== null
-    && loaded.lookup.organizationId === user?.organizationId)
+  const canEdit = loaded.type.allowTenantEdit && (user?.isSystemAdmin === true || (loaded.lookup.organizationId !== null
+    && loaded.lookup.organizationId === user?.organizationId))
   if (!canEdit) return <main className="page"><p>{t('features.shared.messages.cannotEdit')}</p>
     <Button variant="outline" onClick={() => navigate(APP_ROUTES.lookups)}>{t('common.actions.back')}</Button></main>
   return <LookupEditForm key={loaded.lookup.id} lookup={loaded.lookup} types={[loaded.type]} />
@@ -180,8 +180,10 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
   ]
 
   return <main className="page">
-    <div className="page-header"><h1 className="page-title">{t(isCreate ? 'common.pages.create' : 'common.pages.edit', { entity: t('features.shared.labels.lookup') })}</h1></div>
-    <form className="edit-form" noValidate onSubmit={form.handleSubmit(save, errors => {
+    <div className="page-header"><h1 className="page-title">{t(isCreate ? 'common.pages.create' : 'common.pages.edit', { entity: t('features.shared.labels.lookup') })}</h1>
+      <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => navigate(APP_ROUTES.lookups)}>{t('common.actions.back')}</Button>
+    </div>
+    <form className="edit-form lookup-edit-form" noValidate onSubmit={form.handleSubmit(save, errors => {
       const index = errors.translations?.findIndex?.(error => error !== undefined) ?? -1
       if (index >= 0) setEditing(translations[index])
     })}>
@@ -204,12 +206,12 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
             </Field>} />
           </> : <><div className="form-row-two">
             <Field><FieldLabel htmlFor="lookup-type-readonly">{t('common.labels.type')}</FieldLabel>
-              <Input id="lookup-type-readonly" readOnly value={getLookupTypeEnum(lookup.type, t)} /></Field>
+              <Input id="lookup-type-readonly" disabled value={getLookupTypeEnum(lookup.type, t)} /></Field>
             <Field><FieldLabel htmlFor="lookup-original-code">{t('features.shared.labels.originalCode')}</FieldLabel>
-              <Input id="lookup-original-code" readOnly value={lookup.code} /></Field>
+              <Input id="lookup-original-code" disabled value={lookup.code} /></Field>
           </div>
           <Field><FieldLabel htmlFor="lookup-organization">{t('features.shared.labels.organization')}</FieldLabel>
-            <Input id="lookup-organization" readOnly value={lookup.organizationId ?? t('features.shared.labels.system')} /></Field></>}
+            <Input id="lookup-organization" disabled value={lookup.organizationId ?? t('features.shared.labels.system')} /></Field></>}
           {type.parentType && <Controller control={form.control} name="parentId" render={({ field }) =>
             <Field data-invalid={!!form.formState.errors.parentId}>
               <FieldLabel htmlFor="lookup-parent">{t('features.shared.labels.parent')}</FieldLabel>

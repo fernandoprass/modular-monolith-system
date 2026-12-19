@@ -7,4 +7,5 @@ public record LookupItemsRequest(
    string? LanguageCode = null,
    Guid? SelectedId = null,
    bool IncludeInactive = false,
-   int Take = SharedConst.Pagination.DefaultPageSize);
+   int Take = SharedConst.Pagination.DefaultPageSize,
+   Guid? OrganizationId = null);

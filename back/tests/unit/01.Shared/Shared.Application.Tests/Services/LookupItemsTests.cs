@@ -58,7 +58,7 @@ public class LookupItemsTests
    }
 
    [Fact]
-   public async Task ParentUsesEnglishFallbackAndCurrentOrganizationScope()
+   public async Task ParentUsesLocalizedProjectionAndCurrentOrganizationScope()
    {
       var parentId = Guid.NewGuid();
       var organizationId = Guid.NewGuid();
@@ -66,9 +66,8 @@ public class LookupItemsTests
       _user.Language.Returns("es-ES");
       _queries.GetTypeAsync("country-subdivision", Arg.Any<CancellationToken>()).Returns(
          new LookupTypeDto("country-subdivision", "country", false, LookupCodeFormat.Text, 2, null, false, LookupCodeGenerationMode.Manual));
-      _queries.GetByIdAsync(parentId, organizationId, Arg.Any<CancellationToken>()).Returns(
-         new LookupDto(parentId, "country", "BRA", true, null, null,
-            [new(Guid.NewGuid(), "en-US", "BRA", "Brazil", null, true, parentId)]));
+      _queries.GetParentAsync(parentId, "es-ES", organizationId, Arg.Any<CancellationToken>()).Returns(
+         new LookupParentDto(parentId, "BRA", "Brazil", "country"));
       _queries.GetItemsAsync(Arg.Any<LookupItemsRequest>(), organizationId, LookupSortBy.Code, Arg.Any<CancellationToken>())
          .Returns(Array.Empty<LookupItemDto>());
 

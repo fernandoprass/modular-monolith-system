@@ -7,4 +7,6 @@ public record LookupUpdateRequest(
    Guid? ParentId,
    bool IsActive,
    IReadOnlyList<LookupTranslationRequest> Translations,
-   JsonDocument? Metadata = null);
+   JsonDocument? Metadata = null,
+   long Revision = 0,
+   bool UpdateMetadata = false);

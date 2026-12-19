@@ -19,6 +19,7 @@ internal class LookupConfiguration : BaseAuditedConfiguration<Lookup>
       builder.HasMany(x => x.Translations).WithOne(x => x.Lookup).HasForeignKey(x => x.LookupId).OnDelete(DeleteBehavior.Cascade);
       builder.Navigation(x => x.Children).UsePropertyAccessMode(PropertyAccessMode.Field);
       builder.Navigation(x => x.Translations).UsePropertyAccessMode(PropertyAccessMode.Field);
-      builder.HasIndex(x => new { x.Type, x.OrganizationId }).IsUnique();
+      builder.Property(x => x.Revision).IsConcurrencyToken();
+      builder.HasIndex(x => new { x.Type, x.ParentId, x.OrganizationId, x.Code }).IsUnique().AreNullsDistinct(false);
    }
 }

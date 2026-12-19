@@ -15,6 +15,6 @@ internal class LookupTranslationConfiguration : BaseAuditedConfiguration<LookupT
       builder.Property(x => x.LanguageCode).IsRequired().HasMaxLength(SharedConst.Lookup.LanguageMaxLength);
       builder.Property(x => x.Code).IsRequired().HasMaxLength(SharedConst.Lookup.CodeMaxLength);
       builder.Property(x => x.Value).IsRequired().HasMaxLength(SharedConst.Lookup.ValueMaxLength);
-      builder.HasIndex(x => new { x.LookupId, x.LanguageCode, x.Code }).IsUnique();
+      builder.HasIndex(x => new { x.LookupId, x.LanguageCode }).IsUnique();
    }
 }

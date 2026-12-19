@@ -11,6 +11,7 @@ internal class Lookup : EntityAudited
    public string Type { get; private set; } = string.Empty;
    public string Code { get; private set; } = string.Empty;
    public bool IsActive { get; private set; }
+   public long Revision { get; private set; }
    public JsonDocument? Metadata { get; private set; }
    public Guid? ParentId { get; private set; }
    public Guid? OrganizationId { get; private set; }
@@ -30,7 +31,7 @@ internal class Lookup : EntityAudited
          OrganizationId = request.OrganizationId,
          Code = request.Translations[0].Code.Trim()
       };
-      lookup.Update(new(request.ParentId, request.IsActive, request.Translations, request.Metadata));
+      lookup.Update(new(request.ParentId, request.IsActive, request.Translations, request.Metadata, UpdateMetadata: true));
       return lookup;
    }
 
@@ -38,7 +39,9 @@ internal class Lookup : EntityAudited
    {
       ParentId = request.ParentId;
       IsActive = request.IsActive;
-      Metadata = request.Metadata == null ? null : JsonDocument.Parse(request.Metadata.RootElement.GetRawText());
+      Revision++;
+      if (request.UpdateMetadata)
+         Metadata = request.Metadata == null ? null : JsonDocument.Parse(request.Metadata.RootElement.GetRawText());
       var languages = request.Translations.Select(t => LanguageOptions.Normalize(t.LanguageCode)).ToHashSet();
       _translations.RemoveAll(t => !languages.Contains(t.LanguageCode));
       foreach (var item in request.Translations)

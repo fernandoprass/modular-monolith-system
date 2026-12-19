@@ -60,6 +60,11 @@ namespace Shared.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("parent_id");
 
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -80,9 +85,11 @@ namespace Shared.Infrastructure.Migrations
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_lookups_parent_id");
 
-                    b.HasIndex("Type", "OrganizationId")
+                    b.HasIndex("Type", "ParentId", "OrganizationId", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_lookups_type_organization_id");
+                        .HasDatabaseName("ix_lookups_type_parent_id_organization_id_code");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Type", "ParentId", "OrganizationId", "Code"), false);
 
                     b.ToTable("lookups", "shared", t =>
                         {
@@ -145,9 +152,9 @@ namespace Shared.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_lookup_translations");
 
-                    b.HasIndex("LookupId", "LanguageCode", "Code")
+                    b.HasIndex("LookupId", "LanguageCode")
                         .IsUnique()
-                        .HasDatabaseName("ix_lookup_translations_lookup_id_language_code_code");
+                        .HasDatabaseName("ix_lookup_translations_lookup_id_language_code");
 
                     b.ToTable("lookup_translations", "shared");
                 });

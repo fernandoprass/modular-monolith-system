@@ -50,7 +50,7 @@ export const LOOKUP_FILTER_VALUES = { all: 'all' } as const
 
 export type LookupSearchForm = {
   code: string
-  languageCode: LanguageCode
+  parentId: string
   type: string
   isActive: 'all' | 'true' | 'false'
   organizationId: string
@@ -58,7 +58,7 @@ export type LookupSearchForm = {
 }
 
 export type LookupListQuery = LookupSearchForm & {
-  parentId?: string | null
+  languageCode: LanguageCode
   pageNumber: number
   pageSize: number
 }

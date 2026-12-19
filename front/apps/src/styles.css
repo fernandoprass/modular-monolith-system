@@ -1085,6 +1085,12 @@ h2 {
   gap: 10px;
 }
 
+.lookup-edit-form {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
 .lookup-edit-fields {
   display: grid;
   gap: 20px;

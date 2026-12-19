@@ -26,18 +26,22 @@ internal class LookupDuplicateCodeError : ErrorMessage
          SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.LookupDuplicateCodeError)) { }
 }
 
-internal class LookupInvalidSearchError : ErrorMessage
-{
-   public LookupInvalidSearchError()
-      : base(
-         SharedTranslatedMessagesProvider.LookupInvalidSearchError,
-         SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.LookupInvalidSearchError)) { }
-}
-
 internal class LookupInvalidPageError : ErrorMessage
 {
    public LookupInvalidPageError()
       : base(
          SharedTranslatedMessagesProvider.LookupInvalidPageError,
          SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.LookupInvalidPageError)) { }
+}
+
+internal class LookupConcurrencyError : Myce.Response.Messages.ErrorMessage
+{
+   public LookupConcurrencyError() : base(SharedTranslatedMessagesProvider.LookupConcurrencyError,
+      SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.LookupConcurrencyError)) { }
+}
+
+internal class LookupInvalidCodeError : Myce.Response.Messages.ErrorMessage
+{
+   public LookupInvalidCodeError() : base(SharedTranslatedMessagesProvider.LookupInvalidCodeError,
+      SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.LookupInvalidCodeError)) { }
 }

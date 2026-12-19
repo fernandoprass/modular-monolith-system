@@ -7,6 +7,7 @@ public record LookupSearchRequest(
    string? Code = null,
    string? Value = null,
    bool? IsActive = true,
-   bool RootsOnly = false,
+   Guid? OrganizationId = null,
    int PageNumber = SharedConst.Pagination.DefaultPageNumber,
-   int PageSize = SharedConst.Pagination.DefaultPageSize);
+   int PageSize = SharedConst.Pagination.DefaultPageSize
+);

@@ -125,13 +125,13 @@ test('lookup creation posts all translations, preserves code case and returns th
   assert.equal(result.message, 'Created')
 })
 
-test('only sysadmins see Type; readers retain language, Code and Value filters', () => {
+test('only sysadmins see Type; lookup search has no Language filter or column', () => {
   const admin = renderSearch(true, [])
   assert.match(admin, /id="lookup-type"/)
   const reader = renderSearch(false, ['shared.lookups.read'])
   assert.doesNotMatch(reader, /id="lookup-type"/)
-  assert.match(reader, /id="lookup-language"/)
-  assert.match(reader, /Portuguese/)
+  assert.doesNotMatch(reader, /id="lookup-language"|>Language</)
+  assert.doesNotMatch(admin, /id="lookup-language"|>Language</)
   assert.match(reader, /id="lookup-code"/)
   assert.match(reader, /id="lookup-value"/)
   assert.doesNotMatch(renderSearch(false, []), /id="lookup-code"/)

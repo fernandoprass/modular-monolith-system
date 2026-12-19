@@ -4,10 +4,11 @@ namespace Shared.Domain.Messages;
 
 public sealed class SharedTranslatedMessagesProvider : BaseTranslatedMessagesProvider
 {
+   public const string LookupConcurrencyError = nameof(LookupConcurrencyError);
+   public const string LookupInvalidCodeError = nameof(LookupInvalidCodeError);
    public const string LookupInvalidTranslationsError = nameof(LookupInvalidTranslationsError);
    public const string LookupInvalidParentError = nameof(LookupInvalidParentError);
    public const string LookupDuplicateCodeError = nameof(LookupDuplicateCodeError);
-   public const string LookupInvalidSearchError = nameof(LookupInvalidSearchError);
    public const string LookupInvalidPageError = nameof(LookupInvalidPageError);
    public const string FailedToRecordDataError = nameof(FailedToRecordDataError);
    public const string NotFoundError = nameof(NotFoundError);
@@ -56,6 +57,14 @@ public sealed class SharedTranslatedMessagesProvider : BaseTranslatedMessagesPro
 
    private void AddErrorMessageTranslations()
    {
+      AddTranslation(LookupInvalidCodeError, LanguageOptions.English, "The code does not match the lookup type format or maximum length.");
+      AddTranslation(LookupInvalidCodeError, LanguageOptions.Spanish, "El código no cumple el formato o la longitud máxima del tipo.");
+      AddTranslation(LookupInvalidCodeError, LanguageOptions.PortugueseBrazil, "O código não corresponde ao formato ou tamanho máximo do tipo.");
+
+      AddTranslation(LookupConcurrencyError, LanguageOptions.English, "This lookup changed. Reload it before saving.");
+      AddTranslation(LookupConcurrencyError, LanguageOptions.Spanish, "Este registro cambió. Vuelva a cargarlo antes de guardar.");
+      AddTranslation(LookupConcurrencyError, LanguageOptions.PortugueseBrazil, "Este registro mudou. Recarregue antes de salvar.");
+
       AddTranslation(LookupInvalidTranslationsError, LanguageOptions.English, "Provide at least one translation, with one entry per language.");
       AddTranslation(LookupInvalidTranslationsError, LanguageOptions.Spanish, "Indique al menos una traducción, con una entrada por idioma.");
       AddTranslation(LookupInvalidTranslationsError, LanguageOptions.PortugueseBrazil, "Informe ao menos uma tradução, com uma entrada por idioma.");
@@ -64,13 +73,9 @@ public sealed class SharedTranslatedMessagesProvider : BaseTranslatedMessagesPro
       AddTranslation(LookupInvalidParentError, LanguageOptions.Spanish, "El padre debe existir en el mismo ámbito de organización y no puede crear un ciclo.");
       AddTranslation(LookupInvalidParentError, LanguageOptions.PortugueseBrazil, "O pai deve existir no mesmo escopo da organização e não pode criar um ciclo.");
 
-      AddTranslation(LookupDuplicateCodeError, LanguageOptions.English, "A translation code already exists for this type, parent, organization and language.");
-      AddTranslation(LookupDuplicateCodeError, LanguageOptions.Spanish, "Ya existe un código de traducción para este tipo, padre, organización e idioma.");
-      AddTranslation(LookupDuplicateCodeError, LanguageOptions.PortugueseBrazil, "Já existe um código de tradução para este tipo, pai, organização e idioma.");
-
-      AddTranslation(LookupInvalidSearchError, LanguageOptions.English, "Root-only searches cannot specify a parent.");
-      AddTranslation(LookupInvalidSearchError, LanguageOptions.Spanish, "Las búsquedas de raíces no pueden especificar un padre.");
-      AddTranslation(LookupInvalidSearchError, LanguageOptions.PortugueseBrazil, "Buscas de raízes não podem especificar um pai.");
+      AddTranslation(LookupDuplicateCodeError, LanguageOptions.English, "A lookup code or translation code already exists in this type, parent and organization scope.");
+      AddTranslation(LookupDuplicateCodeError, LanguageOptions.Spanish, "Ya existe un código de registro o traducción en este tipo, padre y organización.");
+      AddTranslation(LookupDuplicateCodeError, LanguageOptions.PortugueseBrazil, "Já existe um código de registro ou tradução neste tipo, pai e organização.");
 
       AddTranslation(LookupInvalidPageError, LanguageOptions.English, "The requested page is outside the supported range.");
       AddTranslation(LookupInvalidPageError, LanguageOptions.Spanish, "La página solicitada está fuera del rango permitido.");
