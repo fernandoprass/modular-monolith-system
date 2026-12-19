@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Collect production and unit test projects only
+        shell: bash
+        run: |
+          shopt -s globstar failglob
+          dotnet new sln --name CI --output "$RUNNER_TEMP"
+          dotnet sln "$RUNNER_TEMP/CI.slnx" add back/src/**/*.csproj back/tests/unit/**/*.csproj
+      - name: Build backend
+        # Core and standalone APIs share build outputs with different MSBuild properties.
+        run: dotnet build "$RUNNER_TEMP/CI.slnx" --configuration Release -m:1
+      - name: Run backend unit tests
+        run: dotnet test --solution "$RUNNER_TEMP/CI.slnx" --configuration Release --no-build
+
+  frontend:
+    name: Frontend tests, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: front/apps
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: front/apps/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
