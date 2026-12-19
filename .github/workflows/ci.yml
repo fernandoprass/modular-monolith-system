@@ -34,6 +34,10 @@ jobs:
         # Core and standalone APIs share build outputs with different MSBuild properties.
         run: dotnet build "$RUNNER_TEMP/CI.slnx" --configuration Release -m:1
       - name: Run backend unit tests
+        env:
+          # ParameterValidator uses the current culture for day/month/year dates.
+          LC_ALL: en_GB.UTF-8
+          LANG: en_GB.UTF-8
         run: dotnet test --solution "$RUNNER_TEMP/CI.slnx" --configuration Release --no-build
 
   frontend:
