@@ -1,0 +1,24 @@
+meta {
+  name: search by params
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{host.shared}}/api/{{version}}/shared/lookups?type=country&LanguageCode=pt-BR&IsActive=true
+  body: none
+  auth: bearer
+}
+
+params:query {
+  type: country
+  LanguageCode: pt-BR
+  IsActive: true
+  ~ParentId: 
+  ~Code: BR
+  ~Value: Brasil
+}
+
+auth:bearer {
+  token: {{token}}
+}

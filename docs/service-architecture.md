@@ -1,0 +1,140 @@
+# Building a backend service
+
+Use the IAM User feature as a model for a new HTTP service. Start with one operation. Define its request, response, permission and organization scope before choosing repositories.
+
+## Which components do I need?
+
+| Component | When to use it | IAM example |
+| --- | --- | --- |
+| Controller | Expose an HTTP operation. Bind inputs, require permission and translate the result into an HTTP response. | [UserController](../back/src/03.IAM/IAM.API/Controllers/UserController.cs) |
+| Service | Coordinate the use case, including ownership, validation, domain behavior, persistence and events. | [IUserService](../back/src/03.IAM/IAM.Application/Contracts/IUserService.cs) and [UserService](../back/src/03.IAM/IAM.Application/Services/UserService.cs) |
+| Validator | Check request fields and facts supplied by the service. A simple read may need no custom validator. | [IUserValidator](../back/src/03.IAM/IAM.Application/Contracts/IUserValidator.cs) and [UserValidator](../back/src/03.IAM/IAM.Application/Validators/UserValidator.cs) |
+| Query repository | Read a projection, search a list or check a fact without tracking changes. | [IUserQueryRepository](../back/src/03.IAM/IAM.Domain/QueryRepositories/IUserQueryRepository.cs) and [UserQueryRepository](../back/src/03.IAM/IAM.Infrastructure/QueryRepositories/UserQueryRepository.cs) |
+| Repository | Load an entity for modification, add it or delete it. Access it through the module's unit of work. | [IUserRepository](../back/src/03.IAM/IAM.Domain/Repositories/IUserRepository.cs) and [UserRepository](../back/src/03.IAM/IAM.Infrastructure/Repositories/UserRepository.cs) |
+| Orchestrator | Coordinate a workflow that spans multiple resources or services. | [RegisterOrchestrator](../back/src/03.IAM/IAM.Application/Orchestrators/RegisterOrchestrator.cs) combines organization lookup and user creation. |
+
+**Choose repositories by what the operation needs.** A search needs only a query repository. An update can load the entity through the write repository and reuse it for validation. Creation may need both when it checks uniqueness before inserting. A service that delegates all data access to existing services may need neither.
+
+## Where files belong
+
+The following paths are relative to [back/src/03.IAM](../back/src/03.IAM/). For a new feature, replace `User` with the entity name and use the owning module's existing folders.
+
+```text
+IAM.API/
+  Controllers/UserController.cs
+  Configure/IamModule.cs
+IAM.Application/
+  Contracts/IUserService.cs
+  Contracts/IUserValidator.cs
+  Services/UserService.cs
+  Validators/UserValidator.cs
+  Orchestrators/RegisterOrchestrator.cs
+IAM.Domain/
+  DTOs/Requests/UserCreateRequest.cs
+  DTOs/Requests/UserUpdateRequest.cs
+  DTOs/Requests/UserSearchRequest.cs
+  DTOs/Responses/UserDto.cs
+  Entities/User.cs
+  Mappers/UserMappers.cs
+  QueryRepositories/IUserQueryRepository.cs
+  Repositories/IUserRepository.cs
+  Interfaces/IIamUnitOfWork.cs
+IAM.Infrastructure/
+  QueryRepositories/UserQueryRepository.cs
+  Repositories/UserRepository.cs
+  UoW/IamUnitOfWork.cs
+```
+
+Application depends on Domain contracts. Infrastructure implements the data access contracts. The API connects interfaces to implementations in [IamModule](../back/src/03.IAM/IAM.API/Configure/IamModule.cs). Keep EF Core queries in Infrastructure.
+
+## Follow a request through IAM
+
+The routes below use `/api/v1/iam/users`. The controller requires authentication and checks `IamPermission.Users.Read` for these reads or `IamPermission.Users.Write` for these writes. Organization ownership is a separate check.
+
+### GET /users/{id} — read one user
+
+```text
+UserController.GetById
+  -> UserService.GetByIdAsync
+     -> UserQueryRepository.GetByIdAsync
+        -> AsNoTracking() -> ToUserDto()
+     -> ExecuteIfUserOwnSingleObjectAsync
+  -> OkOrNotFound(user)
+```
+
+The query returns a nullable DTO. The service checks its organization before returning it. A missing or inaccessible user produces a null value and HTTP 404.
+
+For **GET /users**, the repository uses the requested organization only for system administrators. Other callers are restricted to their own organization. Search returns `PagedResultDto<UserLiteDto>`.
+
+For **GET /users/lookup**, the repository always uses the caller's organization and returns a smaller set of fields in `UserLookupDto`.
+
+### POST /users — create a user
+
+```text
+UserController.Create
+  -> RegisterOrchestrator.RegisterUserAsync
+     -> OrganizationQueryRepository.GetByIdAsync
+     -> UserService.CreateUserAsync
+        -> Check ownership and look up the email
+        -> UserValidator.ValidateCreate
+        -> User.Create -> AddDefaultRolesAsync
+        -> Users.AddAsync -> SaveChangesAsync
+        -> Request a welcome message and return Result<UserDto>
+     -> Add the organization name and publish the creation audit on success
+```
+
+The orchestrator supplies `organizationExists`. The service obtains `emailExists` through `GetIdByEmailAsync`. The validator receives both facts, so it can check the request without database access.
+
+```csharp
+var validation = _userValidator.ValidateCreate(request, organizationExists, emailExists);
+if (validation.HasError)
+{
+    return Result<UserDto>.Failure(validation.Messages);
+}
+```
+
+The validator applies shared name, email and password rules and checks language support. After validation, the service obtains the password expiry and hashes the password before calling [User.Create](../back/src/03.IAM/IAM.Domain/Entities/User.cs). Keep credentials out of response DTOs, audit metadata and notification values.
+
+### PUT /users/{id} — update a user
+
+```text
+UserController.Update
+  -> UserService.UpdateAsync
+     -> IIamUnitOfWork.Users.GetByIdWithRolesAsync
+     -> ExecuteIfUserOwnsAsync -> UserValidator.ValidateUpdate
+     -> User.Update
+     -> CommitUpdateAsync -> Users.Update -> SaveChangesAsync
+     -> Publish the update audit on success
+```
+
+The repository loads a tracked entity with its roles. The validator checks the user ID, name and language. The [entity](../back/src/03.IAM/IAM.Domain/Entities/User.cs) applies the change. The service controls when to save. This flow needs no separate DTO query.
+
+### DELETE /users/{id} — delete a user
+
+```text
+UserController.Delete
+  -> UserService.DeleteAsync
+     -> IIamUnitOfWork.Users.GetByIdAsync
+     -> ExecuteIfUserOwnsAsync -> Check that the user exists
+     -> Users.DeleteAsync -> SaveChangesAsync
+     -> Publish the deletion audit and request a user notification
+```
+
+Delete uses the loaded user for ownership, audit information and notification values. There is no request body or dedicated delete validator. Add validation when deletion has additional business rules.
+
+## Ownership, errors and persistence
+
+- **Ownership.** [BaseService](../back/src/01.Shared/Shared.Application/Services/BaseService.cs) allows system administrators or callers whose organization matches the resource. On update and delete, the ownership check runs before the missing-user check. A missing ID can therefore produce an ownership failure for a non-admin.
+- **HTTP responses.** IAM's [BaseController](../back/src/03.IAM/IAM.API/Controllers/BaseController.cs) maps null to 404, a non-null `Result` with errors to 400, and success to 200. A `NotFoundError` inside a failed result follows the 400 branch. The controller translates result messages using the caller's language.
+- **Persistence.** [IamUnitOfWork](../back/src/03.IAM/IAM.Infrastructure/UoW/IamUnitOfWork.cs) exposes repositories that share one `IamDbContext`. Reuse inherited repository methods for ordinary operations. Add a custom method when the operation needs a specific load shape, such as a user with roles.
+- **Events.** These writes save before publishing. A later publishing failure does not undo the database commit. See [Redis messaging](redis.messaging-system.md#streams) for the current Courier delivery limitation.
+
+## Checklist for a new service
+
+1. Define the route, permission, tenant scope, request and response. Use a search request for related filters and a [mapper](../back/src/03.IAM/IAM.Domain/Mappers/UserMappers.cs) for response DTOs.
+2. Add the service contract and implementation. Pass `CancellationToken` through every asynchronous call. Keep state changes in entity methods.
+3. Add validator methods for input rules. Supply any required database facts from the service. Return translated message definitions through `Result` on failure.
+4. Reuse existing [repositories](01.shared.repositories.md) where possible. Expose a new write repository through the module's [unit of work](01.shared.uow.md) when needed.
+5. Add the controller action and register new services, validators, repositories and orchestrators with scoped lifetimes in the module registration method.
+6. For new permissions, update permission constants, seed data and role mappings. Add or update the Bruno request in [back/tests/bruno](../back/tests/bruno/).
+7. Test successful operations, invalid input, missing records and cross-organization access. Verify failed validation prevents writes and successful writes publish the expected events. See [UserValidatorTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Validators/UserValidatorTests.cs), [UserServiceTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Services/UserServiceTests.cs) and the [User end-to-end scenarios](../back/tests/e2e/Core.API.EndToEnd.Tests/Scenarios/UserEndToEndTests.cs).

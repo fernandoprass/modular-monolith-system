@@ -12,13 +12,9 @@ It is the admin UI for the Core API backend.
 
 It uses React, TypeScript, Vite, and shadcn/ui style components.
 
-Communicate with the user using short sentences.
+Follow the [repository approval rules](../agents.md#shared-rule).
 
 Ask before changing design ownership, folder structure, API contracts, route names, or state management patterns.
-
-Show a plan before editing files.
-
-Wait for `go` before making changes.
 
 ---
 
@@ -37,9 +33,7 @@ Prefer shadcn MCP examples before guessing component usage.
 
 ## SKILLS
 
-Read `.agents/skills/` if it exists.
-
-If it does not exist, say so briefly and continue.
+Use the [frontend skills index](.agents/skills/agents.md) to select relevant guidance.
 
 ---
 
@@ -63,7 +57,7 @@ The app owns:
 - resource pages
 - forms
 - filters
-- notifications
+- notifications through `ToastProvider` and `useToast()`
 - auth integration
 - data loading patterns
 
@@ -170,18 +164,7 @@ Even though parameters are a Shared concept, the current admin API exposes them 
 
 So keep parameters under `resources/iam/parameters` for now.
 
-Reusable component helper files that belong to one component family must share the same file prefix.
-
-Good:
-
-```text
-components/ui/data-table.tsx
-components/ui/data-table-pagination.tsx
-components/ui/data-table-row-actions.tsx
-components/ui/data-table-sortable-button.tsx
-```
-
-Avoid mixed prefixes for the same component family.
+Keep a common filename prefix for related components. See [data table rules](#data-table-rules) for an example.
 
 ---
 
@@ -618,8 +601,8 @@ Example:
 ```ts
 export const IAM_PERMISSIONS = {
   users: {
-    view: "iam.users.view",
-    create: "iam.users.create",
+    read: "iam.users.read",
+    write: "iam.users.write",
   },
 } as const;
 ```
@@ -815,8 +798,7 @@ Translation keys and required interpolation variables are derived from English.
 Do not bypass these checks with arbitrary strings or type assertions.
 
 New dictionaries must satisfy `MessageDictionary` and be registered in `LOCALE_DICTIONARIES`.
-Run `npm run check:i18n` to validate dictionary keys and interpolation placeholders; the build also runs this check.
-Run `npm test` for the frontend regression checks.
+The build and test suite both validate dictionary keys and interpolation placeholders. Use `npm.cmd run check:i18n` for a focused check.
 English is currently the only registered UI dictionary.
 Unsupported locales and missing translations fall back to English.
 Missing keys warn once per locale/key in development.
@@ -937,8 +919,8 @@ Do not write docs only for agents.
 
 ## Before Finishing
 
-For frontend code changes:
-- run tests if available
+For frontend code changes, run checks from `front/apps/`:
+- run tests: `npm.cmd test`
 - run lint if available: `npm.cmd run lint`
 - run TypeScript build if available: `npm.cmd run build`
 - start dev server if the user asked to try the app

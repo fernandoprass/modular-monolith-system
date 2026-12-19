@@ -111,7 +111,7 @@ Core.API -> Courier.API
 Business modules should not reference Core API.
 
 See:
-- `docs/00.core.md`
+- `back/src/00.Core/00.core.md`
 - `docs/deployment-modes.md`
 
 ---

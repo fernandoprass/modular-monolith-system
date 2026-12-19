@@ -1,0 +1,15 @@
+meta {
+  name: delete hierarchy
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{host.shared}}/api/{{version}}/shared/lookups/{{lookupId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

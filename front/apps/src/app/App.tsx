@@ -1,7 +1,9 @@
-import { useEffect, useMemo, type PropsWithChildren } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
+import { createBrowserRouter, createRoutesFromElements, Navigate, Route, RouterProvider } from 'react-router-dom'
 
 import { AuthProvider, useAuth } from '../auth/AuthProvider'
+import { LookupListPage } from '../resources/shared/lookups/LookupListPage'
+import { LookupEditPage } from '../resources/shared/lookups/LookupEditPage'
 import { LoginPage } from '../auth/LoginPage'
 import { EmailCreatePage } from '../resources/courier/emails/EmailCreatePage'
 import { EmailListPage } from '../resources/courier/emails/EmailListPage'
@@ -34,17 +36,15 @@ import { UserAccountPage } from './UserAccountPage'
 import { createTranslate, I18nContext, LocaleContext, resolveLocale, useTranslate } from './i18n/i18n'
 import { APP_ROUTES } from './routes'
 
-function App() {
-  return (
-    <AuthProvider>
-      <UserLanguageProvider>
-        <ToastProvider>
-          <BrowserRouter>
-            <Routes>
+function createAppRouter() {
+  return createBrowserRouter(createRoutesFromElements(<>
               <Route path={APP_ROUTES.login} element={<LoginPage />} />
               <Route path={APP_ROUTES.registerOrganization} element={<PublicOrganizationCreatePage />} />
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
+                <Route path={APP_ROUTES.lookups.slice(1)} element={<LookupListPage />} />
+                <Route path="lookups/:id" element={<LookupEditPage />} />
+                <Route path={APP_ROUTES.lookupCreate.slice(1)} element={<LookupEditPage />} />
                 <Route path={APP_ROUTES.organizationProfile.slice(1)} element={<OrganizationProfilePage />} />
                 <Route path={APP_ROUTES.organizationSettings.slice(1)} element={<ParameterSettingsPage owner="organization" />} />
                 <Route path={APP_ROUTES.organizations.slice(1)} element={<OrganizationListPage />} />
@@ -84,8 +84,16 @@ function App() {
                 <Route path={APP_ROUTES.permissions.slice(1)} element={<PermissionListPage />} />
                 <Route path="*" element={<Navigate to={APP_ROUTES.dashboard} replace />} />
               </Route>
-            </Routes>
-          </BrowserRouter>
+</>))
+}
+
+function App() {
+  const [router] = useState(createAppRouter)
+  return (
+    <AuthProvider>
+      <UserLanguageProvider>
+        <ToastProvider>
+          <RouterProvider router={router} />
         </ToastProvider>
       </UserLanguageProvider>
     </AuthProvider>

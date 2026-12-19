@@ -4,10 +4,13 @@
     <File Path="../docs/01.Shared.entities.md" />
     <File Path="../docs/01.shared.enums.md" />
     <File Path="../docs/01.shared.exception-handling.md" />
+    <File Path="../docs/01.Shared.lookups.md" />
+    <File Path="../docs/01.shared.messages.md" />
     <File Path="../docs/01.shared.repositories.md" />
     <File Path="../docs/01.shared.uow.md" />
     <File Path="../docs/02.sentinel.entities.md" />
     <File Path="../docs/03.iam.entities.md" />
+    <File Path="../docs/04.courier.entities.md" />
     <File Path="../docs/99.database.seeder.md" />
     <File Path="../docs/deployment-modes.md" />
     <File Path="../docs/docker.md" />
@@ -46,6 +49,7 @@
   </Folder>
    <Folder Name="/src/01.Shared/">
      <File Path="src/01.Shared/readme.md" />
+     <Project Path="src/01.Shared/Shared.API/Shared.API.csproj" />
      <Project Path="src/01.Shared/Shared.Application/Shared.Application.csproj" />
      <Project Path="src/01.Shared/Shared.Domain/Shared.Domain.csproj" />
      <Project Path="src/01.Shared/Shared.Infrastructure/Shared.Infrastructure.csproj" />

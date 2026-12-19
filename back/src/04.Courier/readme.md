@@ -102,36 +102,16 @@ Languages use BCP 47 names, like `en` and `pt-BR`.
 
 Other modules publish a `UserMessageEvent` to Redis.
 
-Shared publishes the event to:
+Shared publishes to `user-message-events` via `SharedConst.Redis.UserMessageEventsStream`. Courier reads `courier-message-requests` via `CourierConst.Redis.MessageRequestsStream`.
 
-```csharp
-SharedConst.Redis.CourierMessageRequestsStream
-```
+**Delivery gap:** These are different streams. The current consumer cannot receive Shared publications directly.
 
-Courier consumes the same Redis stream through:
-
-```csharp
-CourierConst.Redis.MessageRequestsStream
-```
-
-Both constants point to:
+When a request reaches the Courier stream, processing follows this path.
 
 ```text
-courier-message-requests
-```
-
-High-level flow:
-
-```text
-Source module
-  -> IEventPublisher.PublishUserMessageEventAsync(...)
-    -> Redis stream courier-message-requests
-      -> CourierMessageRequestConsumer
-        -> CourierMessageService.QueueAsync(...)
-          -> TemplateRepository.GetByModuleAndKeyAsync(...)
-          -> SimpleEmailTemplateRenderer.Render(...)
-          -> EmailRepository.AddAsync(...) when email exists
-          -> NotificationRepository.AddAsync(...) when notification exists
+courier-message-requests -> MessageRequestConsumer -> CourierMessageService.QueueAsync
+  -> Find the template and render the selected language
+  -> Queue an email, a notification, or both
 ```
 
 The Redis envelope uses:
@@ -346,7 +326,7 @@ CourierConst.Worker.DefaultMaxRetries
 
 | Class | Responsibility |
 | :--- | :--- |
-| `CourierMessageRequestConsumer` | Reads user message requests from Redis. |
+| `MessageRequestConsumer` | Reads user message requests from Redis. |
 | `CourierMessageService` | Creates email and notification records from templates. |
 | `EmailOutboxService` | Processes pending emails. |
 | `TemplateRepository` | Loads templates from MongoDB. |

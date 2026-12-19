@@ -2,20 +2,7 @@
 
 This file explains the backend at a practical level for frontend work.
 
-Read it before building or changing the admin UI.
-
-For more detail, read the docs folder.
-
-Start with:
-
-```text
-docs/readme.md
-docs/00.core.md
-docs/00.core.e2e-tests.md
-src/03.IAM/readme.md
-```
-
----
+See the [documentation index](../docs/readme.md) for module guides.
 
 ## Big Picture
 
@@ -23,7 +10,7 @@ The backend is a modular .NET system.
 
 It uses Clean Architecture.
 
-Business modules live under `src/`.
+Business modules live under `back/src/`.
 
 Important modules:
 - `00.Core`
@@ -45,7 +32,7 @@ Core API is the main target for frontend development.
 Core API lives in:
 
 ```text
-src/00.Core/Core.API
+back/src/00.Core/Core.API
 ```
 
 It loads module controllers through ASP.NET Core Application Parts.
@@ -122,25 +109,7 @@ Example:
 }
 ```
 
-Frontend data provider must unwrap this shape.
-
-React-admin wants:
-
-```ts
-{ data: record }
-```
-
-For lists, React-admin wants:
-
-```ts
-{ data: records, total: number }
-```
-
-If the backend returns an array inside `data`, use `data.length` as `total` until pagination metadata exists.
-
-Keep this conversion in one shared data provider.
-
-Do not unwrap Result objects inside React pages.
+Unwrap Result responses in shared API helpers. Preserve pagination metadata when present. Pages consume the returned data and use the app notification provider for messages.
 
 ---
 
@@ -151,7 +120,7 @@ IAM owns authentication.
 Login endpoint:
 
 ```text
-POST /api/v1/iam/users/login
+POST /api/v1/iam/authentication/login
 ```
 
 Login body:
@@ -171,7 +140,7 @@ Authenticated requests must use:
 Authorization: Bearer {token}
 ```
 
-Use a React-admin `authProvider`.
+Use the app auth provider in `front/apps/src/auth/AuthProvider.tsx`.
 
 Store token access behind a helper.
 
@@ -194,8 +163,8 @@ module.resource.action
 Examples:
 
 ```text
-iam.users.view
-iam.users.create
+iam.users.read
+iam.users.write
 iam.roles.assign
 iam.permissions.assign
 ```
@@ -203,7 +172,7 @@ iam.permissions.assign
 Backend permission constants live in:
 
 ```text
-src/03.IAM/IAM.Domain/IamPermission.cs
+back/src/03.IAM/IAM.Domain/IamPermission.cs
 ```
 
 The frontend may mirror these constants for UI behavior.
@@ -232,7 +201,7 @@ IAM owns:
 IAM module path:
 
 ```text
-src/03.IAM
+back/src/03.IAM
 ```
 
 Main frontend resources should likely start with:
@@ -246,71 +215,96 @@ Main frontend resources should likely start with:
 
 ## Important IAM Endpoints
 
-Organizations:
+These examples follow the [IAM controllers](../back/src/03.IAM/IAM.API/Controllers). Check action signatures for query parameters and request bodies.
+
+### Authentication
 
 ```text
-POST   /api/v1/iam/organizations
+POST   /api/v1/iam/authentication/login
+```
+
+### Authorization
+
+```text
+POST   /api/v1/iam/authorization/check
+```
+
+### Organizations
+
+```text
 GET    /api/v1/iam/organizations/{id}
 GET    /api/v1/iam/organizations
+GET    /api/v1/iam/organizations/lookup
+POST   /api/v1/iam/organizations
 PUT    /api/v1/iam/organizations/{id}
 PATCH  /api/v1/iam/organizations/{id}/code
 DELETE /api/v1/iam/organizations/{id}
+GET    /api/v1/iam/organizations/profile
+PUT    /api/v1/iam/organizations/profile
+DELETE /api/v1/iam/organizations/profile
 ```
 
-Users:
+### Parameters
 
 ```text
-POST   /api/v1/iam/users/login
-GET    /api/v1/iam/users/{id}
-GET    /api/v1/iam/users/me
-GET    /api/v1/iam/users/by-organization/{organizationId}
-POST   /api/v1/iam/users
-PUT    /api/v1/iam/users/{id}
-PUT    /api/v1/iam/users/me
-PATCH  /api/v1/iam/users/me/password
-PATCH  /api/v1/iam/users/{id}/organization-admin
-DELETE /api/v1/iam/users/{id}
-DELETE /api/v1/iam/users/me
+GET    /api/v1/iam/parameters/{id}
+GET    /api/v1/iam/parameters
+GET    /api/v1/iam/parameters/my-organization
+GET    /api/v1/iam/parameters/me
+GET    /api/v1/iam/parameters/value
+PUT    /api/v1/iam/parameters/{id}
+PUT    /api/v1/iam/parameters/{id}/override
+DELETE /api/v1/iam/parameters/{id}/override
 ```
 
-Roles:
-
-```text
-GET    /api/v1/iam/roles
-POST   /api/v1/iam/roles
-PUT    /api/v1/iam/roles/{id}
-DELETE /api/v1/iam/roles/{id}
-POST   /api/v1/iam/roles/assign
-DELETE /api/v1/iam/roles/unassign
-GET    /api/v1/iam/roles/user/{userId}/permissions
-```
-
-Permissions:
+### Permissions
 
 ```text
 GET    /api/v1/iam/permissions
 PUT    /api/v1/iam/permissions/{id}
-POST   /api/v1/iam/permissions/assign
-DELETE /api/v1/iam/permissions/unassign
-POST   /api/v1/iam/authorization/check
 ```
 
-Parameters:
+### Roles
 
 ```text
-GET    /api/v1/iam/parameters
-GET    /api/v1/iam/parameters/{id}
-GET    /api/v1/iam/parameters/value?key={key}
-POST   /api/v1/iam/parameters
-PUT    /api/v1/iam/parameters/{id}
-PUT    /api/v1/iam/parameters/{id}/override
-DELETE /api/v1/iam/parameters/{id}
-DELETE /api/v1/iam/parameters/{id}/override
+GET    /api/v1/iam/roles
+GET    /api/v1/iam/roles/{id}
+POST   /api/v1/iam/roles
+PUT    /api/v1/iam/roles/{id}
+DELETE /api/v1/iam/roles/{id}
+GET    /api/v1/iam/roles/{id}/permissions
+GET    /api/v1/iam/roles/{id}/available-permissions
+POST   /api/v1/iam/roles/permissions/assign
+DELETE /api/v1/iam/roles/permissions/unassign
 ```
 
-Check the backend controllers before relying on this list.
+### User access
 
-Endpoints can change.
+```text
+POST   /api/v1/iam/user-access/roles/assign
+DELETE /api/v1/iam/user-access/roles/unassign
+GET    /api/v1/iam/user-access/users/{userId}/available-roles
+GET    /api/v1/iam/user-access/users/{userId}/permissions
+GET    /api/v1/iam/user-access/users/{userId}/permission-codes
+GET    /api/v1/iam/user-access/users/{userId}/roles
+```
+
+### Users
+
+```text
+GET    /api/v1/iam/users/{id}
+GET    /api/v1/iam/users
+GET    /api/v1/iam/users/lookup
+POST   /api/v1/iam/users
+PUT    /api/v1/iam/users/{id}
+PATCH  /api/v1/iam/users/{id}/organization-admin
+PATCH  /api/v1/iam/users/{id}/support-user
+DELETE /api/v1/iam/users/{id}
+GET    /api/v1/iam/users/profile
+PUT    /api/v1/iam/users/profile
+PATCH  /api/v1/iam/users/profile/password
+DELETE /api/v1/iam/users/profile
+```
 
 ---
 
@@ -383,9 +377,7 @@ The value endpoint can return:
 - `parameterOverrideId`
 - `overrideType`
 
-When deleting an override, use the parameter override id when that is what the endpoint expects.
-
-Check current backend behavior before implementing delete UI.
+Use the parameter ID for PUT and the override ID for DELETE on `/api/v1/iam/parameters/{id}/override`.
 
 ---
 
@@ -396,7 +388,7 @@ The Core E2E tests are useful examples of real API flows.
 Path:
 
 ```text
-tests/00.Core/Core.API.EndToEnd.Tests
+back/tests/e2e/Core.API.EndToEnd.Tests
 ```
 
 Read scenario files when building frontend workflows.
@@ -459,14 +451,14 @@ VITE_CORE_API_URL=http://localhost:5050
 Read these docs:
 
 ```text
-docs/00.core.md
+back/src/00.Core/00.core.md
 docs/00.core.e2e-tests.md
 docs/deployment-modes.md
 docs/docker.md
 docs/redis.cache.md
 docs/03.iam.entities.md
-src/03.IAM/readme.md
-src/01.Shared/readme.md
+back/src/03.IAM/readme.md
+back/src/01.Shared/readme.md
 ```
 
 Read backend source when docs are not enough.

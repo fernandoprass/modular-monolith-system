@@ -1,18 +1,14 @@
 # Development Conventions & Standards
 
-This document defines the architectural conventions, naming standards, and implementation patterns for this modular .NET system built with .NET 10, PostgreSQL (code-first approach without database-first scaffolding), and Clean Architecture principles.
-
-Communicate with me using only short sentences; caveman language is enough. Do not provide lengthy explanations; I will ask questions if necessary.
+This document defines the architectural conventions, naming standards, and implementation patterns for this modular .NET system built with .NET 10, PostgreSQL (EF Core code-first), MongoDB, and Clean Architecture principles.
 
 ## Collaboration Rules
 
-- Never make assumptions. Ask questions to clarify ambiguity.
-- Show me your plan before making changes.
-- After showing the plan, wait for explicit approval like `go` before editing files.
+Follow the [repository approval rules](../agents.md#shared-rule).
+
 - If file location, project layer, test project, naming, or design ownership is unclear, ask before changing files.
-- Do not choose a test project, endpoint shape, permission name, or folder location without confirmation.
-- If I ask for discussion or review, do not edit files until I approve the plan.
-- Classes, Enums, and records should be internal instead public when it doesn't need to be accessed from other modules.
+- Confirm endpoint shapes and permission names before implementation.
+- Prefer internal classes, enums and records when other assemblies do not need access.
 - When you see a better name, suggest it with a short reason before changing it.
 
 ---
@@ -57,7 +53,7 @@ Each business module is self-contained with Domain, Application, Infrastructure,
 
 ### Clean Architecture Layers
 
-**Dependency Flow**: API -> Application -> Infrastructure -> Domain
+**Dependency Flow**: API -> Infrastructure -> Application -> Domain. API also references Application directly.
 
 **Layer Responsibilities**:
 
@@ -125,7 +121,7 @@ public class CreateUserRequest { } // Verb should be suffix
 ### Entity Properties
 
 **Identifiers**:
-- Use `Code` for business identifiers: `Permission.Code = "iam.users.create"`
+- Use `Code` for business identifiers: `Permission.Code = "iam.users.write"`
 - Use `Key` for configuration lookups: `Parameter.Key = "IAM.Security.MaxLoginAttempts"`
 
 **Normalization**:
@@ -449,6 +445,32 @@ var validation = _userValidator.ValidateCreate(request, organizationExists, emai
 - IAM and other modules should publish system log events.
 - Sentinel should persist its own exception logs directly through repository/unit of work.
 
+### GlobalExceptionHandler
+
+- Follow the structure of `IAM.API/Middlewares/GlobalExceptionHandler.cs` and `Courier.API/Middlewares/GlobalExceptionHandler.cs` when adding or updating a module handler.
+- Implement `IExceptionHandler`. Keep the handler internal unless another assembly needs access.
+- Store the logger and service provider in explicit private readonly fields.
+- In `TryHandleAsync`, log the exception, call `ExceptionResponseWriter.WriteAsync`, then call a separate `PublishSystemLogAsync` method and return `true`.
+- Use the log template `An unhandled exception occurred: {Message}` with `exception.Message`.
+- In `PublishSystemLogAsync`, create a DI scope, resolve `IExceptionSystemLogPublisher`, and publish using the module-name constant.
+- Catch publishing failures and log them without replacing the original exception response.
+- Sentinel is the exception: use `SaveSystemLogAsync` and persist directly through its repository/unit of work.
+- Pass cancellation tokens through all calls.
+- Register `AddExceptionHandler<GlobalExceptionHandler>()` and `AddProblemDetails()` in the host. Call `UseExceptionHandler()` before endpoint execution.
+- Core uses its own handler when hosting module controllers. Standalone module hosts register their own handlers.
+
+### BaseController
+
+- Module controllers should inherit their module's `BaseController`. Do not duplicate response helpers such as `Respond` in individual controllers.
+- Use `IAM.API/Controllers/BaseController.cs` and `Shared.API/Controllers/BaseController.cs` as the pattern for new or updated base controllers.
+- Put `[ApiController]` on the base class and inject `IUserContext` for the response language.
+- Provide `OkOrNotFound` overloads for `Result<T>`, `Result`, and plain reference-type values.
+- Translate result messages with `WithLanguage(_userContext.Language)`, preserving `Result<T>.Data`.
+- Follow the existing mapping: a null result/value returns `404`; a result with errors returns `400`; success returns `200`.
+- A `NotFoundError` inside a non-null result therefore returns `400` under this convention. Do not introduce a different mapping in an individual controller.
+- Preserve endpoint-specific success responses such as `201 Created`. Use `Translate(result)` for their response bodies.
+- These helpers handle service results; authentication and authorization middleware retain their own HTTP responses.
+
 ---
 
 ## Date & Time Handling
@@ -479,34 +501,9 @@ public DateTime CreatedAt { get; set; } = DateTime.Now; // Local time - ambiguou
 **Hierarchy**: `Module.Resource.Action` (lowercase)
 
 ```csharp
-public class Permission : EntityAudited
-{
-    public string Module { get; private set; } = string.Empty; // "iam"
-    public string Resource { get; private set; } = string.Empty;  // "users"
-    public string Action { get; private set; } = string.Empty;   // "create"
-    public string Code { get; private set; } = string.Empty;   // "iam.users.create"
-    
-    public static Permission Create(string module, string resource, string action, string title, string description)
-    {
-        return new Permission
-        {
-            Id = Guid.CreateVersion7(),
-            Module = module,
-            Resource = resource,
-            Action = action,
-            Code = $"{module}.{resource}.{action}".ToLowerInvariant(), // Normalized
-            Title = title,
-            Description = description,
-            IsActive = true
-        };
-    }
-}
-```
-
-**Usage**:
-```csharp
-Permission.Create("iam", "users", "create", "Create Users", "Allows creating new users");
-// Code = "iam.users.create"
+var permission = Permission.Create("iam", "users", "write", "Manage users",
+    "Allows changes to users", isActive: true);
+// permission.Code == "iam.users.write"
 ```
 
 ### Authorization Middleware
@@ -514,10 +511,10 @@ Permission.Create("iam", "users", "create", "Create Users", "Allows creating new
 **Pattern**: Custom `RequirePermissionAttribute` + `AuthorizationHandler`
 
 ```csharp
-[RequirePermission(IamPermission.Users.Create)]
+[RequirePermission(IamPermission.Users.Write)]
 public async Task<IActionResult> CreateUser([FromBody] UserCreateRequest request, CancellationToken cancellationToken)
 {
-    // Only executes if user has "iam.users.create" permission
+    // Only executes if user has "iam.users.write" permission
 }
 ```
 
@@ -540,12 +537,9 @@ If `PermissionAuthorizationHandler` is not called, check the attribute/policy wi
 
 **Permission Constants**:
 - Never hardcode permission strings in controllers.
-- Use `IamPermission`.
-- When adding controller endpoints, update:
-  - `IamPermission`
-  - `SeederPermissions`
-  - `SeederRolePermissions`
-  - Bruno files (Bruno files live in tests/bruno-collectio, folders match controller areasn)
+- Use the owning module permission constants, such as `IamPermission` for IAM.
+- Update the Bruno collection in `back/tests/bruno/` for new endpoints.
+- For new permissions, update the constants, `SeederPermissions` and `SeederRolePermissions`.
 
 **Handler Logic**:
 1. Check if user is `IsSystemAdmin` -> bypass all checks
@@ -571,7 +565,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 
 - Use audit logging for user/business actions.
 - Do not duplicate audit event creation in services.
-- Use module-specific audit logger helpers, like `IamAuditLogger`.
+- Use module-specific audit logger helpers, like `IamEventPublisher.NotifyAuditLogAsync`.
 - Use constants for log feature/action names. No magic strings.
 - Feature should name the domain area, like `users`, `roles`, `permissions`.
 - Action should be generic, like `create`, `update`, `delete`, `assign`, `unassign`.
@@ -629,14 +623,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 
 ## Seeder Rules
 
-- Seeders must be idempotent.
-- Do not create duplicates.
-- Seed order matters:
-  - parameters
-  - permissions
-  - roles
-  - role permissions
-- When adding permissions, update both permission seed data and role-permission seed data.
+- Keep seeders idempotent and follow the [seed order](../docs/99.database.seeder.md#seed-order).
 
 ---
 
@@ -645,13 +632,13 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 **Before Committing Code**:
 
 - [ ] All async methods have `CancellationToken` parameter
-- [ ] DTOs use `Dto` suffix (not `Response`)
+- [ ] Data objects use `Dto`, with `Request` and `Response` for wrappers
 - [ ] Business logic in domain entities, not services
 - [ ] All timestamps use `DateTime.UtcNow`
 - [ ] Null checks after repository queries
 - [ ] Permission codes are lowercase
-- [ ] Controllers use `IamPermission`, not hardcoded permission strings
-- [ ] New endpoints update permission constants, permission seeders, role-permission seeders, and Bruno files
+- [ ] Controllers use module permission constants, not hardcoded permission strings
+- [ ] New endpoints follow the [authorization checklist](#authorization--permissions)
 - [ ] Validation uses `Result` pattern (no exceptions)
 - [ ] Multi-tenancy enforced via `ExecuteIfUserOwnsAsync()`
 - [ ] Authorization checks `IsSystemAdmin` first

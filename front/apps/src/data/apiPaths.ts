@@ -1,4 +1,12 @@
 export const API_PATHS = {
+  shared: {
+    lookups: {
+      byId: (id: string) => `/api/v1/shared/lookups/${encodeURIComponent(id)}`,
+      items: '/api/v1/shared/lookups/items',
+      types: '/api/v1/shared/lookups/types',
+      list: '/api/v1/shared/lookups',
+    },
+  },
   courier: {
     emails: {
       byId: (id: string | number) => `/api/v1/emails/${id}`,

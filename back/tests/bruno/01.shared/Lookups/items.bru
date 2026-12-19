@@ -1,0 +1,25 @@
+meta {
+  name: items
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{host.shared}}/api/{{version}}/shared/lookups/items?type=country-subdivision&languageCode=en-US&take=25&parentId=01a22bf5-01ea-737e-a4bc-8c4101e4b016
+  body: none
+  auth: bearer
+}
+
+params:query {
+  type: country-subdivision
+  languageCode: en-US
+  take: 25
+  parentId: 01a22bf5-01ea-737e-a4bc-8c4101e4b016
+  ~search: bra
+  ~selectedId: 
+  ~includeInactive: false
+}
+
+auth:bearer {
+  token: {{token}}
+}
