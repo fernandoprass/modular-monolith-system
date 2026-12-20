@@ -17,6 +17,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  nuget-audit:
+    name: NuGet audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Audit direct and transitive dependencies including E2E tests
+        run: dotnet restore back/CoreModularSystem.slnx -p:EnforceApplicationLocks=true --force --no-http-cache -p:SecurityAudit=true
+
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: front/apps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Audit production packages
+        id: production
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit all packages including development tools
+        if: ${{ !cancelled() && steps.production.outcome != 'skipped' }}
+        run: npm audit --include=dev --audit-level=high
+
+  runtime:
+    name: Verify runtime (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [00.Core/Core.API, 02.Sentinel/Sentinel.API, 03.IAM/IAM.API, 04.Courier/Courier.API]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the release image from locked packages
+        run: docker build --pull -f "back/src/${{ matrix.module }}/Dockerfile" -t runtime-check .
+      - name: Inspect image identity and verify shared frameworks
+        shell: pwsh
+        run: |
+          docker image inspect --format '{{.Id}}' runtime-check
+          ./back/scripts/Test-DotNetRuntime.ps1 -Image runtime-check
+
   dependency-review:
     name: Dependency Review
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -56,7 +111,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: matrix.language == 'csharp'
         with:
-          global-json-file: global.json
+          dotnet-version: '10.0.x'
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
@@ -68,7 +123,8 @@ jobs:
           shopt -s globstar failglob
           dotnet new sln --name CodeQL --output "$RUNNER_TEMP"
           dotnet sln "$RUNNER_TEMP/CodeQL.slnx" add back/src/**/*.csproj
-          dotnet build "$RUNNER_TEMP/CodeQL.slnx" --configuration Release -m:1
+          dotnet restore "$RUNNER_TEMP/CodeQL.slnx" -p:EnforceApplicationLocks=true
+          dotnet build "$RUNNER_TEMP/CodeQL.slnx" --configuration Release --no-restore -m:1
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

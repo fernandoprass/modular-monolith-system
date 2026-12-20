@@ -1,8 +1,10 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0.201 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
-COPY . .
-RUN dotnet restore "back/src/00.Core/Core.API/Core.API.csproj"
+COPY global.json ./
+COPY back/Directory.Packages.props back/
+COPY back/src/ back/src/
+RUN dotnet restore -p:EnforceApplicationLocks=true "back/src/00.Core/Core.API/Core.API.csproj"
 RUN dotnet publish "back/src/00.Core/Core.API/Core.API.csproj" \
     --configuration Release \
     --output /app/publish \
@@ -11,7 +13,7 @@ RUN dotnet publish "back/src/00.Core/Core.API/Core.API.csproj" \
     /p:BuildInParallel=false \
     /m:1
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS final
 WORKDIR /app
 
 RUN apt-get update \

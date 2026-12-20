@@ -23,16 +23,21 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json
+          dotnet-version: '10.0.x'
+      - name: Check .NET 10 shared frameworks
+        shell: pwsh
+        run: ./back/scripts/Test-DotNetRuntime.ps1
       - name: Collect production and unit test projects only
         shell: bash
         run: |
           shopt -s globstar failglob
           dotnet new sln --name CI --output "$RUNNER_TEMP"
           dotnet sln "$RUNNER_TEMP/CI.slnx" add back/src/**/*.csproj back/tests/unit/**/*.csproj
+      - name: Restore dependencies and enforce application locks
+        run: dotnet restore "$RUNNER_TEMP/CI.slnx" -p:EnforceApplicationLocks=true
       - name: Build backend
         # Core and standalone APIs share build outputs with different MSBuild properties.
-        run: dotnet build "$RUNNER_TEMP/CI.slnx" --configuration Release -m:1
+        run: dotnet build "$RUNNER_TEMP/CI.slnx" --configuration Release --no-restore -m:1
       - name: Run backend unit tests
         env:
           # ParameterValidator uses the current culture for day/month/year dates.

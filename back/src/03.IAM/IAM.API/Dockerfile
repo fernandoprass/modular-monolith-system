@@ -1,15 +1,17 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
-COPY . .
-RUN dotnet restore "back/src/03.IAM/IAM.API/IAM.API.csproj"
+COPY global.json ./
+COPY back/Directory.Packages.props back/
+COPY back/src/ back/src/
+RUN dotnet restore -p:EnforceApplicationLocks=true "back/src/03.IAM/IAM.API/IAM.API.csproj"
 RUN dotnet publish "back/src/03.IAM/IAM.API/IAM.API.csproj" \
     --configuration Release \
     --output /app/publish \
     --no-restore \
     /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS final
 WORKDIR /app
 
 RUN apt-get update \

@@ -4,7 +4,7 @@
   </ItemGroup>
 
 	<ItemGroup>
-		<packageReference Include="Myce.FluentValidator" Version="2.0.3" />
+		<PackageReference Include="Myce.FluentValidator" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -22,7 +22,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="HtmlSanitizer" Version="11.0.26" />
+	  <PackageReference Include="HtmlSanitizer" />
 	</ItemGroup>
 
   <PropertyGroup>
