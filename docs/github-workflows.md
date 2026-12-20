@@ -9,7 +9,7 @@ On pull requests and merge queue runs, two jobs run in parallel.
 - **Backend** checks the .NET 10 shared frameworks, restores a temporary solution with application locks enforced, builds Release without restoring again and runs unit tests. The temporary solution includes only `back/src` and `back/tests/unit`.
 - **Frontend** runs `npm ci`, `npm test`, `npm run lint` and `npm run build` in order from `front/apps`. The build also validates translations.
 
-## [security.yml](../.github/workflows/security.yml) — Review dependencies and scan code
+## [security.yml](../.github/workflows/security.yml) — Review dependencies and scan code and images
 
 - **Dependency Review** compares dependency changes on pull requests and merge queue runs. It blocks merges that introduce high or critical vulnerabilities, including in development dependencies.
 - **CodeQL** scans pull requests, pushes to `main` and the default branch every Monday at 04:17 UTC. It builds the C# production projects for analysis and scans JavaScript and TypeScript directly.
@@ -20,7 +20,11 @@ The following checks run on pull requests, merge queues, pushes to `main` and th
 - **npm audit** checks production packages and the full tree including development tools. Both commands fail on high or critical findings and registry errors.
 - **Verify runtime** builds Core, Sentinel, IAM and Courier images independently, records their image IDs and checks the installed frameworks without starting the APIs.
 
+Each successful build also runs [Trivy](https://trivy.dev/docs/latest/target/container_image/) against a read-only archive of that same image, even if the framework check fails. The scanner has no Docker socket access. High and critical OS or application package findings fail the job with exit code 2, including findings without a published fix. Scanner errors and database download failures also fail the job. See the scan step in each module's log for details.
+
 ## Updating dependencies
+
+Both workflows pin GitHub Actions to full commit SHAs. Verify each SHA against the upstream release and update the version comment alongside it. The Trivy container is pinned separately in `security.yml`. When upgrading it, pull the official `aquasec/trivy` release, verify its digest and version, and update both the digest and comment in `TRIVY_IMAGE`.
 
 [Dependabot](../.github/dependabot.yml) checks NuGet, npm, GitHub Actions and the four Dockerfiles weekly after the configuration reaches the default branch. Review generated pull requests and lockfile diffs before merging. GitHub security update settings and required checks are managed separately.
 
