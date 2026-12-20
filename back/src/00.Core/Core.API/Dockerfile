@@ -13,7 +13,7 @@ RUN dotnet publish "back/src/00.Core/Core.API/Core.API.csproj" \
     /p:BuildInParallel=false \
     /m:1
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:5cc5fe85eb117efd296c76547c44d24ff2aea1e90000a881f0a1c15748efda60 AS final
 WORKDIR /app
 
 RUN apt-get update \
