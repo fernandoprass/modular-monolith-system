@@ -23,6 +23,7 @@ See the [Core API overview](../back/src/00.Core/00.core.md) for host registratio
 | [00.security-remediation-plan.md](00.security-remediation-plan.md) | Tracks security findings, proposed fixes, regression tests and release checks for the backend and frontend. |
 | [deployment-modes.md](deployment-modes.md) | Explains Core API modular monolith mode and standalone module API mode. |
 | [folder-structure.md](folder-structure.md) | Explains the repository layout, Clean Architecture layers, module shape, dependency direction, and where new code should go. |
+| [github-workflows.md](github-workflows.md) | Explains CI, dependency updates, image scans and downloadable software inventories. |
 | [docker.md](docker.md) | Explains Docker concepts, compose files, networks, volumes, ports, health checks, and how to run infrastructure and app containers. |
 | [migrations.md](migrations.md) | Explains database migrations and how schema changes should be managed. |
 | [redis.messaging-system.md](redis.messaging-system.md) | Explains Redis messaging, streams, event publishing, Sentinel consumers, and troubleshooting. |

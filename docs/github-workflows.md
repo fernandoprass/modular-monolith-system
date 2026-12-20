@@ -6,7 +6,7 @@ The existing merge checks are both CI jobs and Dependency Review. GitHub ruleset
 
 On pull requests and merge queue runs, two jobs run in parallel.
 
-- **Backend** checks the .NET 10 shared frameworks, restores a temporary solution with application locks enforced, builds Release without restoring again and runs unit tests. The temporary solution includes only `back/src` and `back/tests/unit`.
+- **Backend** checks [action pins](../.github/scripts/check-action-pins.rb) in every workflow, checks the .NET 10 shared frameworks, restores a temporary solution with application locks enforced, builds Release without restoring again and runs unit tests. The temporary solution includes only `back/src` and `back/tests/unit`.
 - **Frontend** runs `npm ci`, `npm test`, `npm run lint` and `npm run build` in order from `front/apps`. The build also validates translations.
 
 ## [security.yml](../.github/workflows/security.yml) — Review dependencies and scan code and images
@@ -22,11 +22,21 @@ The following checks run on pull requests, merge queues, pushes to `main` and th
 
 Each successful build also runs [Trivy](https://trivy.dev/docs/latest/target/container_image/) against a read-only archive of that same image, even if the framework check fails. The scanner has no Docker socket access. High and critical OS or application package findings fail the job with exit code 2, including findings without a published fix. Scanner errors and database download failures also fail the job. See the scan step in each module's log for details.
 
+### Downloading an image inventory
+
+Open the Security run in GitHub Actions and download the module's artifact under **Artifacts**. For example, `sbom-Core.API-1` contains `Core.API.cdx.json` for the first run attempt. Each software bill of materials (SBOM) lists packages in the built image in CycloneDX JSON format. Artifacts expire after 14 days. Save a copy with release records if you need it longer.
+
+The inventory and vulnerability scan use the same exported image. The inventory runs offline before the scan, so findings or an advisory database outage do not prevent the upload. Check the scan log for vulnerabilities.
+
 ## Updating dependencies
 
 Both workflows pin GitHub Actions to full commit SHAs. Verify each SHA against the upstream release and update the version comment alongside it. The Trivy container is pinned separately in `security.yml`. When upgrading it, pull the official `aquasec/trivy` release, verify its digest and version, and update both the digest and comment in `TRIVY_IMAGE`.
 
 [Dependabot](../.github/dependabot.yml) checks NuGet, npm, GitHub Actions and the four Dockerfiles weekly after the configuration reaches the default branch. Review generated pull requests and lockfile diffs before merging. GitHub security update settings and required checks are managed separately.
+
+Run `ruby .github/scripts/check-action-pins.rb` from the repository root to check workflow files locally. Remote actions and reusable workflows require full commit SHAs. Docker action references require SHA256 digests. Local references beginning with `./` use the checked-out repository. This check runs during CI and does not change repository-level Actions permissions.
+
+All four API Dockerfiles use a .NET 10 tag and a multi-platform digest for both build and runtime images. A rebuild keeps the same base image until the digest changes. Review digest updates even when a tag stays the same. Use `docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0.16` with the proposed runtime tag and repeat for the SDK. Compare the top-level digest with the proposed pin, update all four Dockerfiles together and review the runtime checks and image scans.
 
 Only Core.API, Shared.API, Sentinel.API, IAM.API, Courier.API and DatabaseSeeder own `packages.lock.json` files. CI and Docker pass `-p:EnforceApplicationLocks=true` to enforce those six dependency graphs. Libraries and tests restore without their own lockfiles. The full audit still covers every project.
 
