@@ -42,7 +42,7 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.11" />
     <PackageVersion Include="Microsoft.Net.Http.Headers" Version="10.0.11" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
+    <PackageVersion Include="MongoDB.Bson" Version="3.14.2" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
     <PackageVersion Include="Myce.FluentValidator" Version="2.0.3" />
     <PackageVersion Include="Myce.Response" Version="1.5.4" />
