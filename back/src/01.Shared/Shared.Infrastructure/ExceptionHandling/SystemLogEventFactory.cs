@@ -16,6 +16,12 @@ public static class SystemLogEventFactory
    {
       var retentionPolicy = ExceptionRetentionPolicyResolver.Resolve(exception, httpContext.Response.StatusCode);
       var properties = ExceptionRequestFactory.Create(httpContext.Request, httpContext.Response.StatusCode);
+      if (httpContext.Features.Get<ExceptionRoute>() is { } route)
+      {
+         properties["route"] = route.Template;
+      }
+
+      var stackTrace = SentinelDiagnostics.Capture(exception, properties);
 
       return new SystemLogEvent
       {
@@ -24,9 +30,9 @@ public static class SystemLogEventFactory
          Status = GetStatus(httpContext.Response.StatusCode),
          RetentionPolicy = retentionPolicy,
          Module = module,
-         Message = exception.Message,
+         Message = ExceptionResponseFactory.Create(exception).Message,
          Exception = exception.GetType().Name,
-         StackTrace = exception.StackTrace,
+         StackTrace = stackTrace,
          RequestId = httpContext.TraceIdentifier,
          UserId = GetOptionalGuid(userContext.UserId),
          OrganizationId = GetOptionalGuid(userContext.OrganizationId),

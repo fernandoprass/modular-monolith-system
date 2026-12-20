@@ -33,12 +33,13 @@ public class SystemLogEventFactoryTests
       Assert.Equal(expectedStatus, logEvent.Status);
       Assert.Equal(expectedPolicy, logEvent.RetentionPolicy);
       Assert.Equal("IAM", logEvent.Module);
-      Assert.Equal(exception.Message, logEvent.Message);
+      Assert.Equal(ExceptionResponseFactory.Create(exception).Message, logEvent.Message);
+      Assert.Null(logEvent.StackTrace);
       Assert.Equal(exception.GetType().Name, logEvent.Exception);
       Assert.Equal("request-1", logEvent.RequestId);
       Assert.Equal(userId, logEvent.UserId);
       Assert.Equal(organizationId, logEvent.OrganizationId);
-      Assert.Equal("/api/test", logEvent.Properties["path"]);
+      Assert.False(logEvent.Properties.ContainsKey("path"));
       Assert.Equal(statusCode, logEvent.Properties["statusCode"]);
    }
 
@@ -55,8 +56,8 @@ public class SystemLogEventFactoryTests
 
       var logEvent = SystemLogEventFactory.Create("IAM", httpContext, new InvalidOperationException("Boom"), userContext);
 
-      Assert.Equal(["token", "page"], Assert.IsType<string[]>(logEvent.Properties["queryKeys"]));
-      Assert.Equal("application/json", logEvent.Properties["contentType"]);
+      Assert.False(logEvent.Properties.ContainsKey("queryKeys"));
+      Assert.False(logEvent.Properties.ContainsKey("contentType"));
       Assert.Equal(42L, logEvent.Properties["contentLength"]);
       Assert.False(logEvent.Properties.ContainsKey("queryString"));
    }

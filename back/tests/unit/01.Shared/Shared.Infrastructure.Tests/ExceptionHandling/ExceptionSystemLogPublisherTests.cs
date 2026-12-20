@@ -29,12 +29,13 @@ public class ExceptionSystemLogPublisherTests
       await eventPublisher.Received(1).PublishSystemLogEventAsync(
          Arg.Is<SystemLogEvent>(log =>
             log.Module == "IAM" &&
-            log.Message == "Boom" &&
+            log.Message == "An unexpected error occurred." &&
+            log.StackTrace == null &&
             log.Exception == nameof(InvalidOperationException) &&
             log.RequestId == "request-id" &&
             log.Status == SystemLogStatus.Failure &&
             log.RetentionPolicy == RetentionPolicy.Operational &&
-            log.Properties["path"].Equals("/api/test") &&
+            !log.Properties.ContainsKey("path") &&
             log.Properties["statusCode"].Equals(500)),
          Arg.Any<CancellationToken>());
    }

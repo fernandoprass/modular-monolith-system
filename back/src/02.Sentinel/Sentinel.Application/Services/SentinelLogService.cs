@@ -36,6 +36,11 @@ public class SentinelLogService(
 
    public async Task<Result<SystemLogDto>> GetSystemLogByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
+      if (!_userContext.IsSystemAdmin)
+      {
+         return Result<SystemLogDto>.Failure(new UnauthorizedAccessError());
+      }
+
       var systemLog = await _sentinelLogQueryRepository.GetSystemLogByIdAsync(id, _userContext, cancellationToken);
 
       if (systemLog == null)
@@ -48,6 +53,11 @@ public class SentinelLogService(
 
    public async Task<Result<PagedResultDto<SystemLogLiteDto>>> GetSystemLogsByParamsAsync(SystemLogSearchRequest request, CancellationToken cancellationToken = default)
    {
+      if (!_userContext.IsSystemAdmin)
+      {
+         return Result<PagedResultDto<SystemLogLiteDto>>.Failure(new UnauthorizedAccessError());
+      }
+
       var systemLogs = await _sentinelLogQueryRepository.GetSystemLogsByParamsAsync(request, _userContext, cancellationToken);
       return Result<PagedResultDto<SystemLogLiteDto>>.Success(systemLogs);
    }

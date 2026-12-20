@@ -92,6 +92,17 @@ test('forbidden responses retain authentication; current unauthorized responses 
   assert.equal(tokenStorage.getUser(), null)
 })
 
+test('exception responses never expose raw JSON or diagnostic text in notifications', async () => {
+  const { getApiErrorText } = await server.ssrLoadModule('/src/data/result.ts')
+  for (const body of ['private-stack', JSON.stringify({ message: 'private-error', details: 'private-sql' })]) {
+    globalThis.fetch = async () => new Response(body, { status: 500, statusText: 'Internal Server Error' })
+    await assert.rejects(getIamJson('/test'), error => {
+      assert.equal(getApiErrorText(error, 'Fallback'), 'Internal Server Error')
+      return true
+    })
+  }
+})
+
 test('the original provider callback rejects a profile save after switching users', () => {
   const sessionA = signIn('A')
   const auth = captureAuth()

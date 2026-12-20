@@ -7,7 +7,7 @@ namespace Shared.Infrastructure.Tests.ExceptionHandling;
 public class ExceptionResponseFactoryTests
 {
    [Theory]
-   [InlineData("db", StatusCodes.Status400BadRequest, "A database error occurred. This could be a constraint violation or invalid data.")]
+   [InlineData("db", StatusCodes.Status400BadRequest, "The change could not be saved.")]
    [InlineData("unauthorized", StatusCodes.Status401Unauthorized, "Unauthorized access.")]
    [InlineData("canceled", StatusCodes.Status408RequestTimeout, "The request was canceled.")]
    [InlineData("timeout", StatusCodes.Status504GatewayTimeout, "The request timed out.")]
@@ -25,7 +25,7 @@ public class ExceptionResponseFactoryTests
 
       Assert.Equal(expectedStatusCode, response.StatusCode);
       Assert.Equal(expectedMessage, response.Message);
-      Assert.False(string.IsNullOrWhiteSpace(response.Details));
+      Assert.Empty(response.Details);
    }
 
    private static Exception CreateException(string exceptionType)

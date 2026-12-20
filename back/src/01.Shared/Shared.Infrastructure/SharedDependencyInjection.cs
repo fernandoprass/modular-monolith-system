@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Application.Contracts;
@@ -76,7 +77,19 @@ public static class SharedDependencyInjection
          throw new InvalidOperationException("Shared database connection string is required.");
       }
 
-      services.AddDbContext<SharedDbContext>(options => options.UseNpgsql(resolvedConnectionString).UseSnakeCaseNamingConvention());
+      services.AddDbContext<SharedDbContext>(options => options.ConfigureApiDatabase(resolvedConnectionString));
+   }
+
+   public static DbContextOptionsBuilder ConfigureApiDatabase(this DbContextOptionsBuilder options, string? connectionString)
+   {
+      // EF logs raw database exceptions before the API handler can sanitize them.
+      // Keep the handler's correlated error and avoid duplicate SQL and driver diagnostics.
+      return options.UseNpgsql(connectionString)
+         .UseSnakeCaseNamingConvention()
+         .ConfigureWarnings(warnings => warnings.Ignore(
+            CoreEventId.SaveChangesFailed,
+            CoreEventId.QueryIterationFailed,
+            RelationalEventId.CommandError));
    }
 
    private static void ConfigureRedis(IServiceCollection services, IConfiguration configuration)

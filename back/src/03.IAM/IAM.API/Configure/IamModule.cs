@@ -25,7 +25,7 @@ public static class IamModule
    {
       var connectionString = configuration.GetConnectionString(IamConst.Database.ConnectionString);
 
-      services.AddDbContext<IamDbContext>(options => options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+      services.AddDbContext<IamDbContext>(options => options.ConfigureApiDatabase(connectionString));
       services.AddSharedInfrastructure(configuration, connectionString ?? string.Empty);
 
       services.AddHttpContextAccessor();

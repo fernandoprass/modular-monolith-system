@@ -6,23 +6,16 @@ public static class ExceptionRequestFactory
 {
    public static Dictionary<string, object> Create(HttpRequest httpRequest)
    {
+      // Only record bounded metadata. Paths, headers and query keys may contain user data.
       var properties = new Dictionary<string, object>
       {
-         ["method"] = httpRequest.Method,
-         ["scheme"] = httpRequest.Scheme,
-         ["host"] = httpRequest.Host.ToString(),
-         ["path"] = httpRequest.Path.ToString()
+         ["method"] = httpRequest.Method switch
+         {
+            "GET" or "POST" or "PUT" or "PATCH" or "DELETE" or "OPTIONS" or "HEAD" => httpRequest.Method,
+            _ => "OTHER"
+         },
+         ["scheme"] = httpRequest.IsHttps ? "https" : "http"
       };
-
-      if (httpRequest.Query.Count > 0)
-      {
-         properties.Add("queryKeys", httpRequest.Query.Keys.ToArray());
-      }
-
-      if (!string.IsNullOrWhiteSpace(httpRequest.ContentType))
-      {
-         properties.Add("contentType", httpRequest.ContentType);
-      }
 
       if (httpRequest.ContentLength.HasValue)
       {

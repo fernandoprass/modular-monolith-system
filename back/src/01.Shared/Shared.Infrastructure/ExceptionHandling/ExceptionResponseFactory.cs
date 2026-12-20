@@ -11,8 +11,7 @@ public static class ExceptionResponseFactory
       var response = new ExceptionResponseDto
       {
          StatusCode = (int)HttpStatusCode.InternalServerError,
-         Message = "An unexpected error occurred.",
-         Details = exception.Message
+         Message = "An unexpected error occurred."
       };
 
       if (exception is OperationCanceledException)
@@ -40,11 +39,10 @@ public static class ExceptionResponseFactory
          response.StatusCode = (int)HttpStatusCode.NotImplemented;
          response.Message = "This feature is not implemented.";
       }
-      else if (exception is DbUpdateException dbUpdateException)
+      else if (exception is DbUpdateException)
       {
          response.StatusCode = (int)HttpStatusCode.BadRequest;
-         response.Message = "A database error occurred. This could be a constraint violation or invalid data.";
-         response.Details = dbUpdateException.InnerException?.Message ?? dbUpdateException.Message;
+         response.Message = "The change could not be saved.";
       }
       else if (exception is UnauthorizedAccessException)
       {
