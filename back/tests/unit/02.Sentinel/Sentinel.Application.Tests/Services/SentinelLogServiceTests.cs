@@ -64,6 +64,7 @@ public class SentinelLogServiceTests
    [Fact]
    public async Task GetSystemLogByIdAsync_ShouldReturnSystemLog_WhenFound()
    {
+      _userContext.IsSystemAdmin.Returns(true);
       var id = Guid.NewGuid();
       var systemLog = new SystemLogDto(
          id,
@@ -91,6 +92,7 @@ public class SentinelLogServiceTests
    [Fact]
    public async Task GetSystemLogByIdAsync_ShouldReturnNotFound_WhenMissing()
    {
+      _userContext.IsSystemAdmin.Returns(true);
       var id = Guid.NewGuid();
       _queryRepository.GetSystemLogByIdAsync(id, _userContext, Arg.Any<CancellationToken>()).Returns((SystemLogDto?)null);
 
@@ -117,6 +119,7 @@ public class SentinelLogServiceTests
    [Fact]
    public async Task GetSystemLogsByParamsAsync_ShouldReturnRepositoryPage()
    {
+      _userContext.IsSystemAdmin.Returns(true);
       var request = new SystemLogSearchRequest(null, null, SystemLogLevel.Error, null, null, null, null, null);
       var page = new PagedResultDto<SystemLogLiteDto>([], 1, 50, 0, 0);
       _queryRepository.GetSystemLogsByParamsAsync(request, _userContext, Arg.Any<CancellationToken>()).Returns(page);
@@ -126,5 +129,20 @@ public class SentinelLogServiceTests
       Assert.True(result.IsSuccess);
       Assert.Equal(page, result.Data);
       await _queryRepository.Received(1).GetSystemLogsByParamsAsync(request, _userContext, Arg.Any<CancellationToken>());
+   }
+
+   [Fact]
+   public async Task SystemLogs_ShouldRejectOrganizationAdminBeforeReadingDiagnostics()
+   {
+      _userContext.IsOrganizationAdmin.Returns(true);
+      _userContext.IsSystemAdmin.Returns(false);
+      var request = new SystemLogSearchRequest(null, null, null, null, null, null, null, null);
+
+      var list = await _service.GetSystemLogsByParamsAsync(request, TestContext.Current.CancellationToken);
+      var detail = await _service.GetSystemLogByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+      Assert.Contains(list.Messages, message => message is UnauthorizedAccessError);
+      Assert.Contains(detail.Messages, message => message is UnauthorizedAccessError);
+      Assert.Empty(_queryRepository.ReceivedCalls());
    }
 }

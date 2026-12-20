@@ -34,7 +34,7 @@ public class GlobalExceptionHandlerTests
       httpContext.TraceIdentifier = "request-1";
       httpContext.Request.Path = "/api/v1/sentinel/logs";
       httpContext.Response.Body = new MemoryStream();
-      var exception = CreateException(exceptionType);
+      var exception = Assert.ThrowsAny<Exception>((Action)(() => throw CreateException(exceptionType)));
 
       var handled = await handler.TryHandleAsync(httpContext, exception, TestContext.Current.CancellationToken);
 
@@ -49,7 +49,10 @@ public class GlobalExceptionHandlerTests
       Assert.Equal(SystemLogLevel.Error, systemLog.Level);
       Assert.Equal(expectedLogStatus, systemLog.Status);
       Assert.Equal(SentinelConst.System.ModuleName, systemLog.Module);
-      Assert.Equal(exception.Message, systemLog.Message);
+      Assert.Equal(expectedMessage, systemLog.Message);
+      Assert.Contains(nameof(GlobalExceptionHandlerTests), systemLog.StackTrace);
+      Assert.Contains("causes", systemLog.PropertiesJson);
+      Assert.Equal(systemLog.RequestId, httpContext.Response.Headers["X-Request-ID"].ToString());
       Assert.Equal(exception.GetType().Name, systemLog.Exception);
       Assert.Equal("request-1", systemLog.RequestId);
       Assert.Equal(userId, systemLog.UserId);
@@ -58,7 +61,7 @@ public class GlobalExceptionHandlerTests
       Assert.True(systemLog.ExpiresAt <= systemLog.CreatedAt.AddDays(expectedRetentionDays).AddSeconds(1));
       Assert.Contains("statusCode", systemLog.PropertiesJson);
       Assert.Contains("method", systemLog.PropertiesJson);
-      Assert.Contains("path", systemLog.PropertiesJson);
+      Assert.DoesNotContain("path", systemLog.PropertiesJson);
       Assert.Equal(1, unitOfWork.SaveChangesCount);
    }
 

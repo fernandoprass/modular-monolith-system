@@ -20,6 +20,7 @@ See the [Core API overview](../back/src/00.Core/00.core.md) for host registratio
 | File | Description |
 | :--- | :--- |
 | [00.core.e2e-tests.md](00.core.e2e-tests.md) | Explains Core API end-to-end tests, reusable test infrastructure, and current scenarios in Gherkin format. |
+| [00.security-remediation-plan.md](00.security-remediation-plan.md) | Tracks security findings, proposed fixes, regression tests and release checks for the backend and frontend. |
 | [deployment-modes.md](deployment-modes.md) | Explains Core API modular monolith mode and standalone module API mode. |
 | [folder-structure.md](folder-structure.md) | Explains the repository layout, Clean Architecture layers, module shape, dependency direction, and where new code should go. |
 | [docker.md](docker.md) | Explains Docker concepts, compose files, networks, volumes, ports, health checks, and how to run infrastructure and app containers. |

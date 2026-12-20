@@ -20,6 +20,7 @@ public static class ExceptionResponseWriter
 
       httpContext.Response.ContentType = "application/json; charset=utf-8";
       httpContext.Response.StatusCode = exceptionResponse.StatusCode;
+      httpContext.Response.Headers["X-Request-ID"] = httpContext.TraceIdentifier;
 
       var response = new
       {

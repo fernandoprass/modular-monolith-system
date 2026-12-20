@@ -25,9 +25,9 @@ public class ExceptionSystemLogPublisher(
          var systemLogEvent = SystemLogEventFactory.Create(module, httpContext, exception, _userContext);
          await _eventPublisher.PublishSystemLogEventAsync(systemLogEvent, cancellationToken);
       }
-      catch (Exception publishException)
+      catch (Exception)
       {
-         _logger.LogError(publishException, "Failed to publish exception system log for {Module}", module);
+         _logger.LogError("Failed to publish exception system log for {Module}, request {RequestId}", module, httpContext.TraceIdentifier);
       }
    }
 }

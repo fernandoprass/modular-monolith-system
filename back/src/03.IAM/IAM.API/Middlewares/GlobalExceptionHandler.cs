@@ -17,7 +17,13 @@ public class GlobalExceptionHandler(
        Exception exception,
        CancellationToken cancellationToken)
    {
-      _logger.LogError(exception, "An unhandled exception occurred: {Message}", exception.Message);
+      _logger.LogError("Unhandled {ExceptionType} for request {RequestId}", exception.GetType().Name, httpContext.TraceIdentifier);
+
+      if (httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint is RouteEndpoint endpoint &&
+          endpoint.RoutePattern.RawText is { } template)
+      {
+         httpContext.Features.Set(new ExceptionRoute(template));
+      }
 
       await ExceptionResponseWriter.WriteAsync(httpContext, exception, cancellationToken);
       await PublishSystemLogAsync(httpContext, exception, cancellationToken);
@@ -40,9 +46,9 @@ public class GlobalExceptionHandler(
             exception,
             cancellationToken);
       }
-      catch (Exception publishException)
+      catch (Exception)
       {
-         _logger.LogError(publishException, "Failed to publish IAM exception log");
+         _logger.LogError("Failed to publish IAM exception log for request {RequestId}", httpContext.TraceIdentifier);
       }
    }
 }

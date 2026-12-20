@@ -20,7 +20,13 @@ public class GlobalExceptionHandler(
       Exception exception,
       CancellationToken cancellationToken)
    {
-      _logger.LogError(exception, "An unhandled exception occurred: {Message}", exception.Message);
+      _logger.LogError("Unhandled {ExceptionType} for request {RequestId}", exception.GetType().Name, httpContext.TraceIdentifier);
+
+      if (httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint is RouteEndpoint endpoint &&
+          endpoint.RoutePattern.RawText is { } template)
+      {
+         httpContext.Features.Set(new ExceptionRoute(template));
+      }
 
       await ExceptionResponseWriter.WriteAsync(httpContext, exception, cancellationToken);
       await SaveSystemLogAsync(httpContext, exception, cancellationToken);
@@ -63,9 +69,9 @@ public class GlobalExceptionHandler(
          await unitOfWork.SystemLogs.AddAsync(systemLog, cancellationToken);
          await unitOfWork.SaveChangesAsync(cancellationToken);
       }
-      catch (Exception saveException)
+      catch (Exception)
       {
-         _logger.LogError(saveException, "Failed to persist Sentinel exception log");
+         _logger.LogError("Failed to persist Sentinel exception log for request {RequestId}", httpContext.TraceIdentifier);
       }
    }
 }

@@ -29,6 +29,6 @@ public class ExceptionResponseWriterTests
       body.Position = 0;
       using var json = await JsonDocument.ParseAsync(body, cancellationToken: TestContext.Current.CancellationToken);
       Assert.Equal("Unauthorized access.", json.RootElement.GetProperty("message").GetString());
-      Assert.Equal("Denied", json.RootElement.GetProperty("details").GetString());
+      Assert.Equal(string.Empty, json.RootElement.GetProperty("details").GetString());
    }
 }

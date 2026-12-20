@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sentinel.Application.Contracts;
 using Sentinel.Domain;
 using Sentinel.Domain.DTOs.Requests;
+using Shared.Domain.Messages;
 using Shared.Infrastructure.Authorization;
 
 namespace Sentinel.API.Controllers;
@@ -39,6 +40,11 @@ public class LogController(ISentinelLogService sentinelLogService) : BaseControl
    public async Task<IActionResult> GetSystemLogsByParams([FromQuery] SystemLogSearchRequest request, CancellationToken cancellationToken)
    {
       var result = await _sentinelLogService.GetSystemLogsByParamsAsync(request, cancellationToken);
+      if (result.Messages.Any(message => message is UnauthorizedAccessError))
+      {
+         return Forbid();
+      }
+
       return OkOrNotFound(result);
    }
 
@@ -48,6 +54,11 @@ public class LogController(ISentinelLogService sentinelLogService) : BaseControl
    public async Task<IActionResult> GetSystemLogById(Guid id, CancellationToken cancellationToken)
    {
       var result = await _sentinelLogService.GetSystemLogByIdAsync(id, cancellationToken);
+      if (result.Messages.Any(message => message is UnauthorizedAccessError))
+      {
+         return Forbid();
+      }
+
       return result.HasError ? NotFound(result) : Ok(result);
    }
 }
