@@ -6,8 +6,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Myce.FluentValidator" Version="2.0.3" />
-    <PackageReference Include="Myce.Response" Version="1.5.4" />
+    <PackageReference Include="Myce.FluentValidator" />
+    <PackageReference Include="Myce.Response" />
   </ItemGroup>
 
 	<ItemGroup>

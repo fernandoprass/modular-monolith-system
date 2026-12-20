@@ -38,8 +38,11 @@
 	</ItemGroup>
 	
     <ItemGroup>
-	    <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.15" />
-	    <PackageReference Include="Myce.Response" Version="1.5.4" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
+	    <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" />
+	    <PackageReference Include="Myce.Response" />
+	    <!-- Myce.Response and Myce.Extensions require 11.x previews. Use stable net10.0 assets. -->
+	    <PackageReference Include="System.Text.Json" />
+	    <PackageReference Include="System.Text.Encoding.CodePages" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore" />
 	</ItemGroup>
 </Project>

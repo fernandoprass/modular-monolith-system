@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Myce.Response" Version="1.5.4" />
+    <PackageReference Include="Myce.Response" />
   </ItemGroup>
 
 	<ItemGroup>
