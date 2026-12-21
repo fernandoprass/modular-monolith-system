@@ -15,6 +15,7 @@ public class ParameterEndToEndTests(IamFixture fixture)
    // And the maximum password age parameter has a default value of 90 days
    // When the administrator finds the parameter and overrides it with 30 days
    // Then reading its value returns 30 days with an override flag and identifier
+   // And a cached read preserves the override metadata while another tenant sees the default
    // When the administrator deletes that override
    // Then reading its value returns 90 days with no override flag or identifier
    [Fact]
@@ -37,7 +38,28 @@ public class ParameterEndToEndTests(IamFixture fixture)
 
       Assert.NotNull(overriddenValue.ParameterOverrideId);
 
-      await authenticatedApi.DeleteParameterOverrideAsync(overriddenValue.ParameterOverrideId.Value, TestContext.Current.CancellationToken);
+      var ct = TestContext.Current.CancellationToken;
+      try
+      {
+         var cached = await authenticatedApi.GetParameterValueAsync(parameter.Key, ct);
+         var (_, other) = await fixture.GetSecondaryAsync(ct);
+         var foreign = await other.GetParameterValueAsync(parameter.Key, ct);
+         Assert.Equal(DefaultValue, foreign.Value);
+         Assert.False(foreign.IsOverride);
+         Assert.Null(foreign.ParameterOverrideId);
+         Assert.Equal(OverrideValue, cached.Value);
+         Assert.True(cached.IsOverride);
+         Assert.Equal(overriddenValue.ParameterOverrideId, cached.ParameterOverrideId);
+         Assert.Equal(parameter.Id, cached.Id);
+         Assert.Equal(DefaultValue, cached.DefaultValue);
+         Assert.Equal(overriddenValue.OverrideType, cached.OverrideType);
+         Assert.Equal(overriddenValue.Type, cached.Type);
+         Assert.True(cached.CanBeOverride);
+      }
+      finally
+      {
+         await authenticatedApi.DeleteParameterOverrideAsync(overriddenValue.ParameterOverrideId.Value, CancellationToken.None);
+      }
       var defaultValue = await authenticatedApi.GetParameterValueAsync(
          IamParam.Security.MaxPasswordAgeInDays,
          TestContext.Current.CancellationToken);

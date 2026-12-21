@@ -194,7 +194,7 @@ public class RegisterOrchestratorTests
          RetentionPolicy.LongTerm,
          Arg.Any<string>(),
          result.Data.Id,
-         request,
+         Arg.Is<object>(metadata => metadata != null && !(metadata is OrganizationCreateRequest)),
          Arg.Any<CancellationToken>());
       await _eventPublisher.Received(1).NotifyUserAsync(
          IamConst.Templates.OrganizationWelcome,

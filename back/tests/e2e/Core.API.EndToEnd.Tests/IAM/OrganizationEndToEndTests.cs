@@ -1,7 +1,4 @@
 using Core.API.EndToEnd.Tests.Infrastructure;
-using IAM.Infrastructure;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 
 namespace Core.API.EndToEnd.Tests.Iam;
@@ -32,7 +29,7 @@ public class OrganizationEndToEndTests(IamFixture fixture)
       Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
       Assert.Equal(organization.Code, (await authenticatedApi.GetOrganizationProfileAsync(ct)).Code);
 
-      var systemApi = await LoginSystemAdministratorAsync(ct);
+      var systemApi = await fixture.LoginSystemAdministratorAsync(ct);
       await systemApi.UpdateOrganizationCodeAsync(organization.Id, updateCodeRequest, ct);
       var updatedOrganization = await authenticatedApi.GetOrganizationProfileAsync(ct);
       await authenticatedApi.DeleteOrganizationProfileAsync(ct);
@@ -63,19 +60,5 @@ public class OrganizationEndToEndTests(IamFixture fixture)
 
       Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
       Assert.Equal(organization.Name, (await admin.GetOrganizationProfileAsync(ct)).Name);
-   }
-
-   private async Task<AuthenticatedCoreApiClient> LoginSystemAdministratorAsync(CancellationToken cancellationToken)
-   {
-      // Use a separate identity and issue a real token after setting the fixture-only system flag.
-      var (organization, owner) = await fixture.GetPrimaryAsync(cancellationToken);
-      var request = ScenarioDataFactory.CreateUser(organization.Id);
-      var identity = await owner.CreateUserAsync(request, cancellationToken);
-      using var scope = fixture.Core.Services.CreateScope();
-      var db = scope.ServiceProvider.GetRequiredService<IamDbContext>();
-      var admin = await db.Users.SingleAsync(user => user.Id == identity.Id, cancellationToken);
-      admin.IsSystemAdmin = true;
-      await db.SaveChangesAsync(cancellationToken);
-      return await fixture.Core.Api.LoginAsync(request.Email, request.Password, cancellationToken);
    }
 }

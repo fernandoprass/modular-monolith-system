@@ -1,4 +1,6 @@
 using Core.API.EndToEnd.Tests.Infrastructure;
+using IAM.Domain;
+using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -60,5 +62,47 @@ public class TenantIsolationEndToEndTests(IamFixture fixture)
       Assert.Equal(other.Language, saved.Language);
       Assert.Equal(other.OrganizationId, saved.OrganizationId);
       Assert.Equal(update.Name, (await db.Users.SingleAsync(user => user.Id == local.Id, ct)).Name);
+   }
+
+   // Scenario: Another organization's role and its permissions remain private
+   // Given a role owned by the second organization
+   // When the primary administrator searches, reads, renames and assigns a permission to it
+   // Then the role is absent from search and all direct operations are rejected
+   // And PostgreSQL preserves its name, owner and empty permission set
+   [Fact]
+   public async Task Roles_ShouldIsolateReadsUpdatesAndPermissionAssignments()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var (_, admin) = await fixture.GetPrimaryAsync(ct);
+      var (other, owner) = await fixture.GetSecondaryAsync(ct);
+      var role = await owner.CreateRoleAsync(ScenarioDataFactory.CreateRole(other.Id), ct);
+      try
+      {
+         var results = await admin.SearchRolesAsync(new RoleSearchRequest(role.Name, null, true), ct);
+         Assert.DoesNotContain(results, item => item.Id == role.Id);
+         var path = $"/api/v1/iam/roles/{role.Id}";
+         using var read = await admin.SendAsync(HttpMethod.Get, path, cancellationToken: ct);
+         Assert.Equal(HttpStatusCode.BadRequest, read.StatusCode);
+         Assert.DoesNotContain(role.Name, await read.Content.ReadAsStringAsync(ct));
+         using var update = await admin.SendAsync(HttpMethod.Put, path,
+            ScenarioDataFactory.UpdateRoleAsDefault() with { IsDefault = false }, ct);
+         Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+         var permissions = await admin.SearchPermissionsAsync(new PermissionSearchRequest(null, "iam", "users", "read", null), ct);
+         var grant = Assert.Single(permissions, p => p.Code == IamPermission.Users.Read);
+         using var assign = await admin.SendAsync(HttpMethod.Post, "/api/v1/iam/roles/permissions/assign",
+            new RolePermissionAssignRequest(role.Id, [grant.Id]), ct);
+         Assert.Equal(HttpStatusCode.BadRequest, assign.StatusCode);
+         Assert.Contains(SharedTranslatedMessagesProvider.UnauthorizedAccessError, await assign.Content.ReadAsStringAsync(ct));
+         using var scope = fixture.Core.Services.CreateScope();
+         var db = scope.ServiceProvider.GetRequiredService<IamDbContext>();
+         var stored = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == role.Id, ct);
+         Assert.Equal(other.Id, stored.OrganizationId);
+         Assert.Equal(role.Name, stored.Name);
+         Assert.False(await db.RolePermissions.AnyAsync(p => p.RoleId == role.Id, ct));
+      }
+      finally
+      {
+         await owner.DeleteRoleAsync(role.Id, CancellationToken.None);
+      }
    }
 }

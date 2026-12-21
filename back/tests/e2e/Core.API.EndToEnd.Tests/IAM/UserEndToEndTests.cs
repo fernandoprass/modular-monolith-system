@@ -1,6 +1,8 @@
 using Core.API.EndToEnd.Tests.Infrastructure;
 using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
+using IAM.Domain.DTOs.Responses;
+using Shared.Domain.DTOs.Responses;
 
 namespace Core.API.EndToEnd.Tests.Iam;
 
@@ -12,10 +14,11 @@ public class UserEndToEndTests(IamFixture fixture)
    // When the administrator creates a user and lists the organization's users
    // Then the list contains the new user and the creation response has the requested email
    // When the user logs in and updates their profile and password
-   // And reads their profile back
+   // Then the old password returns 401 and the new password opens a fresh session
+   // When the user reads their profile in that session
    // Then the profile has the updated name, language, and active status
    // And the user still belongs to the same organization
-   // And the password update and administrator's user deletion succeed
+   // And after deletion the administrator can no longer retrieve the user
    [Fact]
    public async Task UserFlow_ShouldCreateSearchLoginUpdatePasswordVerifyAndDeleteUser()
    {
@@ -33,8 +36,15 @@ public class UserEndToEndTests(IamFixture fixture)
 
       await userApi.UpdateMeAsync(userUpdateRequest, TestContext.Current.CancellationToken);
       await userApi.UpdatePasswordAsync(passwordUpdateRequest, TestContext.Current.CancellationToken);
-      var updatedUser = await userApi.GetCurrentUserAsync(TestContext.Current.CancellationToken);
+      var ct = TestContext.Current.CancellationToken;
+      using var rejected = await fixture.Core.Api.RequestLoginAsync(userRequest.Email, userRequest.Password, cancellationToken: ct);
+      Assert.Equal(System.Net.HttpStatusCode.Unauthorized, rejected.StatusCode);
+      var fresh = await fixture.Core.Api.LoginAsync(userRequest.Email, ScenarioDataFactory.UpdatedPassword, ct);
+      var updatedUser = await fresh.GetCurrentUserAsync(ct);
+      Assert.Equal(user.Id, updatedUser.Id);
       await adminApi.DeleteUserAsync(user.Id, TestContext.Current.CancellationToken);
+      using var deleted = await adminApi.SendAsync(HttpMethod.Get, $"/api/v1/iam/users/{user.Id}", cancellationToken: ct);
+      Assert.Equal(System.Net.HttpStatusCode.NotFound, deleted.StatusCode);
 
       Assert.Contains(organizationUsers, organizationUser => organizationUser.Id == user.Id);
       Assert.Equal(userRequest.Email, user.Email);
@@ -102,5 +112,35 @@ public class UserEndToEndTests(IamFixture fixture)
       await adminApi.DeleteRoleAsync(role.Id, TestContext.Current.CancellationToken);
 
       Assert.True(newAdmin.IsOrganizationAdmin);
+   }
+
+   // Scenario: Filtered pages report only matching users
+   // Given two users with a unique name prefix and an unrelated administrator
+   // When the administrator requests one matching user per page
+   // Then the first two pages contain distinct users in name order
+   // And the third page is empty with the same filtered total
+   [Fact]
+   public async Task UserSearch_ShouldFilterBeforePaging()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var (organization, admin) = await fixture.GetPrimaryAsync(ct);
+      var prefix = $"Page{Guid.NewGuid():N}"[..12];
+      var second = await admin.CreateUserAsync(ScenarioDataFactory.CreateUser(organization.Id) with { Name = prefix + " Beta" }, ct);
+      var first = await admin.CreateUserAsync(ScenarioDataFactory.CreateUser(organization.Id) with { Name = prefix + " Alpha" }, ct);
+      for (var number = 1; number <= 3; number++)
+      {
+         using var response = await admin.SendAsync(HttpMethod.Get,
+            $"/api/v1/iam/users?Name={prefix}&PageNumber={number}&PageSize=1", cancellationToken: ct);
+         await response.EnsureSuccessStatusCodeAsync(ct);
+         var page = await response.ReadResultDataAsync<PagedResultDto<UserLiteDto>>(ct);
+         Assert.Equal(2, page.TotalCount);
+         Assert.Equal(2, page.TotalPages);
+         Assert.Equal(number, page.PageNumber);
+         Assert.Equal(1, page.PageSize);
+         if (number == 3)
+            Assert.Empty(page.Items);
+         else
+            Assert.Equal(number == 1 ? first.Id : second.Id, Assert.Single(page.Items).Id);
+      }
    }
 }

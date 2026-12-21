@@ -1,0 +1,63 @@
+using Core.API.EndToEnd.Tests.Iam;
+using Core.API.EndToEnd.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Shared.Domain;
+using Shared.Domain.DTOs.Requests;
+using Shared.Domain.DTOs.Responses;
+using Shared.Domain.Enums;
+using Shared.Infrastructure;
+using System.Net;
+
+namespace Core.API.EndToEnd.Tests.Lookups;
+
+[Collection<IamCollection>]
+public class LookupEndToEndTests(IamFixture fixture)
+{
+   private const string Route = "/api/v1/shared/lookups";
+   private const string Type = "e2e-colour";
+
+   // Scenario: Manage an editable lookup through the Core host
+   // Given an editable lookup type and a system administrator
+   // When the administrator creates a lookup and changes its English label
+   // Then the stored label changes and the revision advances
+   // And deleting the lookup makes it unavailable by ID
+   [Fact]
+   public async Task Lookup_ShouldCreateUpdateReadAndDelete()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var admin = await fixture.LoginSystemAdministratorAsync(ct);
+      using var scope = fixture.Core.Services.CreateScope();
+      var db = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
+      // Lookup types are seed data, with no public creation endpoint.
+      await db.Database.ExecuteSqlInterpolatedAsync($"""
+         INSERT INTO shared.lookup_types
+            (type, allow_tenant_edit, code_format, code_max_length, code_generation_mode)
+         VALUES ({Type}, true, {(short)LookupCodeFormat.Text}, 12, {(short)LookupCodeGenerationMode.Manual})
+         """, ct);
+
+      var label = new LookupTranslationRequest(LanguageOptions.English, "BLUE", "Blue", null, true);
+      using var create = await admin.SendAsync(HttpMethod.Post, Route,
+         new LookupCreateRequest(Type, null, null, true, [label]), ct);
+      await create.EnsureSuccessStatusCodeAsync(ct);
+      Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+      var created = await create.ReadResultDataAsync<LookupDto>(ct);
+      Assert.Equal(label.Value, Assert.Single(created.Translations).Value);
+      var path = $"{Route}/{created.Id}";
+      var changed = label with { Value = "Deep blue" };
+      using var update = await admin.SendAsync(HttpMethod.Put, path,
+         new LookupUpdateRequest(null, true, [changed], Revision: created.Revision), ct);
+      await update.EnsureSuccessStatusCodeAsync(ct);
+      using var read = await admin.SendAsync(HttpMethod.Get, path, cancellationToken: ct);
+      await read.EnsureSuccessStatusCodeAsync(ct);
+      var saved = await read.ReadResultDataAsync<LookupDto>(ct);
+      Assert.Equal(changed.Value, Assert.Single(saved.Translations).Value);
+      Assert.True(saved.Revision > created.Revision);
+      using var delete = await admin.SendAsync(HttpMethod.Delete, path, cancellationToken: ct);
+      await delete.EnsureSuccessStatusCodeAsync(ct);
+      using var missing = await admin.SendAsync(HttpMethod.Get, path, cancellationToken: ct);
+      Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+      Assert.Contains(Shared.Domain.Messages.SharedTranslatedMessagesProvider.NotFoundDetailedError,
+         await missing.Content.ReadAsStringAsync(ct));
+   }
+}
