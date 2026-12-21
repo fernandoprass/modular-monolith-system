@@ -2,6 +2,9 @@ using Core.API.EndToEnd.Tests.Infrastructure;
 using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
+using Microsoft.Extensions.DependencyInjection;
+using Shared.Application.Contracts;
+using System.Net;
 
 namespace Core.API.EndToEnd.Tests.Scenarios;
 
@@ -92,15 +95,21 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
       Assert.False(hasUpdateOrganizationAdminPermission.Allowed);
    }
 
-   // Scenario: A user receives a permission through an explicitly assigned role
+   // Scenario: Role changes invalidate cached permissions and fresh logins reflect membership
    // Given a new organization with a logged-in administrator
    // And the administrator creates a role with the user-read permission
    // When the administrator creates a user and assigns that role to the user
    // And the user logs in
-   // Then the user's permission check allows user reads
+   // Then the user can read users and Redis contains the grant
+   // When the administrator removes the permission
+   // Then the cached grant disappears and the same session is denied
+   // When the grant is restored and the user logs in again
+   // Then user reads succeed again
+   // When the administrator removes and then reassigns the role
+   // Then fresh logins deny and then allow user reads respectively
    // And deleting the user and role succeeds
    [Fact]
-   public async Task RoleFlow_ShouldAssignRoleDirectlyToUserAndVerifyPermission()
+   public async Task RoleFlow_ShouldInvalidatePermissionsAndReflectRoleChangesOnLogin()
    {
       var organizationRequest = ScenarioDataFactory.CreateOrganization();
       var organization = await _fixture.Api.CreateOrganizationAsync(
@@ -131,14 +140,38 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
          userRequest.Password,
          TestContext.Current.CancellationToken);
 
-      var hasViewPermission = await userApi.CheckPermissionAsync(
-         new PermissionCheckRequest(IamPermission.Users.Read),
-         TestContext.Current.CancellationToken);
+      var ct = TestContext.Current.CancellationToken;
+      var cache = _fixture.Services.GetRequiredService<IRolePermissionCache>();
+      var roleKey = role.Id.ToString();
+      Assert.Contains(IamPermission.Users.Read, await cache.GetPermissionsAsync(roleKey, ct));
+      await AssertUserReadAsync(userApi, user.Id, true, ct);
 
-      await adminApi.DeleteUserAsync(user.Id, TestContext.Current.CancellationToken);
-      await adminApi.DeleteRoleAsync(role.Id, TestContext.Current.CancellationToken);
+      await adminApi.UnassignPermissionsAsync(new RolePermissionUnassignRequest(role.Id, [viewPermission.Id]), ct);
+      Assert.Empty(await cache.GetPermissionsAsync(roleKey, ct));
+      await AssertUserReadAsync(userApi, user.Id, false, ct);
 
-      Assert.True(hasViewPermission.Allowed);
+      await adminApi.AssignPermissionsAsync(new RolePermissionAssignRequest(role.Id, [viewPermission.Id]), ct);
+      await AssertUserReadAsync(await LoginAsync(), user.Id, true, ct);
+
+      using var removal = await adminApi.SendAsync(HttpMethod.Delete, "/api/v1/iam/user-access/roles/unassign",
+         new RoleUnassignRequest(user.Id, [role.Id]), ct);
+      await removal.EnsureSuccessStatusCodeAsync(ct);
+      await AssertUserReadAsync(await LoginAsync(), user.Id, false, ct);
+      await adminApi.AssignRoleAsync(new RoleAssignRequest(user.Id, DateTime.UtcNow, null, [role.Id]), ct);
+      await AssertUserReadAsync(await LoginAsync(), user.Id, true, ct);
+
+      await adminApi.DeleteUserAsync(user.Id, ct);
+      await adminApi.DeleteRoleAsync(role.Id, ct);
+
+      Task<AuthenticatedCoreApiClient> LoginAsync() => _fixture.Api.LoginAsync(userRequest.Email, userRequest.Password, ct);
+   }
+
+   private static async Task AssertUserReadAsync(AuthenticatedCoreApiClient api, Guid userId, bool allowed, CancellationToken ct)
+   {
+      var check = await api.CheckPermissionAsync(new PermissionCheckRequest(IamPermission.Users.Read), ct);
+      Assert.Equal(allowed, check.Allowed);
+      using var response = await api.SendAsync(HttpMethod.Get, $"/api/v1/iam/users/{userId}", cancellationToken: ct);
+      Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden, response.StatusCode);
    }
 
    private static PermissionDto GetPermissionByCode(

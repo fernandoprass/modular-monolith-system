@@ -1,14 +1,20 @@
 using DatabaseSeeder.Interfaces;
 using IAM.Domain;
+using IAM.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Shared.Domain.Enums;
 using Shared.Infrastructure;
 
 namespace DatabaseSeeder.Parameters;
 
-public class SeederParametersIam(ISeederData seederData,SharedDbContext dbContext) : SeederParametersBase(dbContext)
+public class SeederParametersIam(ISeederData seederData, SharedDbContext dbContext, IRoleRepository roleRepository)
+   : SeederParametersBase(dbContext)
 {
    public async Task SeedAsync(CancellationToken cancellationToken = default)
    {
+      await ValidateDefaultRoleAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator, seederData.OrganizationAdminRoleId, cancellationToken);
+      await ValidateDefaultRoleAsync(IamParam.Role.DefaultRoleIdForNewUser, seederData.UserRoleId, cancellationToken);
+
       await AddParameterAsync(
          IamParam.Security.MaxPasswordAgeInDays,
          "Maximum Password Age",
@@ -68,5 +74,21 @@ public class SeederParametersIam(ISeederData seederData,SharedDbContext dbContex
          ParameterOverrideType.None,
          isVisible: true,
          cancellationToken);
+   }
+
+   private async Task ValidateDefaultRoleAsync(string key, Guid fallbackId, CancellationToken cancellationToken)
+   {
+      var parameter = await DbContext.Parameters.AsNoTracking().SingleOrDefaultAsync(p => p.Key == key, cancellationToken);
+      var roleId = fallbackId;
+      if (parameter != null && !Guid.TryParse(parameter.Value, out roleId))
+      {
+         throw new InvalidOperationException($"Parameter '{key}' must contain a role UUID. Correct it and rerun the seeder.");
+      }
+
+      var role = roleId == Guid.Empty ? null : await roleRepository.GetByIdAsync(roleId, cancellationToken);
+      if (role is not { IsActive: true, OrganizationId: null })
+      {
+         throw new InvalidOperationException($"Parameter '{key}' requires an active global role. Verify the role and parameter before rerunning the seeder.");
+      }
    }
 }

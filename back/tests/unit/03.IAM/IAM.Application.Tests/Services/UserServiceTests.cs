@@ -12,6 +12,7 @@ using Myce.Response;
 using NSubstitute;
 using Shared.Application.Contracts;
 using Shared.Domain;
+using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
 using Shared.Domain.Messages;
 
@@ -91,6 +92,30 @@ public class UserServiceTests
       await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
    }
 
+   [Theory]
+   [InlineData("malformed")]
+   [InlineData("missing")]
+   [InlineData("inactive")]
+   [InlineData("tenant")]
+   public async Task CreateUserAsync_ShouldRejectInvalidDefaultBeforeWriting(string scenario)
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var request = new UserCreateRequest("John Doe", "new@test.com", "SecurePassword123", LanguageOptions.English, _userContextMock.OrganizationId);
+      _userValidatorMock.ValidateCreate(request, true, false).Returns(Result.Success());
+      var role = Role.Create("User", "Default", true, scenario != "inactive", scenario == "tenant" ? request.OrganizationId : null);
+      var value = scenario == "malformed" ? "invalid" : role.Id.ToString();
+      _parameterServiceMock.GetValueAsync(IamParam.Role.DefaultRoleIdForNewUser, ct)
+         .Returns(Result<ParameterValueDto>.Success(new ParameterValueDto { Value = value }));
+      _unitOfWorkMock.Roles.GetByIdAsync(role.Id, ct).Returns(scenario == "missing" ? null : role);
+
+      var result = await _userService.CreateUserAsync(request, true, ct);
+
+      result.Messages.Should().ContainSingle(message => message is NotFoundError);
+      await _userRepositoryMock.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+      await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+      _eventPublisherMock.ReceivedCalls().Should().BeEmpty();
+   }
+
    [Fact]
    public async Task CreateUserAsync_ShouldSaveUser_WhenRequestIsValid()
    {
@@ -99,7 +124,10 @@ public class UserServiceTests
       _userQueryRepositoryMock.GetIdByEmailAsync(request.Email, Arg.Any<CancellationToken>()).Returns(Guid.Empty);
 
       _parameterServiceMock.GetShortIntAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((short)30);
-      _parameterServiceMock.GetGuidAsync(IamParam.Role.DefaultRoleIdForNewUser, Arg.Any<CancellationToken>()).Returns(Guid.CreateVersion7());
+      var role = Role.Create("User", "Default", true, true, null);
+      _parameterServiceMock.GetValueAsync(IamParam.Role.DefaultRoleIdForNewUser, Arg.Any<CancellationToken>())
+         .Returns(Result<ParameterValueDto>.Success(new ParameterValueDto { Value = role.Id.ToString() }));
+      _unitOfWorkMock.Roles.GetByIdAsync(role.Id, Arg.Any<CancellationToken>()).Returns(role);
       _roleServiceMock.GetDefaultRolesByOrganizationIdAsync(request.OrganizationId, Arg.Any<CancellationToken>()).Returns(new List<Guid> { Guid.CreateVersion7() });
 
       _userValidatorMock.ValidateCreate(request, organizationExists: true, emailAlreadyExists: false).Returns(Result.Success());

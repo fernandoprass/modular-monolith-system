@@ -24,7 +24,7 @@ public class DatabaseSeeder(
    public async Task SeedAsync(CancellationToken cancellationToken = default)
    {
       await new SeederAuthorization(roleRepository, permissionRepository, iamUnitOfWork).SeedAsync( seederData, cancellationToken);
-      await new SeederParameters(seederData, sharedDbContext).SeedAsync(cancellationToken);
+      await new SeederParameters(seederData, sharedDbContext, roleRepository).SeedAsync(cancellationToken);
       await new SeederLookups(sharedDbContext, userContext).SeedAsync(cancellationToken);
       await new SeederTemplates(courierDbContext, templateRepository, templateWriteRepository).SeedAsync(cancellationToken);
       await new SeederOrganizations(organizationRepository, iamUnitOfWork, seederData).SeedAsync(cancellationToken);

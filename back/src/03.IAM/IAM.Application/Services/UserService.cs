@@ -72,6 +72,13 @@ public class UserService(
             return Result<UserDto>.Failure(validation.Messages);
          }
 
+         var defaultRoleId = await DefaultRoleResolver.ResolveAsync(
+            _parameterService, _iamUnitOfWork.Roles, IamParam.Role.DefaultRoleIdForNewUser, ct);
+         if (defaultRoleId == null)
+         {
+            return Result<UserDto>.Failure(new NotFoundError(IamConst.Entity.Role));
+         }
+
          var passwordExpiresAt = await GetPasswordExpiresAt(ct);
 
          var user = User.Create(
@@ -83,7 +90,7 @@ public class UserService(
              request.OrganizationId
              );
 
-         await AddDefaultRolesAsync(user, ct);
+         await AddDefaultRolesAsync(user, defaultRoleId.Value, ct);
 
          await _iamUnitOfWork.Users.AddAsync(user, ct);
          await _iamUnitOfWork.SaveChangesAsync(ct);
@@ -103,10 +110,9 @@ public class UserService(
       }, cancellationToken);
    }
 
-   private async Task AddDefaultRolesAsync( User user, CancellationToken ct)
+   private async Task AddDefaultRolesAsync(User user, Guid defaultRoleId, CancellationToken ct)
    {
-      var defaultRoleIdForNewUser = await _parameterService.GetGuidAsync(IamParam.Role.DefaultRoleIdForNewUser, ct);
-      user.AddRole(defaultRoleIdForNewUser, DateTime.UtcNow, null);
+      user.AddRole(defaultRoleId, DateTime.UtcNow, null);
 
       var rolesIdForOrganizations = await _roleService.GetDefaultRolesByOrganizationIdAsync(user.OrganizationId, ct);
       if (rolesIdForOrganizations != null)

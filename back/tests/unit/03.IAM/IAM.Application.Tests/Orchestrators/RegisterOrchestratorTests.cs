@@ -14,6 +14,7 @@ using Myce.Response;
 using NSubstitute;
 using Shared.Application.Contracts;
 using Shared.Domain;
+using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
 using Shared.Domain.Messages;
 
@@ -138,9 +139,29 @@ public class RegisterOrchestratorTests
    }
 
    [Fact]
+   public async Task RegisterOrganizationAsync_ShouldRejectMissingAdminRoleBeforeWriting()
+   {
+      var request = CreateOrganizationRequest();
+      var ct = TestContext.Current.CancellationToken;
+      _organizationService.ValidateCreateOrganizationAsync(request, ct).Returns(Result.Success());
+      _userService.ValidateUserForNewOrganizationAsync(request.User, ct).Returns(Result.Success());
+      _parameterService.GetValueAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator, ct)
+         .Returns(Result<ParameterValueDto>.Failure(new NotFoundError("Role")));
+
+      var result = await _orchestrator.RegisterOrganizationAsync(request, ct);
+
+      result.Messages.Should().ContainSingle(message => message is NotFoundError);
+      await _organizationRepository.DidNotReceive().AddAsync(Arg.Any<Organization>(), Arg.Any<CancellationToken>());
+      await _userRepository.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+      await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+      _eventPublisher.ReceivedCalls().Should().BeEmpty();
+   }
+
+   [Fact]
    public async Task RegisterOrganizationAsync_ShouldSaveOrganizationAndUserAndPublishEvents_WhenValid()
    {
-      var roleId = Guid.NewGuid();
+      var role = Role.Create("Organization Admin", "Default", false, true, null);
+      var roleId = role.Id;
       var request = CreateOrganizationRequest();
 
       _organizationService.ValidateCreateOrganizationAsync(request, Arg.Any<CancellationToken>())
@@ -148,8 +169,9 @@ public class RegisterOrchestratorTests
 
       _userService.ValidateUserForNewOrganizationAsync(request.User, Arg.Any<CancellationToken>())
          .Returns(Result.Success());
-      _parameterService.GetGuidAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator, Arg.Any<CancellationToken>())
-         .Returns(roleId);
+      _parameterService.GetValueAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator, Arg.Any<CancellationToken>())
+         .Returns(Result<ParameterValueDto>.Success(new ParameterValueDto { Value = roleId.ToString() }));
+      _unitOfWork.Roles.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
 
       var result = await _orchestrator.RegisterOrganizationAsync(request, TestContext.Current.CancellationToken);
 

@@ -5,56 +5,36 @@ using IAM.Domain.Repositories;
 
 namespace DatabaseSeeder.Authorization;
 
-public class SeederRoles(
-   IRoleRepository roleRepository,
-   IIamUnitOfWork iamUnitOfWork,
-   ISeederData seederData)
+public class SeederRoles(IRoleRepository roleRepository, IIamUnitOfWork iamUnitOfWork)
 {
-   public async Task SeedAsync(
-      ISeederData seederData,
-      CancellationToken cancellationToken = default)
+   public async Task SeedAsync(ISeederData seederData, CancellationToken cancellationToken = default)
    {
-      Console.WriteLine("Starting to add roles...");
-      var roles = await roleRepository.GetAllByOrganizationAsync(organizationId: null, cancellationToken);
-      var roleNames = roles
-         .Where(role => role != null)
-         .Select(role => role!.Name)
-         .ToHashSet(StringComparer.OrdinalIgnoreCase);
+      var roles = (await roleRepository.GetAllByOrganizationAsync(null, cancellationToken))
+         .OfType<Role>()
+         .ToLookup(role => role.Name, StringComparer.OrdinalIgnoreCase);
 
-      if (roles.Any())
-      {
-         seederData.SysAdminRoleId = roles!.FirstOrDefault(r => r!.Name.Equals(seederData.SystemAdminRoleName, StringComparison.OrdinalIgnoreCase)).Id;
-         seederData.OrganizationAdminRoleId = roles!.FirstOrDefault(r => r!.Name.Equals(seederData.OrganizationAdminRoleName, StringComparison.OrdinalIgnoreCase)).Id;
-         seederData.UserRoleId = roles!.FirstOrDefault(r => r!.Name.Equals(seederData.UserRoleName, StringComparison.OrdinalIgnoreCase)).Id;
-      }
-
-      if (!roleNames.Contains(seederData.SystemAdminRoleName))
-      {
-         Console.WriteLine($"Role: {seederData.SystemAdminRoleName}");
-         var role = Role.Create(seederData.SystemAdminRoleName, "Full access to all resources.", false, true, null);
-         await iamUnitOfWork.Roles.AddAsync(role, cancellationToken);
-         seederData.SysAdminRoleId = role.Id;
-      }
-
-      if (!roleNames.Contains(seederData.OrganizationAdminRoleName))
-      {
-         Console.WriteLine($"Role: {seederData.OrganizationAdminRoleName}");
-         var role = Role.Create(seederData.OrganizationAdminRoleName, "Access to all Organization resources and data.", false, true, null);
-         await iamUnitOfWork.Roles.AddAsync(role, cancellationToken);
-         seederData.OrganizationAdminRoleId = role.Id;
-      }
-
-      if (!roleNames.Contains(seederData.UserRoleName))
-      {
-         Console.WriteLine($"Role: {seederData.UserRoleName}");
-         var role = Role.Create(seederData.UserRoleName, "Access to own resources and data.", true, true, null);
-         await iamUnitOfWork.Roles.AddAsync(role, cancellationToken);
-         seederData.UserRoleId = role.Id;
-      }
+      seederData.SysAdminRoleId = await EnsureRoleAsync(seederData.SystemAdminRoleName, "Full access to all resources.", false);
+      seederData.OrganizationAdminRoleId = await EnsureRoleAsync(seederData.OrganizationAdminRoleName, "Access to all Organization resources and data.", false);
+      seederData.UserRoleId = await EnsureRoleAsync(seederData.UserRoleName, "Access to own resources.", true);
 
       await iamUnitOfWork.SaveChangesAsync(cancellationToken);
 
-      Console.WriteLine("Finished adding roles...");
-      Console.WriteLine();
+      async Task<Guid> EnsureRoleAsync(string name, string description, bool isDefault)
+      {
+         var matches = roles[name].ToArray();
+         if (matches.Length > 1)
+         {
+            throw new InvalidOperationException($"Multiple global roles match '{name}'. Resolve the duplicate names before seeding.");
+         }
+
+         if (matches.Length == 1)
+         {
+            return matches[0].Id;
+         }
+
+         var role = Role.Create(name, description, isDefault, true, null);
+         await roleRepository.AddAsync(role, cancellationToken);
+         return role.Id;
+      }
    }
 }

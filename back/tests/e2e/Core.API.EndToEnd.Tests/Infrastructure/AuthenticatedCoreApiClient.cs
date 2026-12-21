@@ -18,22 +18,18 @@ public sealed class AuthenticatedCoreApiClient
       _token = token;
    }
 
-   public async Task<OrganizationDto> GetOrganizationAsync(
-      Guid id,
-      CancellationToken cancellationToken = default)
-   {
-      var response = await SendAsync(HttpMethod.Get, $"/api/v1/iam/organizations/{id}", cancellationToken: cancellationToken);
-      await response.EnsureSuccessStatusCodeAsync(cancellationToken);
+   private const string OrganizationProfile = "/api/v1/iam/organizations/profile";
 
+   public async Task<OrganizationDto> GetOrganizationProfileAsync(CancellationToken cancellationToken = default)
+   {
+      using var response = await SendAsync(HttpMethod.Get, OrganizationProfile, cancellationToken: cancellationToken);
+      await response.EnsureSuccessStatusCodeAsync(cancellationToken);
       return await response.ReadResultDataAsync<OrganizationDto>(cancellationToken);
    }
 
-   public async Task UpdateOrganizationAsync(
-      Guid id,
-      OrganizationUpdateRequest request,
-      CancellationToken cancellationToken = default)
+   public async Task UpdateOrganizationProfileAsync(OrganizationUpdateRequest request, CancellationToken cancellationToken = default)
    {
-      var response = await SendAsync(HttpMethod.Put, $"/api/v1/iam/organizations/{id}", request, cancellationToken);
+      using var response = await SendAsync(HttpMethod.Put, OrganizationProfile, request, cancellationToken);
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
    }
 
@@ -46,11 +42,9 @@ public sealed class AuthenticatedCoreApiClient
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
    }
 
-   public async Task DeleteOrganizationAsync(
-      Guid id,
-      CancellationToken cancellationToken = default)
+   public async Task DeleteOrganizationProfileAsync(CancellationToken cancellationToken = default)
    {
-      var response = await SendAsync(HttpMethod.Delete, $"/api/v1/iam/organizations/{id}", cancellationToken: cancellationToken);
+      using var response = await SendAsync(HttpMethod.Delete, OrganizationProfile, cancellationToken: cancellationToken);
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
    }
 
@@ -340,7 +334,7 @@ public sealed class AuthenticatedCoreApiClient
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
    }
 
-   private async Task<HttpResponseMessage> SendAsync(
+   internal async Task<HttpResponseMessage> SendAsync(
       HttpMethod method,
       string requestUri,
       object? body = null,

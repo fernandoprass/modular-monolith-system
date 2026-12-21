@@ -18,32 +18,25 @@ public class SeederRolePermissions(
       CancellationToken cancellationToken = default)
    {
       Console.WriteLine("Starting to assign permissions to roles...");
-      var roles = (await roleRepository.GetAllByOrganizationAsync(organizationId: null, cancellationToken))
-         .Where(role => role != null)
-         .Select(role => role!)
-         .ToArray();
-
       var permissions = await permissionRepository.GetAll(cancellationToken);
       var permissionsByCode = permissions.ToDictionary(permission => permission.Code, permission => permission.Id);
 
-      await AssignAsync(roles.FirstOrDefault(role => role.Name == seederData.SystemAdminRoleName)?.Id, permissionsByCode, SystemAdminPermissions(), cancellationToken);
-      await AssignAsync(roles.FirstOrDefault(role => role.Name == seederData.OrganizationAdminRoleName)?.Id, permissionsByCode, OrganizationAdminPermissions(), cancellationToken);
-      await AssignAsync(roles.FirstOrDefault(role => role.Name == seederData.UserRoleName)?.Id, permissionsByCode, UserPermissions(), cancellationToken);
+      await AssignAsync(seederData.SysAdminRoleId, permissionsByCode, SystemAdminPermissions(), cancellationToken);
+      await AssignAsync(seederData.OrganizationAdminRoleId, permissionsByCode, OrganizationAdminPermissions(), cancellationToken);
+      await AssignAsync(seederData.UserRoleId, permissionsByCode, UserPermissions(), cancellationToken);
 
       Console.WriteLine("Finished assigning permissions to roles...");
       Console.WriteLine();
    }
 
    private async Task AssignAsync(
-      Guid? roleId,
+      Guid roleId,
       IReadOnlyDictionary<string, Guid> permissionsByCode,
       List<string> permissionCodes,
       CancellationToken cancellationToken)
    {
-      if (roleId is null) return;
-
-      var role = await roleRepository.GetByIdAsync(roleId.Value, cancellationToken);
-      if (role == null) return;
+      var role = await roleRepository.GetByIdAsync(roleId, cancellationToken)
+         ?? throw new InvalidOperationException("A seeded role was removed before permission assignment.");
 
       foreach (var permissionCode in permissionCodes)
       {
