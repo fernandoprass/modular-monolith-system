@@ -7,9 +7,10 @@ using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Messages;
 using System.Net;
 
-namespace Core.API.EndToEnd.Tests.Scenarios;
+namespace Core.API.EndToEnd.Tests.Iam;
 
-public class TenantIsolationEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreApiTestFixture>
+[Collection<IamCollection>]
+public class TenantIsolationEndToEndTests(IamFixture fixture)
 {
    private const string Users = "/api/v1/iam/users";
 
@@ -24,8 +25,9 @@ public class TenantIsolationEndToEndTests(CoreApiTestFixture fixture) : IClassFi
    public async Task Users_ShouldIsolateListsLookupsReadsAndUpdates()
    {
       var ct = TestContext.Current.CancellationToken;
-      var (admin, local) = await CreateTenantAsync(ct);
-      var (_, other) = await CreateTenantAsync(ct);
+      var (organization, admin) = await fixture.GetSecondaryAsync(ct);
+      var local = await admin.CreateUserAsync(ScenarioDataFactory.CreateUser(organization.Id), ct);
+      var other = await fixture.GetRegularUserAsync(ct);
       var me = await admin.GetCurrentUserAsync(ct);
 
       using var list = await admin.SendAsync(HttpMethod.Get, $"{Users}?OrganizationId={other.OrganizationId}", cancellationToken: ct);
@@ -51,21 +53,12 @@ public class TenantIsolationEndToEndTests(CoreApiTestFixture fixture) : IClassFi
       Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
       Assert.Contains(SharedTranslatedMessagesProvider.UnauthorizedAccessError, await denied.Content.ReadAsStringAsync(ct));
 
-      using var scope = fixture.Services.CreateScope();
+      using var scope = fixture.Core.Services.CreateScope();
       var db = scope.ServiceProvider.GetRequiredService<IamDbContext>();
       var saved = await db.Users.AsNoTracking().SingleAsync(user => user.Id == other.Id, ct);
       Assert.Equal(other.Name, saved.Name);
       Assert.Equal(other.Language, saved.Language);
       Assert.Equal(other.OrganizationId, saved.OrganizationId);
       Assert.Equal(update.Name, (await db.Users.SingleAsync(user => user.Id == local.Id, ct)).Name);
-   }
-
-   private async Task<(AuthenticatedCoreApiClient Admin, UserDto User)> CreateTenantAsync(CancellationToken ct)
-   {
-      var request = ScenarioDataFactory.CreateOrganization();
-      var organization = await fixture.Api.CreateOrganizationAsync(request, ct);
-      var admin = await fixture.Api.LoginAsync(request.User.Email, request.User.Password, ct);
-      var user = await admin.CreateUserAsync(ScenarioDataFactory.CreateUser(organization.Id), ct);
-      return (admin, user);
    }
 }

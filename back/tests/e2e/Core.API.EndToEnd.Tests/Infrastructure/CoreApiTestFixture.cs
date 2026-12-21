@@ -19,6 +19,8 @@ using Shared.Infrastructure;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
+[assembly: AssemblyFixture(typeof(Core.API.EndToEnd.Tests.Infrastructure.CoreApiTestFixture))]
+
 namespace Core.API.EndToEnd.Tests.Infrastructure;
 
 public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>, IAsyncLifetime

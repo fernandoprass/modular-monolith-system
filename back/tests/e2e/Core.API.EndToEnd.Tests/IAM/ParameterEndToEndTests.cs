@@ -2,17 +2,16 @@ using Core.API.EndToEnd.Tests.Infrastructure;
 using IAM.Domain;
 using Shared.Domain.DTOs.Requests;
 
-namespace Core.API.EndToEnd.Tests.Scenarios;
+namespace Core.API.EndToEnd.Tests.Iam;
 
-public class ParameterEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreApiTestFixture>
+[Collection<IamCollection>]
+public class ParameterEndToEndTests(IamFixture fixture)
 {
    private const string OverrideValue = "30";
    private const string DefaultValue = "90";
 
-   private readonly CoreApiTestFixture _fixture = fixture;
-
    // Scenario: Override a parameter and restore its default value
-   // Given a new organization with a logged-in administrator
+   // Given the shared organization with a logged-in administrator
    // And the maximum password age parameter has a default value of 90 days
    // When the administrator finds the parameter and overrides it with 30 days
    // Then reading its value returns 30 days with an override flag and identifier
@@ -21,14 +20,7 @@ public class ParameterEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<
    [Fact]
    public async Task ParameterFlow_ShouldOverrideReadDeleteOverrideAndReadDefaultValue()
    {
-      var organizationRequest = ScenarioDataFactory.CreateOrganization();
-      await _fixture.Api.CreateOrganizationAsync(
-         organizationRequest,
-         TestContext.Current.CancellationToken);
-      var authenticatedApi = await _fixture.Api.LoginAsync(
-         organizationRequest.User.Email,
-         organizationRequest.User.Password,
-         TestContext.Current.CancellationToken);
+      var (_, authenticatedApi) = await fixture.GetPrimaryAsync(TestContext.Current.CancellationToken);
 
       var parameters = await authenticatedApi.SearchParametersAsync(
          new ParameterSearchRequest(null, null, null, IamParam.Security.MaxPasswordAgeInDays, null),
