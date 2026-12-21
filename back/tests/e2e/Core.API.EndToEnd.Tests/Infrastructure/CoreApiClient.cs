@@ -23,10 +23,7 @@ public sealed class CoreApiClient(HttpClient httpClient)
       string password,
       CancellationToken cancellationToken = default)
    {
-      var response = await _httpClient.PostAsJsonAsync(
-         "/api/v1/iam/authentication/login",
-         new UserLoginRequest(email, password),
-         cancellationToken);
+      using var response = await RequestLoginAsync(email, password, cancellationToken: cancellationToken);
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
 
       var login = await response.ReadResultDataAsync<LoginData>(cancellationToken);
@@ -36,5 +33,17 @@ public sealed class CoreApiClient(HttpClient httpClient)
       }
 
       return new AuthenticatedCoreApiClient(_httpClient, login.Token);
+   }
+
+   internal async Task<HttpResponseMessage> RequestLoginAsync(
+      string email, string password, string? language = null, CancellationToken cancellationToken = default)
+   {
+      using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/iam/authentication/login")
+      {
+         Content = JsonContent.Create(new UserLoginRequest(email, password))
+      };
+      if (language != null)
+         request.Headers.AcceptLanguage.ParseAdd(language);
+      return await _httpClient.SendAsync(request, cancellationToken);
    }
 }

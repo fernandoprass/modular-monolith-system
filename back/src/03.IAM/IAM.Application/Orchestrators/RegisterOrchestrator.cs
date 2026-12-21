@@ -118,7 +118,7 @@ public class RegisterOrchestrator(
          RetentionPolicy.LongTerm,
          description: $"Created organization {organization.Name}",
          targetId: organization.Id,
-         metadata: request,
+         metadata: new { organization.Code, organization.Type, AdministratorId = user.Id },
          cancellationToken: cancellationToken);
 
       await _eventPublisher.NotifyUserAsync(

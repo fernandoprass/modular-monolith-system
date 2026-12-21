@@ -6,14 +6,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Application.Contracts;
 using System.Net;
 
-namespace Core.API.EndToEnd.Tests.Scenarios;
+namespace Core.API.EndToEnd.Tests.Iam;
 
-public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreApiTestFixture>
+[Collection<IamCollection>]
+public class RoleEndToEndTests(IamFixture fixture)
 {
-   private readonly CoreApiTestFixture _fixture = fixture;
-
    // Scenario: A new user inherits the permissions of a default organization role
-   // Given a new organization with a logged-in administrator
+   // Given the shared organization with a logged-in administrator
    // When the administrator creates a role and updates it to be a default role
    // And assigns user-read and organization-admin-update permissions to it
    // And removes the organization-admin-update permission
@@ -26,14 +25,7 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
    [Fact]
    public async Task RoleFlow_ShouldCreateUpdateAssignPermissionsSearchCreateUserVerifyPermissionsAndDelete()
    {
-      var organizationRequest = ScenarioDataFactory.CreateOrganization();
-      var organization = await _fixture.Api.CreateOrganizationAsync(
-         organizationRequest,
-         TestContext.Current.CancellationToken);
-      var adminApi = await _fixture.Api.LoginAsync(
-         organizationRequest.User.Email,
-         organizationRequest.User.Password,
-         TestContext.Current.CancellationToken);
+      var (organization, adminApi) = await fixture.GetPrimaryAsync(TestContext.Current.CancellationToken);
       var roleRequest = ScenarioDataFactory.CreateRole(organization.Id);
       var roleUpdateRequest = ScenarioDataFactory.UpdateRoleAsDefault();
 
@@ -62,7 +54,7 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
          TestContext.Current.CancellationToken);
       var userRequest = ScenarioDataFactory.CreateUser(organization.Id);
       var user = await adminApi.CreateUserAsync(userRequest, TestContext.Current.CancellationToken);
-      var userApi = await _fixture.Api.LoginAsync(
+      var userApi = await fixture.Core.Api.LoginAsync(
          userRequest.Email,
          userRequest.Password,
          TestContext.Current.CancellationToken);
@@ -74,21 +66,17 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
          new PermissionCheckRequest(IamPermission.Users.UpdateOrganizationAdmin),
          TestContext.Current.CancellationToken);
 
-      var cleanupAdminApi = await _fixture.Api.LoginAsync(
-         organizationRequest.User.Email,
-         organizationRequest.User.Password,
-         TestContext.Current.CancellationToken);
-      var adminUser = await cleanupAdminApi.GetCurrentUserAsync(TestContext.Current.CancellationToken);
-      var adminPermissions = await cleanupAdminApi.GetUserRolePermissionsAsync(
+      var adminUser = await adminApi.GetCurrentUserAsync(TestContext.Current.CancellationToken);
+      var adminPermissions = await adminApi.GetUserRolePermissionsAsync(
          adminUser.Id,
          TestContext.Current.CancellationToken);
       Assert.Contains(adminPermissions, permission => permission.Code == IamPermission.Roles.Write);
-      var adminHasRoleDeletePermission = await cleanupAdminApi.CheckPermissionAsync(
+      var adminHasRoleDeletePermission = await adminApi.CheckPermissionAsync(
          new PermissionCheckRequest(IamPermission.Roles.Write),
          TestContext.Current.CancellationToken);
       Assert.True(adminHasRoleDeletePermission.Allowed);
-      await cleanupAdminApi.DeleteUserAsync(user.Id, TestContext.Current.CancellationToken);
-      await cleanupAdminApi.DeleteRoleAsync(role.Id, TestContext.Current.CancellationToken);
+      await adminApi.DeleteUserAsync(user.Id, TestContext.Current.CancellationToken);
+      await adminApi.DeleteRoleAsync(role.Id, TestContext.Current.CancellationToken);
 
       Assert.Contains(roles, searchedRole => searchedRole.Id == role.Id);
       Assert.True(hasViewPermission.Allowed);
@@ -96,7 +84,7 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
    }
 
    // Scenario: Role changes invalidate cached permissions and fresh logins reflect membership
-   // Given a new organization with a logged-in administrator
+   // Given the shared organization with a logged-in administrator
    // And the administrator creates a role with the user-read permission
    // When the administrator creates a user and assigns that role to the user
    // And the user logs in
@@ -111,14 +99,7 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
    [Fact]
    public async Task RoleFlow_ShouldInvalidatePermissionsAndReflectRoleChangesOnLogin()
    {
-      var organizationRequest = ScenarioDataFactory.CreateOrganization();
-      var organization = await _fixture.Api.CreateOrganizationAsync(
-         organizationRequest,
-         TestContext.Current.CancellationToken);
-      var adminApi = await _fixture.Api.LoginAsync(
-         organizationRequest.User.Email,
-         organizationRequest.User.Password,
-         TestContext.Current.CancellationToken);
+      var (organization, adminApi) = await fixture.GetPrimaryAsync(TestContext.Current.CancellationToken);
       var roleRequest = ScenarioDataFactory.CreateRole(organization.Id);
       var userRequest = ScenarioDataFactory.CreateUser(organization.Id);
 
@@ -135,13 +116,13 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
       await adminApi.AssignRoleAsync(
          new RoleAssignRequest(user.Id, DateTime.UtcNow, null, [role.Id]),
          TestContext.Current.CancellationToken);
-      var userApi = await _fixture.Api.LoginAsync(
+      var userApi = await fixture.Core.Api.LoginAsync(
          userRequest.Email,
          userRequest.Password,
          TestContext.Current.CancellationToken);
 
       var ct = TestContext.Current.CancellationToken;
-      var cache = _fixture.Services.GetRequiredService<IRolePermissionCache>();
+      var cache = fixture.Core.Services.GetRequiredService<IRolePermissionCache>();
       var roleKey = role.Id.ToString();
       Assert.Contains(IamPermission.Users.Read, await cache.GetPermissionsAsync(roleKey, ct));
       await AssertUserReadAsync(userApi, user.Id, true, ct);
@@ -163,7 +144,7 @@ public class RoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
       await adminApi.DeleteUserAsync(user.Id, ct);
       await adminApi.DeleteRoleAsync(role.Id, ct);
 
-      Task<AuthenticatedCoreApiClient> LoginAsync() => _fixture.Api.LoginAsync(userRequest.Email, userRequest.Password, ct);
+      Task<AuthenticatedCoreApiClient> LoginAsync() => fixture.Core.Api.LoginAsync(userRequest.Email, userRequest.Password, ct);
    }
 
    private static async Task AssertUserReadAsync(AuthenticatedCoreApiClient api, Guid userId, bool allowed, CancellationToken ct)

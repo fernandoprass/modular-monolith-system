@@ -10,9 +10,10 @@ using Shared.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 
-namespace Core.API.EndToEnd.Tests.Scenarios;
+namespace Core.API.EndToEnd.Tests.Iam;
 
-public class DefaultRoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreApiTestFixture>
+[Collection<IamCollection>]
+public class DefaultRoleEndToEndTests(IamFixture fixture)
 {
    // Scenario: Registration rejects a malformed or dangling default role
    // Given a valid registration request and an invalid global role parameter
@@ -31,7 +32,7 @@ public class DefaultRoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixtur
       var request = ScenarioDataFactory.CreateOrganization();
       var key = registerOrganization ? IamParam.Role.DefaultRoleIdForOrganizationAdministrator : IamParam.Role.DefaultRoleIdForNewUser;
       var invalid = malformed ? "invalid-role-id" : Guid.NewGuid().ToString();
-      using var client = fixture.CreateClient();
+      using var client = fixture.Core.CreateClient();
       Func<Task<HttpResponseMessage>> register;
       if (registerOrganization)
       {
@@ -39,13 +40,12 @@ public class DefaultRoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixtur
       }
       else
       {
-         var organization = await fixture.Api.CreateOrganizationAsync(request, ct);
-         var admin = await fixture.Api.LoginAsync(request.User.Email, request.User.Password, ct);
+         var (organization, admin) = await fixture.GetPrimaryAsync(ct);
          var user = ScenarioDataFactory.CreateUser(organization.Id);
          register = () => admin.SendAsync(HttpMethod.Post, "/api/v1/iam/users", user, ct);
       }
 
-      using var scope = fixture.Services.CreateScope();
+      using var scope = fixture.Core.Services.CreateScope();
       var db = scope.ServiceProvider.GetRequiredService<IamDbContext>();
       var shared = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
       var cache = scope.ServiceProvider.GetRequiredService<IParameterCacheRespository>();
@@ -92,7 +92,7 @@ public class DefaultRoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixtur
    public async Task SeededRoles_ShouldMatchParametersGrantsAndPersistedAssignments()
    {
       var ct = TestContext.Current.CancellationToken;
-      using var scope = fixture.Services.CreateScope();
+      using var scope = fixture.Core.Services.CreateScope();
       var db = scope.ServiceProvider.GetRequiredService<IamDbContext>();
       var shared = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
       var cache = scope.ServiceProvider.GetRequiredService<IParameterCacheRespository>();
@@ -113,8 +113,8 @@ public class DefaultRoleEndToEndTests(CoreApiTestFixture fixture) : IClassFixtur
       for (var pass = 0; pass < 2; pass++)
       {
          var request = ScenarioDataFactory.CreateOrganization();
-         var organization = await fixture.Api.CreateOrganizationAsync(request, ct);
-         var admin = await fixture.Api.LoginAsync(request.User.Email, request.User.Password, ct);
+         var organization = await fixture.Core.Api.CreateOrganizationAsync(request, ct);
+         var admin = await fixture.Core.Api.LoginAsync(request.User.Email, request.User.Password, ct);
          var me = await admin.GetCurrentUserAsync(ct);
          var user = await admin.CreateUserAsync(ScenarioDataFactory.CreateUser(organization.Id), ct);
          Assert.Equal(adminId, await db.UserRoles.Where(link => link.UserId == me.Id).Select(link => link.RoleId).SingleAsync(ct));

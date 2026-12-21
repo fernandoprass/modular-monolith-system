@@ -57,17 +57,36 @@ public class ParameterServiceTests
    }
 
    [Fact]
-   public async Task GetValueAsync_ShouldReturnCachedValue_WhenCacheHit()
+   public async Task GetStringAsync_ShouldReturnCachedValue_WhenCacheHit()
    {
       _parameterValueCacheMock.GetAsync(_keyMock, _userContextMock.OrganizationId, _userContextMock.UserId, Arg.Any<CancellationToken>())
          .Returns(Task.FromResult<string?>("cached"));
 
-      var result = await _parameterService.GetValueAsync(_keyMock, TestContext.Current.CancellationToken);
+      var result = await _parameterService.GetStringAsync(_keyMock, TestContext.Current.CancellationToken);
 
-      result.IsSuccess.Should().BeTrue();
-      result.Data!.Value.Should().Be("cached");
+      result.Should().Be("cached");
       await _parameterQueryRepositoryMock.DidNotReceive().GetValueAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
       await _parameterValueCacheMock.DidNotReceive().SetAsync(Arg.Any<ParameterValueDto>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+   }
+
+   [Fact]
+   public async Task GetValueAsync_ShouldPreserveOverrideDetails_WhenScalarIsCached()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var parameter = new ParameterValueDto
+      {
+         Id = Guid.NewGuid(), Key = _keyMock, Value = "30", DefaultValue = "90",
+         Type = ParameterType.Integer, ParameterOverrideId = Guid.NewGuid(),
+         IsOverride = true, CanBeOverride = true, OverrideType = ParameterOverrideType.Organization
+      };
+      _parameterValueCacheMock.GetAsync(_keyMock, _userContextMock.OrganizationId, _userContextMock.UserId, ct)
+         .Returns(parameter.Value);
+      _parameterQueryRepositoryMock.GetValueAsync(_keyMock, _userContextMock.OrganizationId, _userContextMock.UserId, ct)
+         .Returns(parameter);
+
+      var result = await _parameterService.GetValueAsync(_keyMock, ct);
+
+      result.Data.Should().BeEquivalentTo(parameter);
    }
 
    [Fact]

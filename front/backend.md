@@ -396,11 +396,11 @@ Read scenario files when building frontend workflows.
 Important files:
 
 ```text
-Scenarios/OrganizationEndToEndTests.cs
-Scenarios/UserEndToEndTests.cs
-Scenarios/RoleEndToEndTests.cs
-Scenarios/PermissionEndToEndTests.cs
-Scenarios/ParameterEndToEndTests.cs
+IAM/OrganizationEndToEndTests.cs
+IAM/UserEndToEndTests.cs
+IAM/RoleEndToEndTests.cs
+IAM/PermissionEndToEndTests.cs
+IAM/ParameterEndToEndTests.cs
 Infrastructure/AuthenticatedCoreApiClient.cs
 ```
 

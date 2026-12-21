@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
-namespace Core.API.EndToEnd.Tests.Scenarios;
+namespace Core.API.EndToEnd.Tests.CrossModule;
 
 public class ExceptionPrivacyTests
 {

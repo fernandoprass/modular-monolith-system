@@ -162,7 +162,7 @@ public static partial class SharedConst
 
       public const string AuditLogEventsStream = "audit-log-events";
       public const string SystemLogEventsStream = "system-log-events";
-      public const string UserMessageEventsStream = "user-message-events";
+      public const string UserMessageEventsStream = "courier-message-requests";
       public const string CacheKeyPrefixForParameter = "param:";
       public const string CacheKeyPrefixForRole = "role:";
    }

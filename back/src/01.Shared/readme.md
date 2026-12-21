@@ -481,7 +481,7 @@ Contract:
 It publishes:
 - `AuditLogEvent` to Redis Stream `audit-log-events`.
 - `SystemLogEvent` to Redis Stream `system-log-events`.
-- `UserMessageEvent` to Redis stream `user-message-events`.
+- `UserMessageEvent` to Redis stream `courier-message-requests`.
 
 The publisher does not know Sentinel.
 
@@ -639,7 +639,7 @@ System log event:
 - Technical event.
 - Example: unhandled exception.
 
-A user message requests email or in-app delivery. See the [stream mismatch](../../../docs/redis.messaging-system.md#streams) before troubleshooting Courier delivery.
+A user message requests email or in-app delivery. See the [Redis streams](../../../docs/redis.messaging-system.md#streams) for routing and consumer details.
 
 See also:
 - `docs/redis.messaging-system.md`

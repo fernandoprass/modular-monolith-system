@@ -10,6 +10,7 @@ Modules publish events through Shared. The destination module owns persistence. 
 Producer -> Redis stream       -> Consumer         -> Storage
 IAM      -> audit-log-events   -> AuditLogConsumer -> Sentinel MongoDB
 API      -> system-log-events  -> SystemLogConsumer -> Sentinel MongoDB
+IAM      -> courier-message-requests -> MessageRequestConsumer -> Courier MongoDB
 ```
 
 ## Streams
@@ -32,10 +33,9 @@ Current streams:
 | --- | --- | --- |
 | `audit-log-events` | `AuditLogEvent` | `AuditLogConsumer` |
 | `system-log-events` | `SystemLogEvent` | `SystemLogConsumer` |
-| `user-message-events` | `UserMessageEvent` | No matching Courier reader |
-| `courier-message-requests` | `CourierMessageRequest` | `MessageRequestConsumer` |
+| `courier-message-requests` | `UserMessageEvent` | `MessageRequestConsumer` reads the payload as `CourierMessageRequest` |
 
-**Delivery gap:** Shared writes to `SharedConst.Redis.UserMessageEventsStream`. Courier reads from `CourierConst.Redis.MessageRequestsStream`. These names differ, so a Shared publication does not reach that consumer directly.
+Courier's stream constant references `SharedConst.Redis.UserMessageEventsStream`. New messages go to `courier-message-requests`. Entries previously published to `user-message-events` stay there and are not replayed. Rebuild and deploy publishers with the updated Shared library to switch them to the new destination.
 
 Sentinel-specific consumer group names are centralized in `SentinelConst.Redis`.
 

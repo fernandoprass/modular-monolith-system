@@ -56,16 +56,7 @@ internal class ParameterService(
 
    public async Task<Result<ParameterValueDto>> GetValueAsync(string key, CancellationToken cancellationToken = default)
    {
-      var cachedValue = await _parameterValueCache.GetAsync(key, _userContext.OrganizationId, _userContext.UserId, cancellationToken);
-      if (cachedValue != null)
-      {
-         return Result<ParameterValueDto>.Success(new ParameterValueDto
-         {
-            Key = key,
-            Value = cachedValue
-         });
-      }
-
+      // The scalar cache has no override ID, type or default value for the API response.
       var parameter = await _parameterQueryRepository.GetValueAsync(key, _userContext.OrganizationId, _userContext.UserId, cancellationToken);
 
       if (parameter == null) return Result<ParameterValueDto>.Failure(new NotFoundError(key));
@@ -286,6 +277,9 @@ internal class ParameterService(
 
    private async Task<string?> GetResolvedValueAsync(string key, CancellationToken cancellationToken)
    {
+      var cachedValue = await _parameterValueCache.GetAsync(key, _userContext.OrganizationId, _userContext.UserId, cancellationToken);
+      if (cachedValue != null) return cachedValue;
+
       var parameter = await GetValueAsync(key, cancellationToken);
 
       if (parameter.HasError || parameter.Data == null)
