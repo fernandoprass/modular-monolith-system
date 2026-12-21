@@ -102,9 +102,7 @@ Languages use BCP 47 names, like `en` and `pt-BR`.
 
 Other modules publish a `UserMessageEvent` to Redis.
 
-Shared publishes to `user-message-events` via `SharedConst.Redis.UserMessageEventsStream`. Courier reads `courier-message-requests` via `CourierConst.Redis.MessageRequestsStream`.
-
-**Delivery gap:** These are different streams. The current consumer cannot receive Shared publications directly.
+Shared publishes to `courier-message-requests`. Courier reads the same stream through `CourierConst.Redis.MessageRequestsStream`, which references `SharedConst.Redis.UserMessageEventsStream`.
 
 When a request reaches the Courier stream, processing follows this path.
 

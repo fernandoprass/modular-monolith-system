@@ -167,7 +167,7 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
          .ToList();
    }
 
-   private static Permission CreatePermission(string code)
+   internal static Permission CreatePermission(string code)
    {
       var parts = code.Split('.');
 

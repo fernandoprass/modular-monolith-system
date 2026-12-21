@@ -77,7 +77,7 @@ public static partial class CourierConst
 
    public static class Redis
    {
-      public const string MessageRequestsStream = "courier-message-requests";
+      public const string MessageRequestsStream = Shared.Domain.SharedConst.Redis.UserMessageEventsStream;
       public const string EventFieldName = "event";
       public const string InitialStreamPosition = "0-0";
       public const string NewMessagesStreamPosition = ">";
