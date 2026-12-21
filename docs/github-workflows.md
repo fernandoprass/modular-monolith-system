@@ -32,7 +32,7 @@ The inventory and vulnerability scan use the same exported image. The inventory 
 
 Both workflows pin GitHub Actions to full commit SHAs. Verify each SHA against the upstream release and update the version comment alongside it. The Trivy container is pinned separately in `security.yml`. When upgrading it, pull the official `aquasec/trivy` release, verify its digest and version, and update both the digest and comment in `TRIVY_IMAGE`.
 
-[Dependabot](../.github/dependabot.yml) checks NuGet, npm, GitHub Actions and the four Dockerfiles weekly after the configuration reaches the default branch. Review generated pull requests and lockfile diffs before merging. GitHub security update settings and required checks are managed separately.
+Maintainers update NuGet packages, npm packages, GitHub Actions and Docker base images manually. Review the weekly security reports and include any affected lockfiles or image digests in the update PR. Scheduled audits and scans continue to run. GitHub manages Dependabot security update PRs separately in repository settings.
 
 Run `ruby .github/scripts/check-action-pins.rb` from the repository root to check workflow files locally. Remote actions and reusable workflows require full commit SHAs. Docker action references require SHA256 digests. Local references beginning with `./` use the checked-out repository. This check runs during CI and does not change repository-level Actions permissions.
 
