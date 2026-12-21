@@ -1,5 +1,5 @@
 import { API_PATHS } from '../../../data/apiPaths'
-import { deleteIamJson, getIamJson, getIamJsonWithQuery, putIamJson } from '../../../data/httpClient'
+import { deleteJson, getJson, getJsonWithQuery, putJson } from '../../../data/httpClient'
 import { getApiSuccessText, unwrapResult } from '../../../data/result'
 import type { PagedResultDto } from '../../../shared/pagination'
 import {
@@ -208,8 +208,8 @@ function normalizePagedParameters(value: unknown): PagedResultDto<ParameterLiteD
 }
 
 export async function getParameters(request: ParameterListQuery): Promise<PagedResultDto<ParameterLiteDto>> {
-  const response = await getIamJsonWithQuery(
-    API_PATHS.iam.parameters.list,
+  const response = await getJsonWithQuery(
+    API_PATHS.shared.parameters.list,
     toParameterQuery(request),
   )
 
@@ -217,13 +217,13 @@ export async function getParameters(request: ParameterListQuery): Promise<PagedR
 }
 
 export async function getOrganizationSettingsParameters(): Promise<ParameterLiteDto[]> {
-  const response = await getIamJson(API_PATHS.iam.parameters.myOrganization)
+  const response = await getJson(API_PATHS.shared.parameters.myOrganization)
 
   return unwrapResult<unknown[]>(response).map(normalizeParameterLiteDto)
 }
 
 export async function getUserSettingsParameters(): Promise<ParameterLiteDto[]> {
-  const response = await getIamJson(API_PATHS.iam.parameters.me)
+  const response = await getJson(API_PATHS.shared.parameters.me)
 
   return unwrapResult<unknown[]>(response).map(normalizeParameterLiteDto)
 }
@@ -253,7 +253,7 @@ function toParameterUpdateRequest(data: ParameterForm): ParameterUpdateRequest {
 }
 
 export async function getParameter(id: string): Promise<ParameterDto> {
-  const response = await getIamJson(API_PATHS.iam.parameters.byId(id))
+  const response = await getJson(API_PATHS.shared.parameters.byId(id))
 
   return normalizeParameterDto(unwrapResult<unknown>(response))
 }
@@ -265,19 +265,19 @@ function toParameterOwnerUpdateRequest(value: string): ParameterOwnerUpdateReque
 }
 
 export async function updateParameter(id: string, request: ParameterForm): Promise<string> {
-  const response = await putIamJson(API_PATHS.iam.parameters.byId(id), toParameterUpdateRequest(request))
+  const response = await putJson(API_PATHS.shared.parameters.byId(id), toParameterUpdateRequest(request))
 
   return getApiSuccessText(response)
 }
 
 export async function saveParameterOverride(id: string, value: string): Promise<string> {
-  const response = await putIamJson(API_PATHS.iam.parameters.override(id), toParameterOwnerUpdateRequest(value))
+  const response = await putJson(API_PATHS.shared.parameters.override(id), toParameterOwnerUpdateRequest(value))
 
   return getApiSuccessText(response)
 }
 
 export async function deleteParameterOverride(parameterOverrideId: string): Promise<string> {
-  const response = await deleteIamJson(API_PATHS.iam.parameters.override(parameterOverrideId))
+  const response = await deleteJson(API_PATHS.shared.parameters.override(parameterOverrideId))
 
   return getApiSuccessText(response)
 }

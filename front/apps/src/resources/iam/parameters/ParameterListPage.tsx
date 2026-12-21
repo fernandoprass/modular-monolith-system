@@ -13,7 +13,7 @@ import { Field, FieldLabel } from '../../../components/ui/form'
 import { FilterToolbar } from '../../../components/ui/filter-toolbar'
 import { Input } from '../../../components/ui/input'
 import { Select } from '../../../components/ui/select'
-import { IAM_PERMISSIONS } from '../../../shared/iamConstants'
+import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
 import { DEFAULT_PAGINATION, type PagedResultDto } from '../../../shared/pagination'
 import { hasPermissionCode } from '../../../shared/permissions'
 import { getParameters } from './parameterApi'
@@ -43,7 +43,7 @@ export function ParameterListPage() {
   const [result, setResult] = useState<PagedResultDto<ParameterLiteDto> | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [sorting, setSorting] = useState<SortingState>([])
-  const canUpdate = hasPermissionCode(permissions, IAM_PERMISSIONS.parameters.write)
+  const canUpdate = hasPermissionCode(permissions, SHARED_PERMISSIONS.parameters.write)
   const { control, handleSubmit, register, reset } = useForm<ParameterSearchForm>({
     defaultValues: EMPTY_PARAMETER_SEARCH,
   })

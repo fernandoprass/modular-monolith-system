@@ -17,15 +17,6 @@ public static class IamPermission
       public const string Read = $"{Module}.{Resource}.read";
       public const string Write = $"{Module}.{Resource}.write";
       public const string Delete = $"{Module}.{Resource}.delete";
-      public const string Parameters = $"{Module}.{Resource}.parameters";
-   }
-
-   public static class Parameters
-   {
-      private const string Resource = "parameters";
-      public const string Read = $"{Module}.{Resource}.read";
-      public const string Write = $"{Module}.{Resource}.write";
-      public const string Override = $"{Module}.{Resource}.override";
    }
 
    public static class Permissions
@@ -61,6 +52,5 @@ public static class IamPermission
       public const string Write = $"{Module}.{Resource}.write";
       public const string Delete = $"{Module}.{Resource}.delete";
       public const string ViewAccess = $"{Module}.{Resource}.viewaccess";
-      public const string Parameters = $"{Module}.{Resource}.parameters";
    }
 }

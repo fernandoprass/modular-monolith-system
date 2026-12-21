@@ -51,6 +51,7 @@ Bad Shared code:
 
 ```text
 back/src/01.Shared/
++-- Shared.API/
 +-- Shared.Application/
 +-- Shared.Domain/
 +-- Shared.Infrastructure/
@@ -58,6 +59,7 @@ back/src/01.Shared/
 
 | Project | Responsibility |
 | :--- | :--- |
+| `Shared.API` | Lookup and parameter controllers, host configuration and middleware. |
 | `Shared.Domain` | Base entities, DTOs, enums, events, contracts, constants, messages, pure mappers. |
 | `Shared.Application` | Base service, parameter service, validators, user context contract, cache contracts. |
 | `Shared.Infrastructure` | EF Core, repositories, Redis, authorization handler, exception helpers, user context implementation. |
@@ -118,7 +120,9 @@ The unit of work automatically fills audit fields for `EntityAudited`.
 
 ### Parameter Entities
 
-Shared owns the parameter system.
+Shared owns the parameter system. `Shared.API/Controllers/ParameterController.cs` exposes `/api/v1/shared/parameters` through Core and the standalone Shared host.
+
+Search, detail and value reads require `shared.parameters.read`. Default updates require `shared.parameters.write` and override changes require `shared.parameters.override`. The `me` and `my-organization` endpoints require `shared.parameters.me` and `shared.parameters.myorganization`, respectively.
 
 Entities:
 - `Parameter`

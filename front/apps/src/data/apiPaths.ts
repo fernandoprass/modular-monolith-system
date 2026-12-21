@@ -1,5 +1,12 @@
 export const API_PATHS = {
   shared: {
+    parameters: {
+      byId: (id: string | number) => `/api/v1/shared/parameters/${id}`,
+      list: '/api/v1/shared/parameters',
+      me: '/api/v1/shared/parameters/me',
+      myOrganization: '/api/v1/shared/parameters/my-organization',
+      override: (id: string | number) => `/api/v1/shared/parameters/${id}/override`,
+    },
     lookups: {
       byId: (id: string) => `/api/v1/shared/lookups/${encodeURIComponent(id)}`,
       items: '/api/v1/shared/lookups/items',
@@ -38,13 +45,6 @@ export const API_PATHS = {
       list: '/api/v1/iam/organizations',
       lookup: '/api/v1/iam/organizations/lookup',
       profile: '/api/v1/iam/organizations/profile',
-    },
-    parameters: {
-      byId: (id: string | number) => `/api/v1/iam/parameters/${id}`,
-      list: '/api/v1/iam/parameters',
-      me: '/api/v1/iam/parameters/me',
-      myOrganization: '/api/v1/iam/parameters/my-organization',
-      override: (id: string | number) => `/api/v1/iam/parameters/${id}/override`,
     },
     permissions: {
       byId: (id: string | number) => `/api/v1/iam/permissions/${id}`,
