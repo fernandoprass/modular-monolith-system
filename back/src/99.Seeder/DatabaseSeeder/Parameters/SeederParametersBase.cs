@@ -8,6 +8,8 @@ namespace DatabaseSeeder.Parameters;
 
 public abstract class SeederParametersBase(SharedDbContext dbContext)
 {
+   protected SharedDbContext DbContext { get; } = dbContext;
+
    protected async Task AddParameterAsync(
       string key,
       string title,
@@ -18,7 +20,7 @@ public abstract class SeederParametersBase(SharedDbContext dbContext)
       bool isVisible,
       CancellationToken cancellationToken)
    {
-      var exists = await dbContext.Parameters.AnyAsync(parameter => parameter.Key == key, cancellationToken);
+      var exists = await DbContext.Parameters.AnyAsync(parameter => parameter.Key == key, cancellationToken);
 
       if (exists) return;
 
@@ -40,6 +42,6 @@ public abstract class SeederParametersBase(SharedDbContext dbContext)
          overrideType,
          isVisible);
 
-      await dbContext.Parameters.AddAsync(parameter, cancellationToken);
+      await DbContext.Parameters.AddAsync(parameter, cancellationToken);
    }
 }

@@ -15,7 +15,7 @@ public class SeederAuthorization(
       CancellationToken cancellationToken = default)
    {
       await new SeederPermissions(permissionRepository, iamUnitOfWork).SeedAsync(cancellationToken);
-      await new SeederRoles(roleRepository, iamUnitOfWork, seederData).SeedAsync(seederData, cancellationToken);
+      await new SeederRoles(roleRepository, iamUnitOfWork).SeedAsync(seederData, cancellationToken);
       await new SeederRolePermissions(roleRepository, permissionRepository, iamUnitOfWork).SeedAsync(seederData, cancellationToken);
    }
 }
