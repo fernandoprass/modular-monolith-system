@@ -52,14 +52,14 @@ public class UserEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
       Assert.Equal(organization.Id, updatedUser.OrganizationId);
    }
 
-   // Scenario: Promote a user and allow them to update their organization's code
+   // Scenario: Promote a user and allow them to update their organization's profile
    // Given a new organization with a logged-in administrator
-   // And a role with organization-read and organization-write permissions
+   // And a role with organization profile read and write permissions
    // When the administrator creates a user, assigns that role, and promotes the user
    // And the promoted user logs in and reads their profile
    // Then the profile identifies the user as an organization administrator
-   // When the promoted user updates the organization's code and reads it back
-   // Then the organization has the requested code
+   // When the promoted user updates the organization's profile and reads it back
+   // Then the organization has the requested name and its original code
    // And deleting the user and role succeeds
    [Fact]
    public async Task UserFlow_ShouldCreateOrganizationAdminAndAllowAdminAction()
@@ -74,14 +74,14 @@ public class UserEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
          TestContext.Current.CancellationToken);
       var userRequest = ScenarioDataFactory.CreateUser(organization.Id);
       var roleRequest = ScenarioDataFactory.CreateRole(organization.Id);
-      var organizationCodeRequest = ScenarioDataFactory.UpdateOrganizationCode();
+      var update = ScenarioDataFactory.UpdateOrganization();
 
       var role = await adminApi.CreateRoleAsync(roleRequest, TestContext.Current.CancellationToken);
       var organizationPermissions = await adminApi.SearchPermissionsAsync(
-         new PermissionSearchRequest(null, "iam", "organizations", null, null, false),
+         new PermissionSearchRequest(null, "iam", "organizationprofile", null, null, false),
          TestContext.Current.CancellationToken);
-      var viewPermission = organizationPermissions.First(permission => permission.Code == IamPermission.Organizations.Read);
-      var updatePermission = organizationPermissions.First(permission => permission.Code == IamPermission.Organizations.Write);
+      var viewPermission = Assert.Single(organizationPermissions, permission => permission.Code == IamPermission.OrganizationProfile.Read);
+      var updatePermission = Assert.Single(organizationPermissions, permission => permission.Code == IamPermission.OrganizationProfile.Write);
       await adminApi.AssignPermissionsAsync(
          new RolePermissionAssignRequest(role.Id, [viewPermission.Id, updatePermission.Id]),
          TestContext.Current.CancellationToken);
@@ -99,18 +99,15 @@ public class UserEndToEndTests(CoreApiTestFixture fixture) : IClassFixture<CoreA
          userRequest.Password,
          TestContext.Current.CancellationToken);
       var newAdmin = await newAdminApi.GetCurrentUserAsync(TestContext.Current.CancellationToken);
-      await newAdminApi.UpdateOrganizationCodeAsync(
-         organization.Id,
-         organizationCodeRequest,
-         TestContext.Current.CancellationToken);
-      var updatedOrganization = await newAdminApi.GetOrganizationAsync(
-         organization.Id,
-         TestContext.Current.CancellationToken);
+      await newAdminApi.UpdateOrganizationProfileAsync(update, TestContext.Current.CancellationToken);
+      var updatedOrganization = await newAdminApi.GetOrganizationProfileAsync(TestContext.Current.CancellationToken);
 
       await adminApi.DeleteUserAsync(user.Id, TestContext.Current.CancellationToken);
       await adminApi.DeleteRoleAsync(role.Id, TestContext.Current.CancellationToken);
 
       Assert.True(newAdmin.IsOrganizationAdmin);
-      Assert.Equal(organizationCodeRequest.Code, updatedOrganization.Code);
+      Assert.Equal(organization.Id, updatedOrganization.Id);
+      Assert.Equal(update.Name, updatedOrganization.Name);
+      Assert.Equal(organization.Code, updatedOrganization.Code);
    }
 }

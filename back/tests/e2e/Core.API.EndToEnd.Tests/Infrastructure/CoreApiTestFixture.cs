@@ -7,7 +7,9 @@ using IAM.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Shared.Application.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Sentinel.Infrastructure.BackgroundServices;
 using Shared.Domain;
@@ -56,22 +58,17 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
    protected override void ConfigureWebHost(IWebHostBuilder builder)
    {
       builder.UseEnvironment("EndToEnd");
-      builder.ConfigureAppConfiguration((_, configuration) =>
-      {
-         configuration.AddInMemoryCollection(new Dictionary<string, string?>
-         {
-            ["ConnectionStrings:IamDb"] = _postgres.GetConnectionString(),
-            ["ConnectionStrings:SharedDb"] = _postgres.GetConnectionString(),
-            ["ConnectionStrings:Redis"] = _redis.GetConnectionString(),
-            ["ConnectionStrings:SentinelDb"] = "mongodb://localhost:27017",
-            ["ConnectionStrings:CourierDb"] = "mongodb://localhost:27017",
-            ["Jwt:Secret"] = "your-super-secret-jwt-key-here-make-it-long-and-secure-at-least-32-characters",
-            ["Jwt:ExpirationHours"] = "24",
-            ["InternalApi:Key"] = "test-key",
-            ["Sentinel:HostedServicesEnabled"] = "false",
-            ["Courier:HostedServicesEnabled"] = "false"
-         });
-      });
+      // Program.cs reads these settings while registering modules, before ConfigureAppConfiguration runs.
+      builder.UseSetting("ConnectionStrings:IamDb", _postgres.GetConnectionString());
+      builder.UseSetting("ConnectionStrings:SharedDb", _postgres.GetConnectionString());
+      builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
+      builder.UseSetting("ConnectionStrings:SentinelDb", "mongodb://localhost:27017");
+      builder.UseSetting("ConnectionStrings:CourierDb", "mongodb://localhost:27017");
+      builder.UseSetting("Jwt:Secret", "your-super-secret-jwt-key-here-make-it-long-and-secure-at-least-32-characters");
+      builder.UseSetting("Jwt:ExpirationHours", "24");
+      builder.UseSetting("InternalApi:Key", "test-key");
+      builder.UseSetting("Sentinel:HostedServicesEnabled", "false");
+      builder.UseSetting("Courier:HostedServicesEnabled", "false");
       builder.ConfigureServices(services =>
       {
          services.RemoveHostedService<AuditLogConsumer>();
@@ -88,8 +85,20 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
       var iamDbContext = scope.ServiceProvider.GetRequiredService<IamDbContext>();
       var sharedDbContext = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
 
+      // Check the actual registrations before migrating or writing any test data.
+      if (iamDbContext.Database.GetConnectionString() != _postgres.GetConnectionString() ||
+          sharedDbContext.Database.GetConnectionString() != _postgres.GetConnectionString())
+         throw new InvalidOperationException("Refusing to migrate outside the fixture PostgreSQL container.");
+      var redis = scope.ServiceProvider.GetRequiredService<StackExchange.Redis.IConnectionMultiplexer>();
+      if (redis.Configuration != _redis.GetConnectionString())
+         throw new InvalidOperationException("The fixture must use its own Redis container.");
+
       await sharedDbContext.Database.MigrateAsync();
-      await iamDbContext.Database.MigrateAsync();
+      // Shared already owns tables in this database. IAM currently has no migrations.
+      if (iamDbContext.Database.GetMigrations().Any())
+         await iamDbContext.Database.MigrateAsync();
+      else
+         await iamDbContext.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
    }
 
    private async Task SeedAsync()
@@ -98,27 +107,33 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
       var iamDbContext = scope.ServiceProvider.GetRequiredService<IamDbContext>();
       var sharedDbContext = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
 
-      if (await iamDbContext.Permissions.AnyAsync())
-      {
-         await EnsureRoleDeletePermissionAsync(iamDbContext, sharedDbContext);
-         await EnsureDefaultUserPermissionsAsync(iamDbContext, sharedDbContext);
-         return;
-      }
-
       var permissions = CreateIamPermissions();
       iamDbContext.Permissions.AddRange(permissions);
 
       var organizationAdminRole = Role.Create("Organization Admin", "Access to organization resources.", false, true, null);
       var userRole = Role.Create("User", "Access to own resources.", true, true, null);
 
-      foreach (var permission in permissions)
-      {
-         organizationAdminRole.AddPermission(permission.Id);
-      }
+      // Match the IAM grants in SeederRolePermissions. Global organization management is system-only.
+      string[] profileGrants =
+      [
+         IamPermission.UserProfile.Read, IamPermission.UserProfile.Write, IamPermission.UserProfile.Delete,
+         IamPermission.UserProfile.ViewAccess, IamPermission.UserProfile.Parameters
+      ];
+      string[] adminGrants =
+      [
+         .. profileGrants,
+         IamPermission.OrganizationProfile.Read, IamPermission.OrganizationProfile.Write,
+         IamPermission.OrganizationProfile.Delete, IamPermission.OrganizationProfile.Parameters,
+         IamPermission.Roles.Read, IamPermission.Roles.Write, IamPermission.Roles.Assign,
+         IamPermission.Parameters.Read, IamPermission.Parameters.Override,
+         IamPermission.Permissions.Read, IamPermission.Permissions.Assign,
+         IamPermission.Users.Read, IamPermission.Users.Write, IamPermission.Users.UpdateOrganizationAdmin
+      ];
 
-      userRole.AddPermission(permissions.Single(permission => permission.Code == IamPermission.UserProfile.Read).Id);
-      userRole.AddPermission(permissions.Single(permission => permission.Code == IamPermission.UserProfile.Write).Id);
-      userRole.AddPermission(permissions.Single(permission => permission.Code == IamPermission.UserProfile.Delete).Id);
+      foreach (var code in profileGrants)
+         userRole.AddPermission(permissions.Single(permission => permission.Code == code).Id);
+      foreach (var code in adminGrants)
+         organizationAdminRole.AddPermission(permissions.Single(permission => permission.Code == code).Id);
 
       iamDbContext.Roles.AddRange(organizationAdminRole, userRole);
       await iamDbContext.SaveChangesAsync();
@@ -132,136 +147,10 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
          CreateParameter(IamParam.Role.DefaultRoleIdForNewUser, ParameterType.UUID, userRole.Id.ToString(), ParameterOverrideType.None));
 
       await sharedDbContext.SaveChangesAsync();
-      await EnsureRoleDeletePermissionAsync(iamDbContext, sharedDbContext);
-      await EnsureDefaultUserPermissionsAsync(iamDbContext, sharedDbContext);
-   }
 
-   private static async Task EnsureDefaultUserPermissionsAsync(IamDbContext iamDbContext, SharedDbContext sharedDbContext)
-   {
-      var requiredPermissionCodes = new[]
-      {
-         IamPermission.UserProfile.Read,
-         IamPermission.UserProfile.Write,
-         IamPermission.UserProfile.Delete
-      };
-
-      foreach (var permissionCode in requiredPermissionCodes)
-      {
-         var permissionExists = await iamDbContext.Permissions.AnyAsync(permission => permission.Code == permissionCode);
-         if (!permissionExists)
-         {
-            iamDbContext.Permissions.Add(CreatePermission(permissionCode));
-         }
-      }
-
-      await iamDbContext.SaveChangesAsync();
-
-      var userRoleIdValue = await sharedDbContext.Parameters
-         .Where(parameter => parameter.Key == IamParam.Role.DefaultRoleIdForNewUser)
-         .Select(parameter => parameter.Value)
-         .FirstOrDefaultAsync();
-
-      if (!Guid.TryParse(userRoleIdValue, out var userRoleId))
-      {
-         var userRole = await iamDbContext.Roles.FirstOrDefaultAsync(role => role.Name == "User" && role.OrganizationId == null);
-         if (userRole == null)
-         {
-            return;
-         }
-
-         userRoleId = userRole.Id;
-      }
-
-      var permissionIds = await iamDbContext.Permissions
-         .Where(permission => requiredPermissionCodes.Contains(permission.Code))
-         .Select(permission => permission.Id)
-         .ToListAsync();
-
-      foreach (var permissionId in permissionIds)
-      {
-         var rolePermissionExists = await iamDbContext.RolePermissions.AnyAsync(rolePermission =>
-            rolePermission.RoleId == userRoleId &&
-            rolePermission.PermissionId == permissionId);
-
-         if (!rolePermissionExists)
-         {
-            iamDbContext.RolePermissions.Add(new RolePermission(userRoleId, permissionId));
-         }
-      }
-
-      await iamDbContext.SaveChangesAsync();
-   }
-
-   private static async Task EnsureRoleDeletePermissionAsync(IamDbContext iamDbContext, SharedDbContext sharedDbContext)
-   {
-      var roleDeletePermission = await iamDbContext.Permissions
-         .FirstOrDefaultAsync(permission => permission.Code == IamPermission.Roles.Write);
-
-      if (roleDeletePermission == null)
-      {
-         roleDeletePermission = CreatePermission(IamPermission.Roles.Write);
-         iamDbContext.Permissions.Add(roleDeletePermission);
-         await iamDbContext.SaveChangesAsync();
-      }
-      else if (!roleDeletePermission.IsActive)
-      {
-         roleDeletePermission.Update(
-            roleDeletePermission.Module,
-            roleDeletePermission.Resource,
-            roleDeletePermission.Action,
-            roleDeletePermission.Title,
-            roleDeletePermission.Description,
-            isActive: true);
-         iamDbContext.Permissions.Update(roleDeletePermission);
-         await iamDbContext.SaveChangesAsync();
-      }
-
-      var organizationAdminRoleId = await sharedDbContext.Parameters
-         .Where(parameter => parameter.Key == IamParam.Role.DefaultRoleIdForOrganizationAdministrator)
-         .Select(parameter => parameter.Value)
-         .FirstOrDefaultAsync();
-
-      var roleQuery = iamDbContext.Roles
-         .Include(role => role.RolePermissions)
-         .AsQueryable();
-
-      Role? organizationAdminRole = null;
-
-      if (Guid.TryParse(organizationAdminRoleId, out var roleId))
-      {
-         organizationAdminRole = await roleQuery.FirstOrDefaultAsync(role => role.Id == roleId);
-      }
-
-      organizationAdminRole ??= await roleQuery.FirstOrDefaultAsync(role => role.Name == "Organization Admin" && role.OrganizationId == null);
-
-      var organizationDeletePermissionId = await iamDbContext.Permissions
-         .Where(permission => permission.Code == IamPermission.Organizations.Write)
-         .Select(permission => permission.Id)
-         .FirstOrDefaultAsync();
-
-      var adminRoleIds = await iamDbContext.RolePermissions
-         .Where(rolePermission => rolePermission.PermissionId == organizationDeletePermissionId)
-         .Select(rolePermission => rolePermission.RoleId)
-         .ToListAsync();
-
-      if (organizationAdminRole != null)
-      {
-         adminRoleIds.Add(organizationAdminRole.Id);
-      }
-
-      foreach (var adminRoleId in adminRoleIds.Distinct())
-      {
-         var rolePermissionExists = await iamDbContext.RolePermissions.AnyAsync(rolePermission =>
-            rolePermission.RoleId == adminRoleId &&
-            rolePermission.PermissionId == roleDeletePermission.Id);
-
-         if (!rolePermissionExists)
-         {
-            iamDbContext.RolePermissions.Add(new RolePermission(adminRoleId, roleDeletePermission.Id));
-         }
-      }
-
-      await iamDbContext.SaveChangesAsync();
+      var parameters = scope.ServiceProvider.GetRequiredService<IParameterService>();
+      Assert.Equal(userRole.Id, await parameters.GetGuidAsync(IamParam.Role.DefaultRoleIdForNewUser));
+      Assert.Equal(organizationAdminRole.Id, await parameters.GetGuidAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator));
    }
 
    private static List<Permission> CreateIamPermissions()
@@ -271,7 +160,6 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
          .SelectMany(type => type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
          .Where(field => field.IsLiteral && field.FieldType == typeof(string))
          .Select(field => (string)field.GetRawConstantValue()!)
-         .Append(IamPermission.Roles.Write)
          .Distinct(StringComparer.OrdinalIgnoreCase)
          .Select(CreatePermission)
          .ToList();

@@ -1,4 +1,5 @@
 using IAM.Application.Contracts;
+using IAM.Application.Services;
 using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
@@ -85,6 +86,13 @@ public class RegisterOrchestrator(
          return Result<OrganizationDto>.Failure(result.Messages);
       }
 
+      var defaultRoleId = await DefaultRoleResolver.ResolveAsync(
+         _parameterService, _iamUnitOfWork.Roles, IamParam.Role.DefaultRoleIdForOrganizationAdministrator, cancellationToken);
+      if (defaultRoleId == null)
+      {
+         return Result<OrganizationDto>.Failure(new NotFoundError(IamConst.Entity.Role));
+      }
+
       var user = User.CreateOrganizationAdmin(
        request.User.Name,
        request.User.Email,
@@ -95,8 +103,7 @@ public class RegisterOrchestrator(
        organization.Id
       );
 
-      var defaultRoleIdForOrgAdmin = await _parameterService.GetGuidAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator, cancellationToken);
-      user.AddRole(defaultRoleIdForOrgAdmin, DateTime.UtcNow, null);
+      user.AddRole(defaultRoleId.Value, DateTime.UtcNow, null);
 
       organization.CreatedBy = user.Id;
 
