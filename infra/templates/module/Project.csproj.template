@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk{{Sdk}}">
+  <PropertyGroup>
+    <TargetFramework>{{Framework}}</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+{{References}}
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="{{Module}}.{{Layer}}.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+{{PublishSettings}}
+</Project>

@@ -17,7 +17,7 @@ namespace Courier.Application.Services;
 public class NotificationService(
    INotificationRepository notificationRepository,
    INotificationValidator notificationValidator,
-   IUserContext userContext) : BaseService(userContext), INotificationService
+   IUserContext userContext, IEventLogger eventLogger) : BaseService(userContext, eventLogger), INotificationService
 {
    private readonly INotificationRepository _notificationRepository = notificationRepository;
    private readonly INotificationValidator _notificationValidator = notificationValidator;
@@ -49,7 +49,7 @@ public class NotificationService(
 
       if (notification == null)
       {
-         return Result<NotificationDto>.Failure(new NotFoundError(CourierConst.Entity.Notification));
+         return Result<NotificationDto>.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Notification));
       }
 
       if (!CanAccessNotification(notification))
@@ -76,7 +76,7 @@ public class NotificationService(
 
       if (notification == null)
       {
-         return Result.Failure(new NotFoundError(CourierConst.Entity.Notification));
+         return Result.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Notification));
       }
 
       if (!CanAccessNotification(notification))
@@ -95,7 +95,7 @@ public class NotificationService(
 
       if (notification == null)
       {
-         return Result.Failure(new NotFoundError(CourierConst.Entity.Notification));
+         return Result.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Notification));
       }
 
       if (!CanAccessNotification(notification))

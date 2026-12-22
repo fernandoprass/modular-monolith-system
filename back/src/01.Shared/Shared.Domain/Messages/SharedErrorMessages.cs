@@ -17,6 +17,17 @@ public class NotFoundError : ErrorMessage
          SharedTranslatedMessagesProvider.NotFoundError,
          SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.NotFoundError)) { }
 
+   internal NotFoundError(IReadOnlyDictionary<string, string> entityTranslations)
+      : base(
+         SharedTranslatedMessagesProvider.NotFoundDetailedError,
+         SharedTranslatedMessagesProvider.Instance.GetTranslations(SharedTranslatedMessagesProvider.NotFoundDetailedError))
+   {
+      foreach (var translation in entityTranslations)
+      {
+         AddVariable(translation.Key, SharedConst.Message.Variable.Entity, translation.Value);
+      }
+   }
+
    public NotFoundError(string entity)
       : base(
          SharedTranslatedMessagesProvider.NotFoundDetailedError,

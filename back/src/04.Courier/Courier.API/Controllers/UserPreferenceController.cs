@@ -4,14 +4,16 @@ using Courier.Domain;
 using Courier.Domain.DTOs.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Application.Contracts;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Controllers;
 
 namespace Courier.API.Controllers;
 
 [ApiVersion(1)]
 [Route("api/v{version:apiVersion}/user-preferences")]
 [Authorize]
-public class UserPreferenceController(IUserPreferenceService userPreferenceService) : BaseController
+public class UserPreferenceController(IUserPreferenceService userPreferenceService, IUserContext userContext) : BaseController(userContext)
 {
    private readonly IUserPreferenceService _userPreferenceService = userPreferenceService;
 
@@ -20,7 +22,7 @@ public class UserPreferenceController(IUserPreferenceService userPreferenceServi
    public async Task<IActionResult> Get(CancellationToken cancellationToken)
    {
       var result = await _userPreferenceService.GetAsync(cancellationToken);
-      return result.HasError ? BadRequest(result) : Ok(result);
+      return OkOrNotFound(result);
    }
 
    [HttpPut("")]
@@ -30,6 +32,6 @@ public class UserPreferenceController(IUserPreferenceService userPreferenceServi
       CancellationToken cancellationToken)
    {
       var result = await _userPreferenceService.UpdateAsync(request, cancellationToken);
-      return result.HasError ? BadRequest(result) : Ok(result);
+      return OkOrNotFound(result);
    }
 }

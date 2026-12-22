@@ -20,7 +20,27 @@ public class LookupItemsTests
    {
       var publisher = Substitute.For<IEventPublisher>();
       return new(Substitute.For<ISharedUnitOfWork>(), Substitute.For<ILookupRepository>(), _queries,
-         new LookupValidator(), _user, publisher, new LookupAuditLogger(publisher, _user));
+         new LookupValidator(), _user, new EventLogger(publisher, _user));
+   }
+
+   [Theory]
+   [InlineData(false, true)]
+   [InlineData(false, false)]
+   [InlineData(true, true)]
+   [InlineData(true, false)]
+   public async Task ExistsAsyncAlwaysUsesTheCallersOrganization(bool isSystemAdmin, bool exists)
+   {
+      var id = Guid.NewGuid();
+      var organizationId = Guid.NewGuid();
+      var token = TestContext.Current.CancellationToken;
+      _user.OrganizationId.Returns(organizationId);
+      _user.IsSystemAdmin.Returns(isSystemAdmin);
+      _queries.ExistsAsync(id, organizationId, token).Returns(exists);
+
+      var result = await CreateService().ExistsAsync(id, token);
+
+      result.Should().Be(exists);
+      await _queries.Received(1).ExistsAsync(id, organizationId, token);
    }
 
    [Theory]

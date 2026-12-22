@@ -16,7 +16,6 @@ using Myce.Response.Messages;
 using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.Enums;
-using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
 
 namespace IAM.Application.Orchestrators;
@@ -30,7 +29,7 @@ public class RegisterOrchestrator(
    IUserService userService,
    IIamUnitOfWork iamUnitOfWork,
    IIamEventPublisher eventPublisher,
-   IEventPublisher? sharedEventPublisher = null) : BaseService(userContext, sharedEventPublisher), IRegisterOrchestrator
+   IEventLogger eventLogger) : BaseService(userContext, eventLogger), IRegisterOrchestrator
 {
    private readonly IOrganizationService _organizationService = organizationService;
    private readonly IOrganizationQueryRepository _organizationQueryRepository = organizationQueryRepository;
@@ -52,7 +51,8 @@ public class RegisterOrchestrator(
       {
          var organizationName = organizationDto?.Name ?? string.Empty;
          result.Data!.OrganizationName = organizationName;
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Users,
             IamConst.Logger.Action.Create,
             AuditPrivacyLevel.High,
@@ -111,7 +111,8 @@ public class RegisterOrchestrator(
       await _iamUnitOfWork.Users.AddAsync(user, cancellationToken);
       await _iamUnitOfWork.SaveChangesAsync(cancellationToken);
 
-      await _eventPublisher.NotifyAuditLogAsync(
+      await _eventLogger.LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Organizations,
          IamConst.Logger.Action.Create,
          AuditPrivacyLevel.Medium,
@@ -155,7 +156,8 @@ public class RegisterOrchestrator(
 
          await _iamUnitOfWork.SaveChangesAsync(ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Organizations,
             IamConst.Logger.Action.Delete,
             AuditPrivacyLevel.Medium,

@@ -10,7 +10,6 @@ using Courier.Domain.ValueObjects;
 using Myce.Response;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Responses;
-using Shared.Domain.Messages;
 
 namespace Courier.Application.Services;
 
@@ -46,7 +45,7 @@ public class TemplateService(
 
       if (template == null)
       {
-         return Result<TemplateDto>.Failure(new NotFoundError(CourierConst.Entity.Template));
+         return Result<TemplateDto>.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Template));
       }
 
       return Result<TemplateDto>.Success(template.ToTemplateDto());
@@ -118,7 +117,7 @@ public class TemplateService(
 
       if (template == null)
       {
-         return Result.Failure(new NotFoundError(CourierConst.Entity.Template));
+         return Result.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Template));
       }
 
       await _templateRepository.DeleteAsync(id, cancellationToken);
@@ -184,7 +183,7 @@ public class TemplateService(
 
       if (template == null)
       {
-         return Result.Failure(new NotFoundError(CourierConst.Entity.Template));
+         return Result.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Template));
       }
 
       if (!template.RemoveTranslation(language, _userContext.UserId))

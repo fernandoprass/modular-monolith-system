@@ -52,7 +52,7 @@ public class ParameterServiceTests
           _parameterRepositoryMock,
           _parameterOverrideRepositoryMock,
           _parameterQueryRepositoryMock,
-          _eventPublisherMock,
+          new EventLogger(_eventPublisherMock, _userContextMock),
           _parameterValueCacheMock);
    }
 
@@ -242,7 +242,9 @@ public class ParameterServiceTests
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
       await _parameterValueCacheMock.Received(1).RemoveOverrideAsync(parameter.Key, _userContextMock.OrganizationId, Arg.Any<CancellationToken>());
       await _parameterValueCacheMock.DidNotReceive().RemoveAsync(parameter.Key, Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).PublishAuditLogEventAsync(Arg.Any<AuditLogEvent>(), Arg.Any<CancellationToken>());
+      await _eventPublisherMock.Received(1).PublishAuditLogEventAsync(
+         Arg.Is<AuditLogEvent>(e => e.Metadata.Contains(parameter.Key) && !e.Metadata.Contains(request.Value)),
+         TestContext.Current.CancellationToken);
    }
 
    [Fact]
@@ -276,7 +278,9 @@ public class ParameterServiceTests
       await _parameterValueCacheMock.Received(1).RemoveOverrideAsync(parameter.Key, _userContextMock.OrganizationId, Arg.Any<CancellationToken>());
       await _parameterValueCacheMock.DidNotReceive().RemoveAsync(parameter.Key, Arg.Any<CancellationToken>());
       await _parameterRepositoryMock.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).PublishAuditLogEventAsync(Arg.Any<AuditLogEvent>(),Arg.Any<CancellationToken>());
+      await _eventPublisherMock.Received(1).PublishAuditLogEventAsync(
+         Arg.Is<AuditLogEvent>(e => e.Metadata.Contains(parameter.Key) && !e.Metadata.Contains("Dark")),
+         TestContext.Current.CancellationToken);
    }
 
    [Fact]

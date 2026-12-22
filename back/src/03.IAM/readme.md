@@ -281,24 +281,14 @@ Instead:
 
 ```text
 IAM service
-  -> IamEventPublisher
+  -> IEventLogger.LogAuditAsync
     -> IEventPublisher
       -> Redis audit-log-events stream
         -> Sentinel AuditLogConsumer
           -> Sentinel database
 ```
 
-IAM audit helper:
-
-```text
-back/src/03.IAM/IAM.Application/Services/IamEventPublisher.cs
-```
-
-Contract:
-
-```text
-back/src/03.IAM/IAM.Application/Contracts/IIamEventPublisher.cs
-```
+Use the [shared event logger](../01.Shared/Shared.Application/Services/EventLogger.cs) for audits. `IIamEventPublisher.NotifyUserAsync` handles user notifications separately.
 
 Use audit logs for:
 - Login success.

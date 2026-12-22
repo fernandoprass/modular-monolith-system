@@ -1,3 +1,4 @@
+using Shared.Application.Contracts;
 using Courier.Application.Contracts;
 using Courier.Domain;
 using Courier.Infrastructure.BackgroundServices;
@@ -58,13 +59,14 @@ public class EmailDeliveryWorkerTests
    public async Task TryLogSystemErrorAsync_ShouldLogSystemError()
    {
       var outboxService = Substitute.For<IEmailOutboxService>();
-      var courierLogger = Substitute.For<ICourierLogger>();
-      var worker = CreateWorker(outboxService, courierLogger);
+      var eventLogger = Substitute.For<IEventLogger>();
+      var worker = CreateWorker(outboxService, eventLogger);
       var exception = new InvalidOperationException("send failed");
 
       await worker.TryLogSystemErrorAsync(exception, TestContext.Current.CancellationToken);
 
-      await courierLogger.Received(1).LogSystemAsync(
+      await eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          SystemLogLevel.Error,
          SystemLogStatus.Failure,
          "Courier email delivery worker failed",
@@ -79,9 +81,10 @@ public class EmailDeliveryWorkerTests
    public async Task TryLogSystemErrorAsync_ShouldNotThrow_WhenSystemLogFails()
    {
       var outboxService = Substitute.For<IEmailOutboxService>();
-      var courierLogger = Substitute.For<ICourierLogger>();
-      var worker = CreateWorker(outboxService, courierLogger);
-      courierLogger.LogSystemAsync(
+      var eventLogger = Substitute.For<IEventLogger>();
+      var worker = CreateWorker(outboxService, eventLogger);
+      eventLogger.LogSystemAsync(
+            CourierConst.System.ModuleName,
             Arg.Any<SystemLogLevel>(),
             Arg.Any<SystemLogStatus>(),
             Arg.Any<string>(),
@@ -101,11 +104,11 @@ public class EmailDeliveryWorkerTests
 
    private static EmailDeliveryWorker CreateWorker(
       IEmailOutboxService outboxService,
-      ICourierLogger? courierLogger = null)
+      IEventLogger? eventLogger = null)
    {
       var services = new ServiceCollection()
          .AddScoped(_ => outboxService)
-         .AddScoped(_ => courierLogger ?? Substitute.For<ICourierLogger>())
+         .AddScoped(_ => eventLogger ?? Substitute.For<IEventLogger>())
          .BuildServiceProvider();
 
       return new EmailDeliveryWorker(

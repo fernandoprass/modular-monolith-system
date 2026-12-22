@@ -37,7 +37,7 @@ public class TemplateValidator : ITemplateValidator
          .RuleFor(x => x.Key).ApplyTemplate(KeyTemplate)
          .RuleFor(x => x.Severity).IsRequired().IsInEnum()
          .RuleFor(x => x.RetentionPolicy).IsRequired().IsInEnum()
-         .RuleForValue(templateExists).IsTrue(new NotFoundError(CourierConst.Entity.Template))
+         .RuleForValue(templateExists).IsTrue(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Template))
          .RuleForValue(keyExists).IsFalse(new TemplateDuplicateKeyError(request.Module, request.Key));
 
       var isValid = validator.Validate(request);
@@ -60,7 +60,7 @@ public class TemplateValidator : ITemplateValidator
          .RuleFor(x => x.Language).ApplyTemplate(LanguageTemplate)
          .RuleFor(x => x.Name).IsRequired()
          .RuleForValue(LanguageOptions.IsSupported(request.Language)).IsTrue(new InvalidLanguageError(request.Language))
-         .RuleForValue(templateExists).IsTrue(new NotFoundError(CourierConst.Entity.Template))
+         .RuleForValue(templateExists).IsTrue(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Template))
          .RuleForValue(request.Email != null || request.Notification != null).IsTrue(new TemplateChannelRequiredError());
 
       if (!validator.Validate(request))

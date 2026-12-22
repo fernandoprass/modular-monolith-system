@@ -33,7 +33,7 @@ public static class SharedDependencyInjection
       services.AddScoped<ILookupQueryRepository, LookupQueryRepository>();
       services.AddScoped<ILookupService, LookupService>();
       services.AddScoped<ILookupValidator, LookupValidator>();
-      services.AddScoped<LookupAuditLogger>();
+      services.AddScoped<IEventLogger, EventLogger>();
 
       services.AddScoped(typeof(IBaseRepository<,>), typeof(BaseRepository<,>));
       services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));

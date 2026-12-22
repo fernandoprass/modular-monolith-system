@@ -11,6 +11,10 @@ namespace Shared.Infrastructure.QueryRepositories;
 
 internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRepository
 {
+   public Task<bool> ExistsAsync(Guid id, Guid organizationId, CancellationToken cancellationToken = default) =>
+      dbContext.Lookups.AsNoTracking().AnyAsync(x => x.Id == id && x.IsActive &&
+         (x.OrganizationId == null || x.OrganizationId == organizationId), cancellationToken);
+
    public async Task<LookupTypeDto?> GetTypeAsync(string type, CancellationToken cancellationToken = default)
    {
       if (string.IsNullOrWhiteSpace(type)) return null;

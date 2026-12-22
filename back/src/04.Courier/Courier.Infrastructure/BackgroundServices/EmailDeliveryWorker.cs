@@ -1,3 +1,4 @@
+using Shared.Application.Contracts;
 using Courier.Application.Contracts;
 using Courier.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,8 +79,9 @@ public class EmailDeliveryWorker(
       try
       {
          using var scope = _serviceProvider.CreateScope();
-         var logger = scope.ServiceProvider.GetRequiredService<ICourierLogger>();
+         var logger = scope.ServiceProvider.GetRequiredService<IEventLogger>();
          await logger.LogSystemAsync(
+            CourierConst.System.ModuleName,
             SystemLogLevel.Error,
             SystemLogStatus.Failure,
             "Courier email delivery worker failed",

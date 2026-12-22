@@ -24,7 +24,7 @@ public class NotificationServiceTests
 
    public NotificationServiceTests()
    {
-      _service = new NotificationService(_notificationRepository, _notificationValidator, _userContext);
+      _service = new NotificationService(_notificationRepository, _notificationValidator, _userContext, Substitute.For<IEventLogger>());
    }
 
    [Fact]

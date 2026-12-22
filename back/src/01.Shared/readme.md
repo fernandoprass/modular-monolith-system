@@ -236,6 +236,14 @@ Shared.Application/
 +-- Validators/
 ```
 
+### EventLogger
+
+[EventLogger](Shared.Application/Services/EventLogger.cs) implements [IEventLogger](Shared.Application/Contracts/IEventLogger.cs). It is scoped to the current request or worker scope.
+
+- `LogAuditAsync` adds the caller, IP address and user agent, serializes metadata and applies the supplied privacy and retention policies. The organization defaults to the caller's organization. Lookup audits use the stored owner or `Guid.Empty` for global records.
+- `LogSystemAsync` records technical events. Explicit worker IDs take precedence over the current user context. Missing context IDs become null. The logger records the exception type and omits raw exception text.
+- Both methods pass events to `IEventPublisher`. The [HTTP exception pipeline](../../../docs/01.shared.exception-handling.md) captures additional sanitized diagnostics.
+
 ### BaseService
 
 `BaseService` contains shared service helpers.
@@ -252,7 +260,7 @@ Concept:
 
 ```text
 If current user owns resource -> execute action
-Else -> return forbidden result
+Else -> audit denied access and return the helper's failure or empty value
 ```
 
 Use it in Application services before mutations that require tenant ownership.
@@ -346,6 +354,7 @@ Main folders:
 Shared.Infrastructure/
 +-- Authorization/
 +-- Configurations/
++-- Controllers/
 +-- ExceptionHandling/
 +-- Messaging/
 +-- Migrations/
@@ -356,6 +365,10 @@ Shared.Infrastructure/
 +-- SharedDbContext.cs
 +-- SharedDependencyInjection.cs
 ```
+
+### BaseController
+
+Every module API inherits [BaseController](Shared.Infrastructure/Controllers/BaseController.cs) to translate results and map standard HTTP responses. The class is abstract and exposes no endpoints. The lookup and parameter endpoints belong to Shared.API. See the [service guide](../../../docs/service-architecture.md#translation-rules) for usage.
 
 ### SharedDbContext
 
@@ -629,7 +642,7 @@ Flow:
 
 ```text
 Module service
-  -> IEventPublisher
+  -> IEventLogger -> IEventPublisher
     -> Redis stream
       -> Sentinel consumer
         -> Sentinel database

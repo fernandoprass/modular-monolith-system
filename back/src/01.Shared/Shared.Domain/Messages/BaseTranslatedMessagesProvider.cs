@@ -75,6 +75,8 @@ namespace Shared.Domain.Messages
          return new WarningMessage(code, GetTranslations(code));
       }
 
+      public NotFoundError NotFound(string entityKey) => new(GetVariableTranslations(entityKey));
+
       public CreatedSuccessInfo CreatedSuccess(string entityKey)
       {
          return new CreatedSuccessInfo(GetVariableTranslations(entityKey));

@@ -6,6 +6,7 @@ using IAM.Domain.DTOs.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Application.Contracts;
+using Shared.Infrastructure.Controllers;
 
 namespace IAM.API.Controllers;
 

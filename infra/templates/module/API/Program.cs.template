@@ -1,0 +1,36 @@
+using {{Module}}.API.Configure;
+using {{Module}}.API.Middlewares;
+using Shared.Application.Contracts;
+using Shared.Domain;
+using Shared.Infrastructure;
+using Shared.Infrastructure.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddSharedInfrastructure(builder.Configuration,
+   builder.Configuration.GetConnectionString(SharedConst.Database.ConnectionString) ?? string.Empty);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUserContext, AspNetUserContext>();
+builder.Services.Add{{Prefix}}Module(builder.Configuration);
+ApiVersioning.Configure(builder);
+JwtAuthentication.Configure(builder);
+
+var app = builder.Build();
+app.UseExceptionHandler();
+if (app.Environment.IsDevelopment())
+{
+   app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();
+
+public partial class Program { }

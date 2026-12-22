@@ -1,3 +1,4 @@
+using Shared.Application.Contracts;
 using Courier.Application.Contracts;
 using Courier.Domain;
 using Courier.Domain.DTOs.Requests;
@@ -191,7 +192,7 @@ public class MessageRequestConsumer(
                $"Failed to queue Courier message request {entry.Id}",
                request,
                cancellationToken,
-               new KeyValuePair<string, object>("errors", string.Join(" | ", result.Messages.Select(m => m.Show()))));
+               new KeyValuePair<string, object>("errorCodes", result.Messages.Select(m => m.Code).ToArray()));
          }
 
          await AcknowledgeAsync(entry);
@@ -230,7 +231,6 @@ public class MessageRequestConsumer(
          if (request != null)
          {
             properties["templateKey"] = request.TemplateKey;
-            properties["recipient"] = request.Recipient ?? string.Empty;
          }
 
          foreach (var property in extraProperties)
@@ -239,8 +239,9 @@ public class MessageRequestConsumer(
          }
 
          using var scope = _serviceProvider.CreateScope();
-         var logger = scope.ServiceProvider.GetRequiredService<ICourierLogger>();
+         var logger = scope.ServiceProvider.GetRequiredService<IEventLogger>();
          await logger.LogSystemAsync(
+            CourierConst.System.ModuleName,
             SystemLogLevel.Warning,
             SystemLogStatus.Failure,
             message,
@@ -261,8 +262,8 @@ public class MessageRequestConsumer(
       try
       {
          using var scope = _serviceProvider.CreateScope();
-         var logger = scope.ServiceProvider.GetRequiredService<ICourierLogger>();
-         await logger.LogSystemAsync(SystemLogLevel.Error, SystemLogStatus.Failure, message, exception, cancellationToken: cancellationToken);
+         var logger = scope.ServiceProvider.GetRequiredService<IEventLogger>();
+         await logger.LogSystemAsync(CourierConst.System.ModuleName, SystemLogLevel.Error, SystemLogStatus.Failure, message, exception, cancellationToken: cancellationToken);
       }
       catch (Exception logException)
       {

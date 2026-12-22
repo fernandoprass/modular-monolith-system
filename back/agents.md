@@ -38,7 +38,7 @@ Do not expose tokens or secrets.
 8. [Error Handling & Validation](#error-handling--validation)
 9. [Date & Time Handling](#date--time-handling)
 10. [Authorization & Permissions](#authorization--permissions)
-11. [Audit Logging](#audit-logging)
+11. [Audit and System Logging](#audit-and-system-logging)
 12. [Caching Rules](#caching-rules)
 13. [Docker & Local Environment](#docker--local-environment)
 14. [Documentation Rules](#documentation-rules)
@@ -461,14 +461,13 @@ var validation = _userValidator.ValidateCreate(request, organizationExists, emai
 
 ### BaseController
 
-- Module controllers should inherit their module's `BaseController`. Do not duplicate response helpers such as `Respond` in individual controllers.
-- Use `IAM.API/Controllers/BaseController.cs` and `Shared.API/Controllers/BaseController.cs` as the pattern for new or updated base controllers.
-- Put `[ApiController]` on the base class and inject `IUserContext` for the response language.
+- All module controllers inherit [Shared.Infrastructure.Controllers.BaseController](src/01.Shared/Shared.Infrastructure/Controllers/BaseController.cs). Pass `IUserContext` to `BaseController(userContext)`. The base class supplies `[ApiController]`.
+- Keep concrete controllers in their module API. Do not copy the base class, duplicate response helpers, or reference `Shared.API` for controller reuse.
 - Provide `OkOrNotFound` overloads for `Result<T>`, `Result`, and plain reference-type values.
 - Translate result messages with `WithLanguage(_userContext.Language)`, preserving `Result<T>.Data`.
 - Follow the existing mapping: a null result/value returns `404`; a result with errors returns `400`; success returns `200`.
-- A `NotFoundError` inside a non-null result therefore returns `400` under this convention. Do not introduce a different mapping in an individual controller.
-- Preserve endpoint-specific success responses such as `201 Created`. Use `Translate(result)` for their response bodies.
+- A `NotFoundError` inside a non-null result therefore defaults to `400`. Preserve existing endpoint-specific statuses and use `Translate(result)` for their response bodies.
+- Keep feature-specific mappings in the owning controller. Only `LookupController.Update` maps `LookupConcurrencyError` to `409 Conflict`.
 - These helpers handle service results; authentication and authorization middleware retain their own HTTP responses.
 
 ---
@@ -561,11 +560,15 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 
 ---
 
-## Audit Logging
+## Audit and System Logging
 
 - Use audit logging for user/business actions.
-- Do not duplicate audit event creation in services.
-- Use module-specific audit logger helpers, like `IamEventPublisher.NotifyAuditLogAsync`.
+- Use the scoped `IEventLogger` from Shared.Application. Pass it to `BaseService` and reuse its protected `_eventLogger` field.
+- Call `LogAuditAsync` for business and security events and `LogSystemAsync` for technical events. Keep event construction and serialization in `EventLogger`.
+- When a service repeats audit calls for one feature, extract a private `Publish{Entity}AuditLogAsync` helper. Keep the module, feature and fixed policies in the helper. Pass any privacy or retention policy that varies by action explicitly at the call site.
+- Use explicit privacy and retention policies for audits. Only override the audit organization with a trusted resource scope. Sentinel uses it to restrict visibility.
+- Keep secrets, parameter values, raw exception text and stack traces out of messages and metadata. Use approved fields only.
+- Pass known organization and user IDs in workers. Keep `ILogger<T>` for local diagnostics and follow the exception handler rules above for HTTP failures.
 - Use constants for log feature/action names. No magic strings.
 - Feature should name the domain area, like `users`, `roles`, `permissions`.
 - Action should be generic, like `create`, `update`, `delete`, `assign`, `unassign`.

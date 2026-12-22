@@ -31,19 +31,7 @@ public class SystemLogConsumer(
       var unitOfWork = scope.ServiceProvider.GetRequiredService<ISentinelUnitOfWork>();
 
       var propertiesJson = JsonSerializer.Serialize(systemLogEvent.Properties, JsonOptions);
-      var systemLog = SystemLog.Create(
-         systemLogEvent.Id,
-         systemLogEvent.Level,
-         systemLogEvent.Status,
-         systemLogEvent.RetentionPolicy,
-         systemLogEvent.Module,
-         systemLogEvent.Message,
-         systemLogEvent.Exception,
-         systemLogEvent.StackTrace,
-         systemLogEvent.RequestId,
-         systemLogEvent.UserId,
-         systemLogEvent.OrganizationId,
-         propertiesJson);
+      var systemLog = SystemLog.FromEvent(systemLogEvent, propertiesJson);
 
       await unitOfWork.SystemLogs.AddAsync(systemLog, cancellationToken);
       await unitOfWork.SaveChangesAsync(cancellationToken);

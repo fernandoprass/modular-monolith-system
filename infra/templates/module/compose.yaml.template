@@ -1,0 +1,22 @@
+  {{Slug}}-api:
+    build:
+      context: ..
+      dockerfile: back/src/{{Folder}}/{{Module}}.API/Dockerfile
+    restart: on-failure
+    ports:
+      - "${{{Upper}}_API_PORT:-{{DockerPort}}}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__SharedDb: "Host=${POSTGRES_SERVICE_NAME};Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Redis: "${REDIS_SERVICE_NAME}:6379,abortConnect=false"
+      Jwt__Secret: ${JWT_SECRET}
+{{DockerDb}}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/v1/{{Slug}}/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - modular-network

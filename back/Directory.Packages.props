@@ -4,20 +4,15 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <WarningsAsErrors Condition="'$(SecurityAudit)' == 'true'">$(WarningsAsErrors);NU1900;NU1903;NU1904;NU1905</WarningsAsErrors>
   </PropertyGroup>
-
   <!-- Only deployment entry points own lockfiles. Test projects can also be executables. -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.API')) Or '$(MSBuildProjectName)' == 'DatabaseSeeder'">
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(EnforceApplicationLocks)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
-
   <!-- NuGet can create a missing lockfile even in locked mode. CI must use the committed file. -->
-  <Target Name="RequireApplicationLockFile" BeforeTargets="CollectPackageReferences"
-          Condition="'$(EnforceApplicationLocks)' == 'true' And '$(RestorePackagesWithLockFile)' == 'true'">
-    <Error Condition="!Exists('$(MSBuildProjectDirectory)/packages.lock.json')"
-           Text="Missing packages.lock.json for $(MSBuildProjectName). Restore locally and commit the application lockfile." />
+  <Target Name="RequireApplicationLockFile" BeforeTargets="CollectPackageReferences" Condition="'$(EnforceApplicationLocks)' == 'true' And '$(RestorePackagesWithLockFile)' == 'true'">
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/packages.lock.json')" Text="Missing packages.lock.json for $(MSBuildProjectName). Restore locally and commit the application lockfile." />
   </Target>
-
   <ItemGroup>
     <PackageVersion Include="Asp.Versioning.Mvc" Version="10.2.1" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
@@ -42,14 +37,14 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.11" />
     <PackageVersion Include="Microsoft.Net.Http.Headers" Version="10.0.11" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
-    <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
+    <PackageVersion Include="MongoDB.Bson" Version="3.14.2" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
     <PackageVersion Include="Myce.FluentValidator" Version="2.0.3" />
     <PackageVersion Include="Myce.Response" Version="1.5.4" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="SharpCompress" Version="0.50.12" />
-    <PackageVersion Include="StackExchange.Redis" Version="3.5.0" />
+    <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.2.3" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <PackageVersion Include="System.Text.Encoding.CodePages" Version="11.0.1" />

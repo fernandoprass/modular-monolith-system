@@ -12,7 +12,6 @@ using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
-using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
 
 namespace IAM.Application.Services;
@@ -23,14 +22,12 @@ public class PermissionService(
    IPermissionValidator permissionValidator,
    IPermissionQueryRepository permissionQueryRepository,
    IRolePermissionCacheInvalidator rolePermissionAuthorizationCache,
-   IIamEventPublisher eventPublisher,
-   IEventPublisher? sharedEventPublisher = null) : BaseService(userContext, sharedEventPublisher), IPermissionService
+   IEventLogger eventLogger) : BaseService(userContext, eventLogger), IPermissionService
 {
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
    private readonly IPermissionValidator _permissionValidator = permissionValidator;
    private readonly IPermissionQueryRepository _permissionQueryRepository = permissionQueryRepository;
    private readonly IRolePermissionCacheInvalidator _rolePermissionAuthorizationCache = rolePermissionAuthorizationCache;
-   private readonly IIamEventPublisher _eventPublisher = eventPublisher;
 
    public async Task<Result<PermissionDto>> CreateAsync(PermissionCreateRequest request, CancellationToken cancellationToken = default)
    {
@@ -123,15 +120,10 @@ public class PermissionService(
          await _iamUnitOfWork.SaveChangesAsync(ct);
          await _rolePermissionAuthorizationCache.RemoveAsync(role!.Id, ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
-            IamConst.Logger.Feature.Permissions,
+         await PublishPermissionAuditLogAsync(
             IamConst.Logger.Action.Assign,
-            AuditPrivacyLevel.High,
-            RetentionPolicy.Extended,
             $"Assigned permissions to role {role.Id}",
-            role.Id,
-            request,
-            ct);
+            role.Id, request, ct);
 
          return Result.Success(new PermissionAssignedInfo());
       }, cancellationToken);
@@ -160,15 +152,10 @@ public class PermissionService(
          await _iamUnitOfWork.SaveChangesAsync(ct);
          await _rolePermissionAuthorizationCache.RemoveAsync(role!.Id, ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
-            IamConst.Logger.Feature.Permissions,
+         await PublishPermissionAuditLogAsync(
             IamConst.Logger.Action.Unassign,
-            AuditPrivacyLevel.High,
-            RetentionPolicy.Extended,
             $"Unassigned permissions from role {role.Id}",
-            role.Id,
-            request,
-            ct);
+            role.Id, request, ct);
 
          return Result.Success(new PermissionUnassignedInfo());
       }, cancellationToken);
@@ -194,4 +181,12 @@ public class PermissionService(
       var code = Permission.BuildCode(module, resource, action);
       return await _permissionQueryRepository.CodeExistsAsync(code, excludedId, cancellationToken);
    }
+
+   private Task PublishPermissionAuditLogAsync(
+      string action, string description,
+      Guid targetId, object metadata, CancellationToken cancellationToken = default) =>
+      _eventLogger.LogAuditAsync(
+         IamConst.System.ModuleName, IamConst.Logger.Feature.Permissions, action,
+         AuditPrivacyLevel.High, RetentionPolicy.Extended,
+         description, targetId, metadata, cancellationToken: cancellationToken);
 }

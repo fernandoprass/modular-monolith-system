@@ -1,0 +1,7 @@
+using Shared.Domain.Interfaces;
+
+namespace {{Module}}.Domain.Interfaces;
+
+public interface I{{Prefix}}UnitOfWork : IUnitOfWork
+{
+}

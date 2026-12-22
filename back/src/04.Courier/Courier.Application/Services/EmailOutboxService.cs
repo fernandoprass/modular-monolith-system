@@ -14,12 +14,12 @@ public class EmailOutboxService(
    IEmailRepository emailRepository,
    IEmailSender emailSender,
    IParameterService parameterService,
-   ICourierLogger courierLogger) : IEmailOutboxService
+   IEventLogger eventLogger) : IEmailOutboxService
 {
    private readonly IEmailRepository _emailRepository = emailRepository;
    private readonly IEmailSender _emailSender = emailSender;
    private readonly IParameterService _parameterService = parameterService;
-   private readonly ICourierLogger _courierLogger = courierLogger;
+   private readonly IEventLogger _eventLogger = eventLogger;
 
    public async Task<bool> ProcessNextPendingAsync(CancellationToken cancellationToken = default)
    {
@@ -67,7 +67,8 @@ public class EmailOutboxService(
       email.RecordFailure(message, stackTrace, maxRetries);
       await _emailRepository.UpdateAsync(email, cancellationToken);
 
-      await _courierLogger.LogSystemAsync(
+      await _eventLogger.LogSystemAsync(
+         CourierConst.System.ModuleName,
          SystemLogLevel.Error,
          SystemLogStatus.Failure,
          $"Failed to send email {email.Id}",
@@ -78,9 +79,7 @@ public class EmailOutboxService(
          {
             ["emailId"] = email.Id,
             ["templateKey"] = email.TemplateKey,
-            ["recipient"] = email.Recipient,
-            ["retryCount"] = email.RetryCount,
-            ["error"] = message
+            ["retryCount"] = email.RetryCount
          },
          cancellationToken);
    }
@@ -94,7 +93,8 @@ public class EmailOutboxService(
       }
       catch (Exception ex)
       {
-         await _courierLogger.LogSystemAsync(
+         await _eventLogger.LogSystemAsync(
+            CourierConst.System.ModuleName,
             SystemLogLevel.Warning,
             SystemLogStatus.Failure,
             "Failed to load Courier max retries parameter. Using default.",

@@ -24,7 +24,7 @@ public class EmailServiceTests
 
    public EmailServiceTests()
    {
-      _service = new EmailService(_emailRepository, _templateRepository, _emailValidator, _userContext);
+      _service = new EmailService(_emailRepository, _templateRepository, _emailValidator, _userContext, Substitute.For<IEventLogger>());
    }
 
    [Fact]

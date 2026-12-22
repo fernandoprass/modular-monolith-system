@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using Shared.Application.Contracts;
 using Shared.Domain;
 using Shared.Domain.DTOs.Requests;
+using Shared.Domain.Messages;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Controllers;
 
 namespace Shared.API.Controllers;
 
@@ -44,8 +46,14 @@ public class LookupController(ILookupService service, IUserContext userContext) 
 
    [HttpPut("{id:guid}")]
    [RequirePermission(SharedPermission.Lookups.Update)]
-   public async Task<IActionResult> Update(Guid id, [FromBody] LookupUpdateRequest request, CancellationToken cancellationToken = default) =>
-      OkOrNotFound(await service.UpdateAsync(id, request, cancellationToken));
+   public async Task<IActionResult> Update(Guid id, [FromBody] LookupUpdateRequest request, CancellationToken cancellationToken = default)
+   {
+      var result = await service.UpdateAsync(id, request, cancellationToken);
+      if (result.Messages.Any(message => message.Code == SharedTranslatedMessagesProvider.LookupConcurrencyError))
+         return Conflict(Translate(result));
+
+      return OkOrNotFound(result);
+   }
 
    [HttpDelete("{id:guid}")]
    [RequirePermission(SharedPermission.Lookups.Delete)]

@@ -1,0 +1,12 @@
+using {{Module}}.Infrastructure;
+
+namespace {{Module}}.API.Configure;
+
+public static class {{Prefix}}Module
+{
+   public static IServiceCollection Add{{Prefix}}Module(this IServiceCollection services, IConfiguration configuration)
+   {
+      services.Add{{Prefix}}Infrastructure(configuration);
+      return services;
+   }
+}

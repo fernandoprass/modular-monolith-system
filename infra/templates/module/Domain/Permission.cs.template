@@ -1,0 +1,6 @@
+namespace {{Module}}.Domain;
+
+// Add approved permission codes here and register them in the database seeder.
+public static class {{Prefix}}Permission
+{
+}

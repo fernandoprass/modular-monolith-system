@@ -1,0 +1,20 @@
+using {{Module}}.Domain;
+using Microsoft.Extensions.Configuration;
+using MongoDB.Driver;
+
+namespace {{Module}}.Infrastructure;
+
+public sealed class {{Prefix}}DbContext
+{
+   public IMongoDatabase Database { get; }
+
+   public {{Prefix}}DbContext(IConfiguration configuration)
+   {
+      var connection = configuration.GetConnectionString({{Prefix}}Const.Database.ConnectionString);
+      if (string.IsNullOrWhiteSpace(connection))
+         throw new InvalidOperationException("{{Module}} MongoDB connection string is required.");
+
+      var client = new MongoClient(connection);
+      Database = client.GetDatabase(configuration["{{Module}}:DatabaseName"] ?? {{Prefix}}Const.Database.DefaultName);
+   }
+}

@@ -5,6 +5,7 @@ namespace Shared.Domain.Interfaces;
 
 internal interface ILookupQueryRepository
 {
+   Task<bool> ExistsAsync(Guid id, Guid organizationId, CancellationToken cancellationToken = default);
    Task<LookupTypeDto?> GetTypeAsync(string type, CancellationToken cancellationToken = default); 
    Task<IReadOnlyList<LookupTypeDto>> GetTypesAsync(CancellationToken cancellationToken = default);
    Task<LookupDto?> GetByIdAsync(Guid id, Guid? organizationId, CancellationToken cancellationToken = default);

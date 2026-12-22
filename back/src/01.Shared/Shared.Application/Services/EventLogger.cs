@@ -1,50 +1,45 @@
-using Courier.Application.Contracts;
-using Courier.Domain;
 using Shared.Application.Contracts;
 using Shared.Domain.Enums;
 using Shared.Domain.Events;
 using Shared.Domain.Interfaces;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 
-namespace Courier.Application.Services;
+namespace Shared.Application.Services;
 
-public class CourierLogger(IEventPublisher eventPublisher) : ICourierLogger
+internal sealed class EventLogger(IEventPublisher publisher, IUserContext userContext) : IEventLogger
 {
-   private readonly IEventPublisher _eventPublisher = eventPublisher;
-
-   public async Task LogAuditAsync(
+   public Task LogAuditAsync(
+      string module,
       string feature,
       string action,
       AuditPrivacyLevel privacyLevel,
       RetentionPolicy retentionPolicy,
       string description,
-      Guid organizationId,
-      Guid userId,
       Guid? targetId = null,
       object? metadata = null,
+      Guid? organizationId = null,
       CancellationToken cancellationToken = default)
    {
-
       var auditLog = AuditLogEvent.Create(
-         module: CourierConst.System.ModuleName.ToLowerInvariant(),
+         module: module.ToLowerInvariant(),
          feature: feature,
          action: action,
          description: description,
          privacyLevel: privacyLevel,
          retentionPolicy: retentionPolicy,
-         ipAddress: null,
-         userAgent: null,
-         userId: userId,
+         ipAddress: userContext.IpAddress,
+         userAgent: userContext.UserAgent,
+         userId: userContext.UserId,
          targetId: targetId ?? Guid.Empty,
-         organizationId: organizationId,
+         organizationId: organizationId ?? userContext.OrganizationId,
          metadata: JsonSerializer.Serialize(metadata ?? new { })
       );
 
-      await _eventPublisher.PublishAuditLogEventAsync(auditLog, cancellationToken);
+      return publisher.PublishAuditLogEventAsync(auditLog, cancellationToken);
    }
 
-   public async Task LogSystemAsync(
+   public Task LogSystemAsync(
+      string module,
       SystemLogLevel level,
       SystemLogStatus status,
       string message,
@@ -56,17 +51,19 @@ public class CourierLogger(IEventPublisher eventPublisher) : ICourierLogger
    {
       var systemLog = new SystemLogEvent
       {
-         Module = CourierConst.System.ModuleName,
+         Module = module,
          Level = level,
          Status = status,
          Message = message,
-         Exception = exception?.Message,
-         StackTrace = exception?.StackTrace,
-         OrganizationId = organizationId,
-         UserId = userId,
+         // Do not forward raw exception text or source paths to Sentinel.
+         Exception = exception?.GetType().Name,
+         OrganizationId = organizationId ?? OptionalId(userContext.OrganizationId),
+         UserId = userId ?? OptionalId(userContext.UserId),
          Properties = properties ?? []
       };
 
-      await _eventPublisher.PublishSystemLogEventAsync(systemLog, cancellationToken);
+      return publisher.PublishSystemLogEventAsync(systemLog, cancellationToken);
    }
+
+   private static Guid? OptionalId(Guid id) => id == Guid.Empty ? null : id;
 }

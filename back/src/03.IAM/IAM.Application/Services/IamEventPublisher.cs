@@ -2,10 +2,8 @@ using IAM.Application.Contracts;
 using IAM.Domain;
 using Shared.Application.Contracts;
 using Shared.Domain;
-using Shared.Domain.Enums;
 using Shared.Domain.Events;
 using Shared.Domain.Interfaces;
-using System.Text.Json;
 
 namespace IAM.Application.Services;
 
@@ -15,34 +13,6 @@ public class IamEventPublisher(
 {
    private readonly IEventPublisher _eventPublisher = eventPublisher;
    private readonly IUserContext _userContext = userContext;
-
-   public async Task NotifyAuditLogAsync(
-      string feature,
-      string action,
-      AuditPrivacyLevel privacyLevel,
-      RetentionPolicy retentionPolicy,
-      string description,
-      Guid? targetId = null,
-      object? metadata = null,
-      CancellationToken cancellationToken = default)
-   {
-      var auditLog = AuditLogEvent.Create(
-         module: IamConst.System.ModuleName.ToLowerInvariant(),
-         feature: feature,
-         action: action,
-         description: description,
-         privacyLevel: privacyLevel,
-         retentionPolicy: retentionPolicy,
-         ipAddress: _userContext.IpAddress,
-         userAgent: _userContext.UserAgent,
-         userId: _userContext.UserId,
-         targetId: targetId ?? Guid.Empty,
-         organizationId: _userContext.OrganizationId,
-         metadata: JsonSerializer.Serialize(metadata ?? new { })
-      );
-
-      await _eventPublisher.PublishAuditLogEventAsync(auditLog, cancellationToken);
-   }
 
    public async Task NotifyUserAsync(
    string templateKey,

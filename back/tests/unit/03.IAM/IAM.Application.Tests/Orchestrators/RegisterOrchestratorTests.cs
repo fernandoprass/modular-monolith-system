@@ -30,6 +30,7 @@ public class RegisterOrchestratorTests
    private readonly IUserService _userService;
    private readonly IIamUnitOfWork _unitOfWork;
    private readonly IOrganizationRepository _organizationRepository;
+   private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
    private readonly IIamEventPublisher _eventPublisher;
    private readonly RegisterOrchestrator _orchestrator;
 
@@ -56,7 +57,7 @@ public class RegisterOrchestratorTests
          _userRepository,
          _userService,
          _unitOfWork,
-         _eventPublisher);
+         _eventPublisher, _eventLogger);
    }
 
    [Fact]
@@ -84,7 +85,8 @@ public class RegisterOrchestratorTests
 
       result.IsSuccess.Should().BeTrue();
       result.Data!.OrganizationName.Should().Be(organizationDto.Name);
-      await _eventPublisher.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Users,
          IamConst.Logger.Action.Create,
          AuditPrivacyLevel.High,
@@ -92,7 +94,7 @@ public class RegisterOrchestratorTests
          Arg.Any<string>(),
          userId,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -109,7 +111,8 @@ public class RegisterOrchestratorTests
       var result = await _orchestrator.RegisterUserAsync(request, TestContext.Current.CancellationToken);
 
       result.IsSuccess.Should().BeFalse();
-      await _eventPublisher.DidNotReceive().NotifyAuditLogAsync(
+      await _eventLogger.DidNotReceive().LogAuditAsync(
+         IamConst.System.ModuleName,
          Arg.Any<string>(),
          Arg.Any<string>(),
          Arg.Any<AuditPrivacyLevel>(),
@@ -117,7 +120,7 @@ public class RegisterOrchestratorTests
          Arg.Any<string>(),
          Arg.Any<Guid?>(),
          Arg.Any<object?>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -187,7 +190,8 @@ public class RegisterOrchestratorTests
             u.UserRoles.Any(r => r.RoleId == roleId)),
          Arg.Any<CancellationToken>());
       await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisher.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Organizations,
          IamConst.Logger.Action.Create,
          AuditPrivacyLevel.Medium,
@@ -195,7 +199,7 @@ public class RegisterOrchestratorTests
          Arg.Any<string>(),
          result.Data.Id,
          Arg.Is<object>(metadata => metadata != null && !(metadata is OrganizationCreateRequest)),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
       await _eventPublisher.Received(1).NotifyUserAsync(
          IamConst.Templates.OrganizationWelcome,
          result.Data.Id,
@@ -247,7 +251,8 @@ public class RegisterOrchestratorTests
       await _userRepository.Received(1).DeleteAsync(firstUser.Id, Arg.Any<CancellationToken>());
       await _userRepository.Received(1).DeleteAsync(secondUser.Id, Arg.Any<CancellationToken>());
       await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisher.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Organizations,
          IamConst.Logger.Action.Delete,
          AuditPrivacyLevel.Medium,
@@ -255,7 +260,7 @@ public class RegisterOrchestratorTests
          Arg.Any<string>(),
          organization.Id,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
       await _eventPublisher.Received(2).NotifyUserAsync(
          IamConst.Templates.OrganizationDelete,
          organization.Id,

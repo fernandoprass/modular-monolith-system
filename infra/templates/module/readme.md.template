@@ -1,0 +1,22 @@
+# {{Module}} module
+
+This module starts with an anonymous liveness endpoint. Add business features following the [service guide](../../../docs/service-architecture.md).
+
+## Run locally
+
+Set `Jwt__Secret`, `ConnectionStrings__SharedDb` and `ConnectionStrings__Redis` in your environment. Use the same JWT secret as IAM. Keep secrets out of source control.
+
+{{DatabaseNotes}}
+
+From the repository root, run `dotnet run --project back/src/{{Folder}}/{{Module}}.API`. Open [the health endpoint](https://localhost:{{LocalPort}}/api/v1/{{Slug}}/health). This checks HTTP availability only.
+
+{{HostingNotes}}
+
+## Design
+
+- `{{Module}}.API` owns controllers and `Add{{Prefix}}Module`. Inherit `Shared.Infrastructure.Controllers.BaseController` and pass the current `IUserContext`.
+- `{{Module}}.Application` coordinates services and validators. Enforce organization ownership and use `IEventLogger` for audit and system events.
+- `{{Module}}.Domain` owns entities, repository contracts and translated messages. Use `LanguageOptions` and the shared message helpers.
+- `{{Module}}.Infrastructure` implements persistence and external integrations.
+
+When adding a feature, document its entities, services and request flow here. Register permissions in the seeder and add a Bruno request for each endpoint. Unit tests live under `back/tests/unit/{{Folder}}`. Use the existing Core end-to-end project for cross-module scenarios.

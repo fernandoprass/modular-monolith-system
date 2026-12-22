@@ -64,12 +64,14 @@ Sentinel has two main flows.
 Logs are usually written by background consumers.
 
 ```text
-Other module
-  -> publishes event to Redis
+Application service
+  -> IEventLogger -> IEventPublisher -> Redis
     -> Sentinel background consumer
       -> creates Sentinel entity
         -> saves with ISentinelUnitOfWork
 ```
+
+The standalone Sentinel API saves its own unhandled exceptions directly through its unit of work. Both this path and the Redis consumer use `SystemLog.FromEvent` to map the same fields.
 
 Current consumers:
 - `AuditLogConsumer`
