@@ -467,19 +467,13 @@ Shared contains reusable authorization infrastructure:
 - `PermissionAuthorizationHandler`
 - `DistributedRolePermissionCache`
 
-The permission handler:
-1. Checks if the user is system admin.
-2. Reads role IDs from claims.
-3. Loads permissions for each role.
-4. Checks if the required permission exists.
+The singleton handler verifies that the authorization principal is the current HTTP user.
+It resolves the request's scoped `IPermissionEvaluator` and passes request cancellation.
+Core and IAM use `PermissionEvaluator` with `IUserContext`. Other hosts use `IamPermissionClient`
+to ask IAM for a decision. Shared has no dependency on IAM projects.
 
-Role permissions are cached in Redis through `IDistributedCache`.
-
-Cache key:
-
-```text
-role:{roleId}
-```
+The cache stores versioned permissions under `role:v2:{roleId}`.
+See [Redis cache](../../../docs/redis.cache.md#role-permission-cache) for failure handling and expiry.
 
 Use permission constants in module controllers.
 
@@ -624,7 +618,7 @@ Null cache:
 Role permission cache:
 - `DistributedRolePermissionCache`
 - Uses `IDistributedCache`.
-- Stores JSON permission codes.
+- Stores a role version and permission codes as JSON.
 - Uses absolute expiration.
 
 See also:

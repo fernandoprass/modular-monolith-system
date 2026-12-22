@@ -78,7 +78,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
              OrganizationIsActive = u.Organization.IsActive,
 
              RoleIds = u.UserRoles
-                  .Where(ur => ur.Role.IsActive &&
+                  .Where(ur => ur.Role.IsActive && ur.StartsAt <= DateTime.UtcNow &&
                                (ur.ExpiresAt == null || ur.ExpiresAt >= DateTime.UtcNow))
                   .Select(ur => ur.RoleId)
           })

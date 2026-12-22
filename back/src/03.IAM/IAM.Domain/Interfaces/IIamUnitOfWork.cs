@@ -5,6 +5,7 @@ namespace IAM.Domain.Interfaces;
 
 public interface IIamUnitOfWork : IUnitOfWork
 {
+   Task<Guid[]> SavePermissionChangesAsync(Guid permissionId, CancellationToken cancellationToken = default);
    IOrganizationRepository Organizations { get; }
    IRoleRepository Roles { get; }
    IUserRepository Users { get; }

@@ -6,6 +6,7 @@ namespace IAM.Domain.QueryRepositories;
 
 public interface IRoleQueryRepository
 {
+   Task<Dictionary<Guid, string>> GetActiveRoleVersionsAsync(Guid[] ids, CancellationToken cancellationToken = default);
    Task<int> CountRolesByRoleIdsAsync(IEnumerable<Guid> ids, Guid organizationId, CancellationToken cancellationToken = default);
    Task<Role?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
    Task<IEnumerable<Guid>> GetDefaultRolesByOrganizationIdAsync(Guid organizationId, CancellationToken cancellationToken = default);

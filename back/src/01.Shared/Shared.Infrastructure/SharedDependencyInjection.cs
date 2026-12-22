@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shared.Application.Contracts;
 using Shared.Application.Security;
 using Shared.Application.Services;
@@ -58,6 +59,13 @@ public static class SharedDependencyInjection
       this IServiceCollection services,
       IConfiguration configuration)
    {
+      if (services.Any(service => service.ImplementationType == typeof(PermissionAuthorizationHandler)))
+         return services;
+
+      services.AddHttpContextAccessor();
+      services.AddHttpClient(IamPermissionClient.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
+         .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+      services.TryAddScoped<IPermissionEvaluator, IamPermissionClient>();
       ConfigureDistributedCache(services, configuration);
 
       services.AddSingleton<DistributedRolePermissionCache>();

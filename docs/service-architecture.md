@@ -196,3 +196,14 @@ See [Redis messaging](redis.messaging-system.md#publishing-an-audit-event) for b
 7. **Every new API endpoint requires a Bruno request file** (`.bru`) in [back/tests/bruno](../back/tests/bruno/). Update the existing file whenever the endpoint contract changes. Internal service methods without an HTTP endpoint do not need a Bruno request.
 8. Test successful operations, invalid input, missing records and cross-organization access. Verify failed validation prevents writes and successful writes publish the expected events. See [UserValidatorTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Validators/UserValidatorTests.cs), [UserServiceTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Services/UserServiceTests.cs) and the [User end-to-end scenarios](../back/tests/e2e/Core.API.EndToEnd.Tests/IAM/UserEndToEndTests.cs).
 9. Test success and error messages for each entry in `LanguageOptions.AllowedLanguages`. Verify header precedence, JWT and default fallback, and that translation preserves response data and status codes.
+
+## Permission checks
+
+Use `RequirePermission` on protected actions. The handler and IAM's internal check use
+`IPermissionEvaluator`. Authentication and a nonblank permission are required before
+the system administrator bypass. Other users need a matching grant from an active role.
+Keep ownership checks in the service. Permission checks alone do not establish ownership.
+
+IAM owns [role permission resolution](redis.cache.md#role-permission-cache).
+When changing a permission or role, update affected role versions in the transaction
+and evict entries after saving. Login does not populate this cache.

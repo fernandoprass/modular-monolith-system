@@ -20,6 +20,7 @@ public class RoleService(
    IUserContext userContext,
    IRoleValidator roleValidator,
    IRoleQueryRepository roleQueryRepository,
+   IRolePermissionCacheInvalidator invalidator,
    IEventLogger eventLogger) : BaseService(userContext, eventLogger), IRoleService
 {
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
@@ -64,6 +65,7 @@ public class RoleService(
 
          _iamUnitOfWork.Roles.Update(role);
          await _iamUnitOfWork.SaveChangesAsync(ct);
+         await invalidator.RemoveAsync(id, ct);
 
          await PublishRoleAuditLogAsync(
             IamConst.Logger.Action.Update, AuditPrivacyLevel.Medium,
@@ -87,6 +89,7 @@ public class RoleService(
 
          await _iamUnitOfWork.Roles.DeleteAsync(id, ct);
          await _iamUnitOfWork.SaveChangesAsync(ct);
+         await invalidator.RemoveAsync(id, ct);
 
          await PublishRoleAuditLogAsync(
             IamConst.Logger.Action.Delete, AuditPrivacyLevel.High,

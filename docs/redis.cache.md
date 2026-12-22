@@ -26,7 +26,7 @@ That means one instance can write a cache value and another instance can read it
          ↓                          ↓
 ┌────────────────────────────────────────────┐
 │ Redis                                      │
-│ - role:{roleId}                            │
+│ - role:v2:{roleId}                         │
 │ - param:System.MaxRetry                    │
 │ - param:UI.Theme                           │
 └────────────────────────────────────────────┘
@@ -82,85 +82,46 @@ The parameter cache uses `IConnectionMultiplexer` directly because it needs Redi
 
 ## Role Permission Cache
 
-Class:
-- `DistributedRolePermissionCache`
-
-Location:
-- `back/src/01.Shared/Shared.Infrastructure/Authorization`
-
-Contracts:
-- `IRolePermissionCache`
-- `IRolePermissionCacheInvalidator`
-
-Purpose:
-- Store permission codes for a role.
-- Avoid loading role permissions from database on every authorization check.
-
-Flow:
+IAM owns role grants in PostgreSQL. Login issues claims and leaves Redis alone.
+Core and IAM run the same evaluator. Standalone modules send the user's bearer token
+and their internal key to IAM for a decision.
 
 ```text
-Authorization handler
-        │
-        │ asks permissions for role
-        ↓
-DistributedRolePermissionCache
-        │
-        ├── cache hit  -> return permissions
-        │
-        └── cache miss -> load permissions from DB
-                         store in Redis
-                         return permissions
+PermissionEvaluator
+  -> reject unauthenticated callers and blank codes
+  -> allow a system administrator
+  -> parse and deduplicate role IDs
+  -> RolePermissionResolver
+       -> PostgreSQL checks active global and same-organization roles in one query
+       -> Redis role:v2:{roleId}
+            matching version -> use Permissions, including []
+            missing or stale -> query all missing roles together and refill Redis
+       -> compare permission codes ignoring case
 ```
 
-Key format:
+A cache entry looks like `{"Version":"124","Permissions":["iam.users.read"]}`.
+A missing entry returns `null`. An empty list means the role has no active grants.
+The absolute lifetime defaults to 15 minutes. Set `Authorization:PermissionCacheMinutes`
+to a whole number from 1 to 1440 to change it. Old unversioned keys expire on their own.
 
-```text
-role:{roleId}
-```
+### Invalidation and failures
 
-Value:
+IAM updates the role row when grants change. Editing or deleting a permission also
+updates its affected roles in the same transaction. After saving, IAM requests eviction
+through `IRolePermissionCacheInvalidator`. Deactivated and deleted roles drop out of the
+active-role query. Use IAM services for changes so these updates happen together.
 
-```json
-["iam.users.read","iam.users.write"]
-```
+Every role-based check reads PostgreSQL's row version (`xmin`) before trusting Redis.
+If a late writer restores an old entry or eviction fails, the next check rejects that
+version. A check already in progress may finish using its earlier snapshot.
+This costs one database query even on a hit. Redis avoids loading the permission lists.
+A Redis failure falls back to PostgreSQL. If IAM cannot verify the roles, access is denied.
+Infrastructure failures are logged without bearer tokens or permission lists.
 
-Expiration:
-- Uses `DistributedCacheEntryOptions.AbsoluteExpiration`.
-- The caller decides the expiration date.
-
-Read behavior:
-- Empty role value returns an empty list.
-- Missing cache returns an empty list.
-- Invalid or empty payload returns an empty list.
-
-Write behavior:
-- Removes blank permissions.
-- Removes duplicates case-insensitively.
-- Serializes the result as JSON.
-
-Invalidation:
-- Remove the role key when permissions are assigned or unassigned.
-
-Invalidation flow:
-
-```text
-Permission assigned/unassigned
-        │
-        ↓
-PermissionService / RoleService
-        │
-        ↓
-IRolePermissionCacheInvalidator.RemoveAsync(roleId)
-        │
-        ↓
-Redis deletes role:{roleId}
-```
-
-Example:
-
-```csharp
-await _rolePermissionCacheInvalidator.RemoveAsync(role.Id, cancellationToken);
-```
+JWT role membership, administrator flags and user status are snapshots. Removing a
+membership, changing administrator status or disabling an account does not invalidate
+an issued token. A new login reflects the change. An old token may remain usable
+until expiry. Changing grants on a role already in the token takes effect on the next check.
 
 ---
 

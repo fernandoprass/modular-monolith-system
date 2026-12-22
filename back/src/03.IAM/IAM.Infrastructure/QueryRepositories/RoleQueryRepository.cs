@@ -14,6 +14,21 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
    private readonly IamDbContext _dbContext = dbContext;
    private readonly IUserContext _userContext = userContext;
 
+   private sealed record RoleVersion(Guid Id, string Version);
+
+   public async Task<Dictionary<Guid, string>> GetActiveRoleVersionsAsync(
+      Guid[] ids, CancellationToken cancellationToken = default)
+   {
+      // PostgreSQL changes xmin on every committed role update, including grant changes.
+      var organizationId = _userContext.OrganizationId;
+      return await _dbContext.Database.SqlQuery<RoleVersion>($"""
+         SELECT id AS "Id", xmin::text AS "Version"
+         FROM iam.roles
+         WHERE id = ANY({ids}) AND is_active
+           AND (organization_id IS NULL OR organization_id = {organizationId})
+         """).ToDictionaryAsync(row => row.Id, row => row.Version, cancellationToken);
+   }
+
    public async Task<int> CountRolesByRoleIdsAsync(
     IEnumerable<Guid> ids,
     Guid organizationId,

@@ -147,3 +147,16 @@ Use standalone APIs when:
 Both modes are valid.
 
 Do not remove standalone APIs.
+
+## Permission authorization
+
+Core and standalone IAM register the local evaluator. Other standalone APIs call
+`POST /api/v1/iam/authorization/check` with the original bearer token and
+`X-Internal-Api-Key`. Configure `Iam__BaseUrl` and `Iam__InternalApiKey` on each caller.
+The key must match IAM's `InternalApi__Key`. Use a trusted internal address and protect
+the connection with TLS outside isolated development networks. Redirects are disabled.
+
+The internal endpoint requires authentication and the internal key. Adding a permission
+requirement there would risk recursive checks. A timeout, missing configuration or
+unavailable IAM denies access. See [Redis cache](redis.cache.md#role-permission-cache)
+for the database fallback and JWT revocation rules.

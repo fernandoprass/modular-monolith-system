@@ -119,7 +119,6 @@ Login request
   -> verify password with Argon2
   -> check user and organization active
   -> update last successful login
-  -> hydrate role permission cache
   -> generate JWT
   -> publish audit log
 ```
@@ -198,7 +197,7 @@ Authorization flow:
 ```text
 Request reaches endpoint
   -> RequirePermissionAttribute provides required permission
-  -> Authorization handler reads user claims
+  -> the shared evaluator validates the user and permission code
   -> system admin bypass check
   -> role IDs are read from JWT
   -> role permissions are loaded from cache/database
@@ -211,28 +210,12 @@ System admin users bypass permission checks.
 
 ## 6. Role Permission Cache
 
-Role permissions are cached in Redis.
+`RolePermissionResolver` reads active role versions for the caller's organization and global roles.
+A matching Redis entry provides the codes. IAM batches missing roles into one database query.
+Grant changes update role versions and evict affected entries after saving. The same token
+can use new grants immediately. Membership and administrator claims persist until token expiry.
 
-Why:
-- Permissions are checked often.
-- Role permissions change less often.
-- Multiple API instances need the same permission data.
-
-Cache key:
-
-```text
-role:{roleId}
-```
-
-When role permissions change:
-- Cache for that role is invalidated.
-
-Example changes:
-- Permission assigned to role.
-- Permission unassigned from role.
-
-See also:
-- `docs/redis.cache.md`
+See [Redis cache](../../../docs/redis.cache.md#role-permission-cache) for concurrency and outages.
 
 ---
 
@@ -242,7 +225,7 @@ Main services:
 
 | Service | Responsibility |
 | :--- | :--- |
-| `AuthService` | Login, JWT generation, permission cache hydration. |
+| `AuthService` | Login and JWT generation. |
 | `UserService` | User lifecycle, password updates, failed login, last login, delete. |
 | `OrganizationService` | Organization lifecycle and code updates. |
 | `RoleService` | Role lifecycle and role assignment to users. |

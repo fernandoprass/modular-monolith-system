@@ -1,10 +1,10 @@
 namespace Shared.Application.Contracts;
 
+public sealed record CachedRolePermissions(string Version, string[] Permissions);
+
 public interface IRolePermissionCache
 {
-   Task<IReadOnlyCollection<string>> GetPermissionsAsync(string role, CancellationToken cancellationToken = default);
+   Task<CachedRolePermissions?> GetPermissionsAsync(Guid roleId, CancellationToken cancellationToken = default);
 
-   Task SetPermissionsAsync(string role, IEnumerable<string> permissions, DateTime expiresAt, CancellationToken cancellationToken = default);
-
-   Task RemovePermissionsAsync(string role, CancellationToken cancellationToken = default);
+   Task SetPermissionsAsync(Guid roleId, CachedRolePermissions entry, DateTime expiresAt, CancellationToken cancellationToken = default);
 }

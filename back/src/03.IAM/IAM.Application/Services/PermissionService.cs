@@ -58,7 +58,9 @@ public class PermissionService(
 
       permission!.Update(request.Module, request.Resource, request.Action, request.Title, request.Description, request.IsActive);
       _iamUnitOfWork.Permissions.Update(permission);
-      await _iamUnitOfWork.SaveChangesAsync(cancellationToken);
+      var roleIds = await _iamUnitOfWork.SavePermissionChangesAsync(id, cancellationToken);
+      foreach (var roleId in roleIds)
+         await _rolePermissionAuthorizationCache.RemoveAsync(roleId, cancellationToken);
 
       return Result.Success(IamTranslatedMessagesProvider.Instance.UpdatedSuccess(IamConst.Message.Variable.Permission));
    }
@@ -70,7 +72,9 @@ public class PermissionService(
          return Result.Failure(new NotFoundError(IamConst.Entity.Permission));
 
       await _iamUnitOfWork.Permissions.DeleteAsync(id, cancellationToken);
-      await _iamUnitOfWork.SaveChangesAsync(cancellationToken);
+      var roleIds = await _iamUnitOfWork.SavePermissionChangesAsync(id, cancellationToken);
+      foreach (var roleId in roleIds)
+         await _rolePermissionAuthorizationCache.RemoveAsync(roleId, cancellationToken);
 
       return Result.Success(IamTranslatedMessagesProvider.Instance.DeletedSuccess(IamConst.Message.Variable.Permission));
    }
