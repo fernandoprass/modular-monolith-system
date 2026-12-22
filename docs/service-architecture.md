@@ -137,6 +137,43 @@ Delete uses the loaded user for ownership, audit information and notification va
 - **Persistence.** [IamUnitOfWork](../back/src/03.IAM/IAM.Infrastructure/UoW/IamUnitOfWork.cs) exposes repositories that share one `IamDbContext`. Reuse inherited repository methods for ordinary operations. Add a custom method when the operation needs a specific load shape, such as a user with roles.
 - **Events.** These writes save before publishing. A later publishing failure does not undo the database commit. See [Redis messaging](redis.messaging-system.md#streams) for the current Courier delivery limitation.
 
+## Translation rules
+
+For API business messages, **return message objects from the service and translate them once in the module's base controller**. Follow the [IAM BaseController](../back/src/03.IAM/IAM.API/Controllers/BaseController.cs) or [Shared BaseController](../back/src/01.Shared/Shared.API/Controllers/BaseController.cs) when adding or updating endpoints.
+
+### Choose the response language
+
+[LanguageOptions](../back/src/01.Shared/Shared.Domain/LanguageOptions.cs) is the source of truth for supported languages. Use its constants when registering translations. Do not maintain a separate list in a module.
+
+Read `IUserContext.Language`. [AspNetUserContext](../back/src/01.Shared/Shared.Infrastructure/Security/AspNetUserContext.cs) selects the highest-priority supported entry in `Accept-Language` with a positive quality value. If none matches, it uses the JWT language claim, then `SharedConst.System.DefaultLanguage` if the claim is missing or empty. Do not repeat this selection in services or controllers.
+
+### Define and return messages
+
+- Shared owns generic sentences. The owning module registers entity names with `AddVariableTranslation` in its `Domain/Messages` provider. Use module constants for the keys.
+- For CRUD success, call the provider's inherited `CreatedSuccess`, `UpdatedSuccess` or `DeletedSuccess` helper. Do not duplicate the sentences or create module-specific CRUD message classes.
+- For a distinct business action or validation error, reuse an existing message or register its code and wording with `AddTranslation` in the owning provider. Cover every language in `LanguageOptions.AllowedLanguages`.
+- Pass validation messages through `Result.Failure(validation.Messages)` or `Result<T>.Failure(validation.Messages)`. Calling `Show()` in the service selects text too early.
+
+```csharp
+// Correct. The provider supplies the entity translations and the shared sentence.
+return Result.Success(
+   IamTranslatedMessagesProvider.Instance.UpdatedSuccess(IamConst.Message.Variable.User));
+```
+
+### Translate the HTTP response
+
+Use `OkOrNotFound(result)` for standard responses. The base controller applies `result.Messages.WithLanguage(_userContext.Language)` to success and error messages and preserves `Result<T>.Data`. For a custom status such as `201 Created`, use `Translate(result)` for the response body.
+
+```csharp
+// Incorrect. Both branches bypass translation.
+// return result.HasError ? BadRequest(result) : Created(string.Empty, result);
+
+// Correct. Preserve the endpoint's success status and translate both branches.
+return result.HasError ? OkOrNotFound(result) : Created(string.Empty, Translate(result));
+```
+
+The frontend displays the returned text. See [Translated Response Messages](01.shared.messages.md) for provider examples and the response format.
+
 ## Audit and system logs
 
 Use the scoped [IEventLogger](../back/src/01.Shared/Shared.Application/Contracts/IEventLogger.cs) in every module. Pass it to `BaseService(userContext, eventLogger)` and reuse the protected `_eventLogger` field. Services that do not inherit from `BaseService` inject the same interface directly.
@@ -152,9 +189,10 @@ See [Redis messaging](redis.messaging-system.md#publishing-an-audit-event) for b
 
 1. Define the route, permission, tenant scope, request and response. Use a search request for related filters and a [mapper](../back/src/03.IAM/IAM.Domain/Mappers/UserMappers.cs) for response DTOs.
 2. Add the service contract and implementation. Whenever an `OrganizationId` is involved, [check ownership](#ownership-errors-and-persistence) before returning or changing data. Pass `CancellationToken` through every asynchronous call. Keep state changes in entity methods.
-3. Add validator methods for input rules. Supply any required database facts from the service. Return translated message definitions through `Result` on failure.
+3. Add validator methods for input rules. Supply any required database facts from the service. Follow the [translation rules](#translation-rules) for success and failure messages.
 4. Reuse existing [repositories](01.shared.repositories.md) where possible. Expose a new write repository through the module's [unit of work](01.shared.uow.md) when needed.
 5. Add the controller action and register new services, validators, repositories and orchestrators with scoped lifetimes in the module registration method.
 6. For new permissions, update permission constants, seed data and role mappings.
 7. **Every new API endpoint requires a Bruno request file** (`.bru`) in [back/tests/bruno](../back/tests/bruno/). Update the existing file whenever the endpoint contract changes. Internal service methods without an HTTP endpoint do not need a Bruno request.
 8. Test successful operations, invalid input, missing records and cross-organization access. Verify failed validation prevents writes and successful writes publish the expected events. See [UserValidatorTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Validators/UserValidatorTests.cs), [UserServiceTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Services/UserServiceTests.cs) and the [User end-to-end scenarios](../back/tests/e2e/Core.API.EndToEnd.Tests/IAM/UserEndToEndTests.cs).
+9. Test success and error messages for each entry in `LanguageOptions.AllowedLanguages`. Verify header precedence, JWT and default fallback, and that translation preserves response data and status codes.

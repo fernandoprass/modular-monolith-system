@@ -15,10 +15,12 @@
     <File Path="../docs/deployment-modes.md" />
     <File Path="../docs/docker.md" />
     <File Path="../docs/folder-structure.md" />
+    <File Path="../docs/github-workflows.md" />
     <File Path="../docs/migrations.md" />
     <File Path="../docs/readme.md" />
     <File Path="../docs/redis.cache.md" />
     <File Path="../docs/redis.messaging-system.md" />
+    <File Path="../docs/service-architecture.md" />
   </Folder>
   <Folder Name="/infra/">
     <File Path="../infra/.env" />

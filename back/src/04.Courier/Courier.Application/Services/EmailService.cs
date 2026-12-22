@@ -10,7 +10,6 @@ using Myce.Response;
 using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.DTOs.Responses;
-using Shared.Domain.Messages;
 
 namespace Courier.Application.Services;
 
@@ -47,7 +46,7 @@ public class EmailService(
 
       if (email == null)
       {
-         return Result<EmailDto>.Failure(new NotFoundError(CourierConst.Entity.Email));
+         return Result<EmailDto>.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Email));
       }
 
       return await ExecuteIfUserOwnsAsync(email.OrganizationId, _ =>
@@ -72,7 +71,7 @@ public class EmailService(
 
          if (retentionPolicy == null)
          {
-            return Result<EmailCreateDto>.Failure(new NotFoundError(CourierConst.Entity.Template));
+            return Result<EmailCreateDto>.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Template));
          }
 
          var email = Email.Create(

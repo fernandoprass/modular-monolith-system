@@ -49,7 +49,7 @@ public class NotificationService(
 
       if (notification == null)
       {
-         return Result<NotificationDto>.Failure(new NotFoundError(CourierConst.Entity.Notification));
+         return Result<NotificationDto>.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Notification));
       }
 
       if (!CanAccessNotification(notification))
@@ -76,7 +76,7 @@ public class NotificationService(
 
       if (notification == null)
       {
-         return Result.Failure(new NotFoundError(CourierConst.Entity.Notification));
+         return Result.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Notification));
       }
 
       if (!CanAccessNotification(notification))
@@ -95,7 +95,7 @@ public class NotificationService(
 
       if (notification == null)
       {
-         return Result.Failure(new NotFoundError(CourierConst.Entity.Notification));
+         return Result.Failure(CourierTranslatedMessagesProvider.Instance.NotFound(CourierConst.Message.Variable.Notification));
       }
 
       if (!CanAccessNotification(notification))
