@@ -204,6 +204,22 @@ Use `RequirePermission` on protected actions. The handler and IAM's internal che
 the system administrator bypass. Other users need a matching grant from an active role.
 Keep ownership checks in the service. Permission checks alone do not establish ownership.
 
-IAM owns [role permission resolution](redis.cache.md#role-permission-cache).
-When changing a permission or role, update affected role versions in the transaction
-and evict entries after saving. Login does not populate this cache.
+IAM checks the lowercased permission code against active grants on global roles and
+roles in the caller's organization. A single PostgreSQL query evaluates every valid,
+distinct role ID from the token. An authorization check that begins after a committed
+grant change sees the new state. An overlapping check can finish with its older snapshot.
+
+Grant writers lock the referenced permissions in ID order, then lock the role before
+reading its links. Existing assignments are idempotent. Removal requires every requested
+link to exist. Missing roles and permissions follow the existing ownership and validation
+rules. Editing links on an inactive role does not reactivate it. The seeder also saves
+tracked link changes without rewriting the role. Run seeding before opening traffic.
+
+### Membership and token lifetime
+
+At login IAM includes active roles whose membership has started and has no end date
+or ends at or after the login time. Future memberships require a new token once they start.
+A membership that expires after login can still grant access until the token expires.
+Removing a membership, demoting an administrator or disabling a user also leaves issued
+claims intact. A fresh login re-evaluates eligibility. Disabling a role or permission
+takes effect on the next role-based check even for existing tokens.

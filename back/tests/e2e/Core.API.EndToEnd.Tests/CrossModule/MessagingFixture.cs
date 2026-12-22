@@ -40,6 +40,7 @@ public sealed class MessagingFixture(CoreApiTestFixture core) : IAsyncLifetime
    private IAsyncDisposable? _host;
 
    public AuthenticatedCoreApiClient Admin { get; private set; } = null!;
+   internal string MongoUrl => $"mongodb://{_mongo.Hostname}:{_mongo.GetMappedPublicPort(MongoPort)}";
    public Guid OrganizationId { get; private set; }
    public Guid UserId { get; private set; }
    public string OrganizationName { get; private set; } = null!;
@@ -50,7 +51,7 @@ public sealed class MessagingFixture(CoreApiTestFixture core) : IAsyncLifetime
    {
       var ct = TestContext.Current.CancellationToken;
       await _mongo.StartAsync(ct);
-      var uri = $"mongodb://{_mongo.Hostname}:{_mongo.GetMappedPublicPort(MongoPort)}";
+      var uri = MongoUrl;
       var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
       {
          ["ConnectionStrings:SentinelDb"] = uri,

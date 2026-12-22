@@ -1,3 +1,4 @@
+using Myce.Response;
 using Microsoft.EntityFrameworkCore;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Repositories;
@@ -14,17 +15,22 @@ public class IamUnitOfWork(IamDbContext dbContext, IUserContext userContext) : U
 {
    private readonly IamDbContext _dbContext = dbContext;
 
-   public async Task<Guid[]> SavePermissionChangesAsync(Guid permissionId, CancellationToken cancellationToken = default)
+   public async Task<Result> ExecuteGrantChangeAsync(Guid roleId, Guid[] permissionIds,
+      Func<CancellationToken, Task<Result>> change, CancellationToken cancellationToken = default)
    {
       await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-      // A new grant's foreign-key check must wait until the permission edit commits.
-      // Otherwise it could miss the affected-role query and cache the old permission.
+      // Lock referenced permissions before the role, then read the current grant set.
+      // Deletes wait for these references. Writers for the same role serialize.
       await _dbContext.Database.ExecuteSqlInterpolatedAsync(
-         $"SELECT id FROM iam.permissions WHERE id = {permissionId} FOR UPDATE", cancellationToken);
-      var roleIds = await Roles.TouchRolesForPermissionAsync(permissionId, cancellationToken);
-      await SaveChangesAsync(cancellationToken);
-      await transaction.CommitAsync(cancellationToken);
-      return roleIds;
+         $"SELECT id FROM iam.permissions WHERE id = ANY({permissionIds}) ORDER BY id FOR KEY SHARE", cancellationToken);
+      await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+         $"SELECT id FROM iam.roles WHERE id = {roleId} FOR UPDATE", cancellationToken);
+
+      var result = await change(cancellationToken);
+      if (result.IsSuccess)
+         await transaction.CommitAsync(cancellationToken);
+
+      return result;
    }
 
    public IOrganizationRepository Organizations => new OrganizationRepository(_dbContext);

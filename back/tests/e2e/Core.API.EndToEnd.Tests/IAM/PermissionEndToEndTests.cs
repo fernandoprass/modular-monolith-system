@@ -30,13 +30,13 @@ public class PermissionEndToEndTests(IamFixture fixture)
       Assert.Contains(permissions, permission => permission.Code == IamPermission.Users.Read);
    }
 
-   // Scenario: A permission edit invalidates every linked role
+   // Scenario: Permission edits apply to all linked roles
    // Given two global roles and an organization role with the same grant
-   // When the permission is renamed and an old cache entry is restored
+   // When the permission is renamed
    // Then the global roles resolve the new code and the foreign role grants nothing
    // And deleting the permission removes the grant from both global roles
    [Fact]
-   public async Task PermissionEdits_ShouldInvalidateAllLinkedRolesAndRespectOrganizationScope()
+   public async Task PermissionEdits_ShouldReachLinkedRolesAndRespectOrganizationScope()
    {
       var ct = TestContext.Current.CancellationToken;
       var (organization, _) = await fixture.GetPrimaryAsync(ct);
@@ -53,23 +53,20 @@ public class PermissionEndToEndTests(IamFixture fixture)
       await db.SaveChangesAsync(ct);
       db.ChangeTracker.Clear();
 
-      var cache = services.GetRequiredService<IRolePermissionCache>();
       var resolver = services.GetRequiredService<IRolePermissionResolver>();
       var editor = services.GetRequiredService<IPermissionService>();
       Guid[] ids = [first.Id, second.Id];
-      Assert.Contains(permission.Code, await resolver.ResolveAsync(ids, ct));
-      var old = Assert.IsType<CachedRolePermissions>(await cache.GetPermissionsAsync(first.Id, ct));
-      await cache.SetPermissionsAsync(foreign.Id, old, DateTime.UtcNow.AddMinutes(15), ct);
-      Assert.Empty(await resolver.ResolveAsync([foreign.Id], ct));
+      Assert.True(await resolver.HasPermissionAsync(ids, permission.Code, ct));
+      Assert.False(await resolver.HasPermissionAsync([foreign.Id], permission.Code, ct));
+      Assert.False(await resolver.HasPermissionAsync(ids, "sample.invoices.delete", ct));
 
       var edit = new PermissionUpdateRequest("sample", "invoices", "view", "View", "Test grant", true);
       Assert.True((await editor.UpdateAsync(permission.Id, edit, ct)).IsSuccess);
+      Assert.False(await resolver.HasPermissionAsync(ids, permission.Code, ct));
       foreach (var id in ids)
-         Assert.Null(await cache.GetPermissionsAsync(id, ct));
-      await cache.SetPermissionsAsync(first.Id, old, DateTime.UtcNow.AddMinutes(15), ct);
-      Assert.Equal("sample.invoices.view", Assert.Single(await resolver.ResolveAsync(ids, ct)));
+         Assert.True(await resolver.HasPermissionAsync([id], "sample.invoices.view", ct));
       Assert.True((await editor.DeleteAsync(permission.Id, ct)).IsSuccess);
-      Assert.Empty(await resolver.ResolveAsync(ids, ct));
+      Assert.False(await resolver.HasPermissionAsync(ids, "sample.invoices.view", ct));
       await db.Roles.Where(role => ids.Contains(role.Id) || role.Id == foreign.Id).ExecuteDeleteAsync(ct);
    }
 }

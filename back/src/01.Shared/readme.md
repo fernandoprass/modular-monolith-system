@@ -36,7 +36,7 @@ Good Shared code:
 - `BaseRepository`
 - `UnitOfWork`
 - `ParameterService`
-- `DistributedRolePermissionCache`
+- `IPermissionEvaluator`
 - `RedisEventPublisher`
 
 Bad Shared code:
@@ -465,15 +465,14 @@ Do not hardcode header names.
 Shared contains reusable authorization infrastructure:
 - `RequirePermissionAttribute`
 - `PermissionAuthorizationHandler`
-- `DistributedRolePermissionCache`
+- `IPermissionEvaluator`
 
 The singleton handler verifies that the authorization principal is the current HTTP user.
 It resolves the request's scoped `IPermissionEvaluator` and passes request cancellation.
 Core and IAM use `PermissionEvaluator` with `IUserContext`. Other hosts use `IamPermissionClient`
 to ask IAM for a decision. Shared has no dependency on IAM projects.
 
-The cache stores versioned permissions under `role:v2:{roleId}`.
-See [Redis cache](../../../docs/redis.cache.md#role-permission-cache) for failure handling and expiry.
+IAM resolves role grants directly in PostgreSQL. See [permission checks](../../../docs/service-architecture.md#permission-checks).
 
 Use permission constants in module controllers.
 
@@ -529,7 +528,6 @@ It wires:
 - Validators.
 - Redis event publisher.
 - Redis parameter cache or null cache.
-- Distributed role permission cache.
 - Authorization services.
 
 This is the main entry point for other modules to consume Shared infrastructure.
@@ -603,7 +601,6 @@ Memory rule:
 
 Shared uses Redis for:
 - Parameter cache.
-- Role permission cache.
 
 Parameter cache:
 - `ParameterRedisCacheRepository`
@@ -614,12 +611,6 @@ Null cache:
 - `ParameterNullCacheRepository`
 - Used when Redis parameter cache is disabled.
 - Allows app to run without cache.
-
-Role permission cache:
-- `DistributedRolePermissionCache`
-- Uses `IDistributedCache`.
-- Stores a role version and permission codes as JSON.
-- Uses absolute expiration.
 
 See also:
 - `docs/redis.cache.md`
@@ -699,7 +690,7 @@ Repositories should not enforce tenant rules.
 Shared tests should cover:
 - Parameter service behavior.
 - Parameter cache behavior.
-- Role permission cache behavior.
+- Role permission decisions and remote IAM failures.
 - Exception response factory.
 - Exception system log publisher.
 - Base Redis stream behavior when applicable.

@@ -12,7 +12,7 @@ public static class SentinelModule
       IConfiguration configuration)
    {
       services.AddSentinelInfrastructure(configuration);
-      services.AddSharedAuthorization(configuration);
+      services.AddSharedAuthorization();
       services.AddHttpContextAccessor();
       services.AddScoped<IUserContext, AspNetUserContext>();
 

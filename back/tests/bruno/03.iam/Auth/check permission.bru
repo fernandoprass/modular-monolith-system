@@ -1,0 +1,25 @@
+meta {
+  name: check permission
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{host.iam}}/api/{{version}}/iam/authorization/check
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Internal-Api-Key: {{$processEnv.INTERNAL_API_KEY}}
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "permission": "iam.users.read"
+  }
+}

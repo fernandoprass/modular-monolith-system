@@ -39,7 +39,6 @@ public class RoleServiceTests
          _userContextMock,
          _roleValidatorMock,
          _roleQueryRepositoryMock,
-         Substitute.For<IRolePermissionCacheInvalidator>(),
          _eventLogger);
    }
 

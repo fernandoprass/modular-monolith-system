@@ -1,3 +1,4 @@
+using Shared.Infrastructure;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -13,6 +14,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSharedModule(builder.Configuration);
+builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddApiVersioning(options =>
 {

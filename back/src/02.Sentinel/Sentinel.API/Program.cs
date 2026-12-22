@@ -1,3 +1,4 @@
+using Shared.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Sentinel.API.Configure;
@@ -20,6 +21,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSentinelModule(builder.Configuration);
+builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
 builder.Services.AddAuthorization();
 
 ApiVersioning.Configure(builder);

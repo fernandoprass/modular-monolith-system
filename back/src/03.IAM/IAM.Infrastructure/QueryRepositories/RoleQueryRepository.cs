@@ -14,19 +14,13 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
    private readonly IamDbContext _dbContext = dbContext;
    private readonly IUserContext _userContext = userContext;
 
-   private sealed record RoleVersion(Guid Id, string Version);
-
-   public async Task<Dictionary<Guid, string>> GetActiveRoleVersionsAsync(
-      Guid[] ids, CancellationToken cancellationToken = default)
+   public Task<bool> HasPermissionAsync(Guid[] roleIds, string code, CancellationToken cancellationToken = default)
    {
-      // PostgreSQL changes xmin on every committed role update, including grant changes.
       var organizationId = _userContext.OrganizationId;
-      return await _dbContext.Database.SqlQuery<RoleVersion>($"""
-         SELECT id AS "Id", xmin::text AS "Version"
-         FROM iam.roles
-         WHERE id = ANY({ids}) AND is_active
-           AND (organization_id IS NULL OR organization_id = {organizationId})
-         """).ToDictionaryAsync(row => row.Id, row => row.Version, cancellationToken);
+      return _dbContext.RolePermissions.AnyAsync(link =>
+         roleIds.Contains(link.RoleId) && link.Role.IsActive &&
+         (link.Role.OrganizationId == null || link.Role.OrganizationId == organizationId) &&
+         link.Permission.IsActive && link.Permission.Code == code, cancellationToken);
    }
 
    public async Task<int> CountRolesByRoleIdsAsync(
@@ -169,17 +163,6 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
          .AsNoTracking()
          .Where(rp => rp.RoleId == roleId && rp.Role.IsActive && rp.Permission.IsActive)
          .Select(rp => rp.Permission.ToPermissionDto())
-         .ToListAsync(cancellationToken);
-   }
-
-   public async Task<IEnumerable<RolePermissionCodeDto>> GetPermissionCodesByRoleIdsAsync(
-      IEnumerable<Guid> roleIds, 
-      CancellationToken cancellationToken = default)
-   {
-      return await _dbContext.RolePermissions
-         .AsNoTracking()
-         .Where(rp => roleIds.Contains(rp.RoleId) && rp.Role.IsActive && rp.Permission.IsActive)
-         .Select(rp => new RolePermissionCodeDto(rp.RoleId, rp.Permission.Code))
          .ToListAsync(cancellationToken);
    }
 

@@ -51,11 +51,7 @@ public static class IamModule
       services.AddScoped<IUserService, UserService>();
       services.AddScoped<IPermissionService, PermissionService>();
       services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
-      services.AddScoped<IRolePermissionResolver>(provider => new RolePermissionResolver(
-         provider.GetRequiredService<IRoleQueryRepository>(),
-         provider.GetRequiredService<IRolePermissionCache>(),
-         configuration,
-         provider.GetRequiredService<IEventLogger>));
+      services.AddScoped<IRolePermissionResolver, RolePermissionResolver>();
       services.AddScoped<IPermissionAuthorizationService, PermissionAuthorizationService>();
 
       services.AddScoped<IOrganizationValidator, OrganizationValidator>();

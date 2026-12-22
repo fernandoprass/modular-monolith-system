@@ -22,17 +22,18 @@ public class PermissionServiceTests
    private readonly IUserContext _userContextMock;
    private readonly IPermissionValidator _permissionValidatorMock;
    private readonly IPermissionQueryRepository _permissionQueryRepositoryMock;
-   private readonly IRolePermissionCacheInvalidator _rolePermissionAuthorizationCacheMock;
    private readonly IEventLogger _eventLogger;
    private readonly PermissionService _permissionService;
 
    public PermissionServiceTests()
    {
       _unitOfWorkMock = Substitute.For<IIamUnitOfWork>();
+      _unitOfWorkMock.ExecuteGrantChangeAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(),
+         Arg.Any<Func<CancellationToken, Task<Result>>>(), Arg.Any<CancellationToken>())
+         .Returns(call => call.Arg<Func<CancellationToken, Task<Result>>>()(call.Arg<CancellationToken>()));
       _userContextMock = Substitute.For<IUserContext>();
       _permissionValidatorMock = Substitute.For<IPermissionValidator>();
       _permissionQueryRepositoryMock = Substitute.For<IPermissionQueryRepository>();
-      _rolePermissionAuthorizationCacheMock = Substitute.For<IRolePermissionCacheInvalidator>();
       _eventLogger = Substitute.For<IEventLogger>();
 
       _permissionService = new PermissionService(
@@ -40,7 +41,6 @@ public class PermissionServiceTests
          _userContextMock,
          _permissionValidatorMock,
          _permissionQueryRepositoryMock,
-         _rolePermissionAuthorizationCacheMock,
          _eventLogger);
    }
 
@@ -105,14 +105,11 @@ public class PermissionServiceTests
       _permissionQueryRepositoryMock.CodeExistsAsync("iam.users.update", permissionId, Arg.Any<CancellationToken>()).Returns(false);
       _permissionValidatorMock.ValidateUpdate(request, false, true).Returns(Result.Success());
 
-      var roleId = Guid.NewGuid();
-      _unitOfWorkMock.SavePermissionChangesAsync(permissionId, Arg.Any<CancellationToken>()).Returns(new[] { roleId });
-
       var result = await _permissionService.UpdateAsync(permissionId, request);
 
       Assert.True(result.IsSuccess);
       _unitOfWorkMock.Permissions.Received(1).Update(permission);
-      await _rolePermissionAuthorizationCacheMock.Received(1).RemoveAsync(roleId, Arg.Any<CancellationToken>());
+      await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -162,14 +159,11 @@ public class PermissionServiceTests
 
       _unitOfWorkMock.Permissions.GetByIdAsync(permissionId, Arg.Any<CancellationToken>()).Returns(permission);
 
-      var roleId = Guid.NewGuid();
-      _unitOfWorkMock.SavePermissionChangesAsync(permissionId, Arg.Any<CancellationToken>()).Returns(new[] { roleId });
-
       var result = await _permissionService.DeleteAsync(permissionId);
 
       Assert.True(result.IsSuccess);
       await _unitOfWorkMock.Permissions.Received(1).DeleteAsync(permissionId, Arg.Any<CancellationToken>());
-      await _rolePermissionAuthorizationCacheMock.Received(1).RemoveAsync(roleId, Arg.Any<CancellationToken>());
+      await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -242,9 +236,8 @@ public class PermissionServiceTests
       Assert.Equal(2, role.RolePermissions.Count);
       Assert.Contains(role.RolePermissions, rp => rp.PermissionId == existingPermissionId);
       Assert.Contains(role.RolePermissions, rp => rp.PermissionId == newPermissionId);
-      _unitOfWorkMock.Roles.Received(1).Update(role);
+      _unitOfWorkMock.Roles.DidNotReceive().Update(Arg.Any<Role>());
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _rolePermissionAuthorizationCacheMock.Received(1).RemoveAsync(role.Id, Arg.Any<CancellationToken>());
       await _eventLogger.Received(1).LogAuditAsync(
          IamConst.System.ModuleName,
          IamConst.Logger.Feature.Permissions,
@@ -252,7 +245,7 @@ public class PermissionServiceTests
          AuditPrivacyLevel.High,
          Arg.Any<RetentionPolicy>(),
          Arg.Any<string>(),
-         role.Id,
+         request.RoleId,
          request,
          cancellationToken: Arg.Any<CancellationToken>());
    }
@@ -316,9 +309,8 @@ public class PermissionServiceTests
 
       Assert.True(result.IsSuccess);
       Assert.Empty(role.RolePermissions);
-      _unitOfWorkMock.Roles.Received(1).Update(role);
+      _unitOfWorkMock.Roles.DidNotReceive().Update(Arg.Any<Role>());
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _rolePermissionAuthorizationCacheMock.Received(1).RemoveAsync(role.Id, Arg.Any<CancellationToken>());
       await _eventLogger.Received(1).LogAuditAsync(
          IamConst.System.ModuleName,
          IamConst.Logger.Feature.Permissions,
@@ -326,7 +318,7 @@ public class PermissionServiceTests
          AuditPrivacyLevel.High,
          Arg.Any<RetentionPolicy>(), 
          Arg.Any<string>(),
-         role.Id,
+         request.RoleId,
          request,
          cancellationToken: Arg.Any<CancellationToken>());
    }

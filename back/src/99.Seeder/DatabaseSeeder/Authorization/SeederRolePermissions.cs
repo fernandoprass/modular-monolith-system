@@ -46,7 +46,6 @@ public class SeederRolePermissions(
          }
       }
 
-      iamUnitOfWork.Roles.Update(role);
       await iamUnitOfWork.SaveChangesAsync(cancellationToken);
    }
 

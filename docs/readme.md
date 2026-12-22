@@ -27,7 +27,7 @@ See the [Core API overview](../back/src/00.Core/00.core.md) for host registratio
 | [docker.md](docker.md) | Explains Docker concepts, compose files, networks, volumes, ports, health checks, and how to run infrastructure and app containers. |
 | [migrations.md](migrations.md) | Explains database migrations and how schema changes should be managed. |
 | [redis.messaging-system.md](redis.messaging-system.md) | Explains Redis messaging, streams, event publishing, Sentinel consumers, and troubleshooting. |
-| [redis.cache.md](redis.cache.md) | Explains Redis cache usage for role permissions and parameters, including cache structures and invalidation rules. |
+| [redis.cache.md](redis.cache.md) | Explains Redis parameter caching and why permission checks use PostgreSQL, including cache structures and invalidation rules. |
 | [99.database.seeder.md](99.database.seeder.md) | Explains the dedicated seeder project, what default data it creates, seed order, and how to run it. |
 
 ---

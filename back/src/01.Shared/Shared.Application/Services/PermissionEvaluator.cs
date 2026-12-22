@@ -19,7 +19,6 @@ public sealed class PermissionEvaluator(IUserContext user, IRolePermissionResolv
          .Distinct()
          .ToArray();
 
-      return roles.Length > 0 && (await resolver.ResolveAsync(roles, cancellationToken))
-         .Contains(permission, StringComparer.OrdinalIgnoreCase);
+      return roles.Length > 0 && await resolver.HasPermissionAsync(roles, permission.ToLowerInvariant(), cancellationToken);
    }
 }

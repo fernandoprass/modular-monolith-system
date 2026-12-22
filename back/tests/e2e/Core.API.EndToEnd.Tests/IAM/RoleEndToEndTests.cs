@@ -11,7 +11,7 @@ using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using Microsoft.Extensions.DependencyInjection;
-using Shared.Application.Contracts;
+using StackExchange.Redis;
 using System.Net;
 
 namespace Core.API.EndToEnd.Tests.Iam;
@@ -96,10 +96,10 @@ public class RoleEndToEndTests(IamFixture fixture)
    // And the administrator creates a role with the user-read permission
    // When the administrator creates a user and assigns that role to the user
    // And the user logs in
-   // Then the user can read users and Redis contains the grant
+   // Then the user can read users without warming Redis
    // When the administrator removes the permission
-   // Then the cached grant disappears and the same session is denied
-   // When the grant is restored and the Redis entry is evicted
+   // Then the same session is denied even with legacy cache entries
+   // When the grant is restored and the old keys are removed
    // Then user reads succeed again with the original token
    // When the administrator removes and then reassigns the role
    // Then fresh logins deny and then allow user reads respectively
@@ -130,21 +130,18 @@ public class RoleEndToEndTests(IamFixture fixture)
          TestContext.Current.CancellationToken);
 
       var ct = TestContext.Current.CancellationToken;
-      var cache = fixture.Core.Services.GetRequiredService<IRolePermissionCache>();
-      Assert.Null(await cache.GetPermissionsAsync(role.Id, ct));
       await AssertUserReadAsync(userApi, user.Id, true, ct);
-      var original = Assert.IsType<CachedRolePermissions>(await cache.GetPermissionsAsync(role.Id, ct));
-      Assert.Contains(IamPermission.Users.Read, original.Permissions);
+      var redis = fixture.Core.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+      RedisKey[] legacy = [$"role:{role.Id}", $"role:v2:{role.Id}"];
+      await redis.HashSetAsync(legacy[0], "data", "[\"iam.users.read\"]");
+      await redis.HashSetAsync(legacy[1], "data", "{\"Version\":\"1\",\"Permissions\":[\"iam.users.read\"]}");
 
       await adminApi.UnassignPermissionsAsync(new RolePermissionUnassignRequest(role.Id, [viewPermission.Id]), ct);
-      Assert.Null(await cache.GetPermissionsAsync(role.Id, ct));
-      // Simulate an older in-flight request publishing after invalidation.
-      await cache.SetPermissionsAsync(role.Id, original, DateTime.UtcNow.AddMinutes(15), ct);
       await AssertUserReadAsync(userApi, user.Id, false, ct);
 
       await adminApi.AssignPermissionsAsync(new RolePermissionAssignRequest(role.Id, [viewPermission.Id]), ct);
       await AssertUserReadAsync(userApi, user.Id, true, ct);
-      await fixture.Core.Services.GetRequiredService<IRolePermissionCacheInvalidator>().RemoveAsync(role.Id, ct);
+      await redis.KeyDeleteAsync(legacy);
       await AssertUserReadAsync(userApi, user.Id, true, ct);
 
       using var removal = await adminApi.SendAsync(HttpMethod.Delete, "/api/v1/iam/user-access/roles/unassign",
@@ -162,7 +159,7 @@ public class RoleEndToEndTests(IamFixture fixture)
 
    // Scenario: Live role updates reach Core and a separate module through IAM
    // Given a user with two grants and one bearer token
-   // When a third grant is added, a previous grant is removed and Redis loses the role
+   // When a third grant is added and a previous grant is removed
    // Then both hosts enforce exactly the current grants without another login
    // And concurrent reads finish before checking revocation and disabling the role
    [Fact]
@@ -196,7 +193,7 @@ public class RoleEndToEndTests(IamFixture fixture)
       var moduleBuilder = CreateHost();
       moduleBuilder.Configuration["Iam:BaseUrl"] = "http://iam/";
       moduleBuilder.Configuration["Iam:InternalApiKey"] = configuration["InternalApi:Key"];
-      moduleBuilder.Services.AddSharedAuthorization(moduleBuilder.Configuration);
+      moduleBuilder.Services.AddSharedAuthorization().AddRemotePermissionEvaluator(moduleBuilder.Configuration);
       moduleBuilder.Services.AddHttpClient("IamAuthorization")
          .ConfigurePrimaryHttpMessageHandler(() => iam.GetTestServer().CreateHandler());
       await using var module = moduleBuilder.Build();
@@ -213,8 +210,6 @@ public class RoleEndToEndTests(IamFixture fixture)
          .Select(_ => core.CheckPermissionAsync(new PermissionCheckRequest(b.Code), ct)).ToArray();
       await admin.UnassignPermissionsAsync(new RolePermissionUnassignRequest(role.Id, [b.Id]), ct);
       await Task.WhenAll(pendingReads);
-      await VerifyAsync(false, true);
-      await fixture.Core.Services.GetRequiredService<IRolePermissionCacheInvalidator>().RemoveAsync(role.Id, ct);
       await VerifyAsync(false, true);
       await admin.UpdateRoleAsync(role.Id, new RoleUpdateRequest(role.Name, role.Description, false, false), ct);
       await VerifyAsync(false, false, false);

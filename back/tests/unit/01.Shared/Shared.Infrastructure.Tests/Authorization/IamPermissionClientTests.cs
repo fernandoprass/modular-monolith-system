@@ -1,7 +1,10 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.AspNetCore.Authorization;
+using Shared.Application.Contracts;
 using NSubstitute;
 using Shared.Infrastructure.Authorization;
 using System.Net;
@@ -12,6 +15,33 @@ namespace Shared.Infrastructure.Tests.Authorization;
 public class IamPermissionClientTests
 {
    [Theory]
+   [InlineData(null, "test-key")]
+   [InlineData("ftp://iam/", "test-key")]
+   [InlineData("https://iam/", " ")]
+   [InlineData("https://user@iam/", "test-key")]
+   public void RemoteRegistration_RejectsInvalidSettings(string? url, string key)
+   {
+      var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+      {
+         ["Iam:BaseUrl"] = url,
+         ["Iam:InternalApiKey"] = key
+      }).Build();
+
+      var act = () => new ServiceCollection().AddRemotePermissionEvaluator(configuration);
+
+      act.Should().Throw<InvalidOperationException>();
+   }
+
+   [Fact]
+   public void SharedRegistration_RegistersOneHandlerWithoutChoosingAnEvaluator()
+   {
+      var services = new ServiceCollection().AddSharedAuthorization().AddSharedAuthorization();
+      services.Should().ContainSingle(item => item.ServiceType == typeof(IAuthorizationHandler));
+      services.Should().NotContain(item => item.ServiceType == typeof(IPermissionEvaluator));
+   }
+
+   [Theory]
+   [InlineData(HttpStatusCode.RequestTimeout, "")]
    [InlineData(HttpStatusCode.ServiceUnavailable, "{\"allowed\":true}")]
    [InlineData(HttpStatusCode.Unauthorized, "{\"allowed\":true}")]
    [InlineData(HttpStatusCode.OK, "invalid")]
@@ -44,6 +74,8 @@ public class IamPermissionClientTests
       protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
       {
          Calls++;
+         if (status == HttpStatusCode.RequestTimeout)
+            throw new TaskCanceledException("IAM timed out");
          return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
       }
    }

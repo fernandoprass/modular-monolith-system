@@ -149,7 +149,7 @@ Permissions are not stored in the JWT.
 
 Only role IDs are stored.
 
-Permissions are loaded and cached by role.
+IAM evaluates permissions when a request needs them.
 
 ---
 
@@ -190,7 +190,7 @@ Example:
 Authorization support comes from Shared:
 - `RequirePermissionAttribute`
 - `PermissionAuthorizationHandler`
-- `DistributedRolePermissionCache`
+- `IPermissionEvaluator`
 
 Authorization flow:
 
@@ -200,7 +200,7 @@ Request reaches endpoint
   -> the shared evaluator validates the user and permission code
   -> system admin bypass check
   -> role IDs are read from JWT
-  -> role permissions are loaded from cache/database
+  -> IAM checks active roles and grants in PostgreSQL
   -> required permission is checked
 ```
 
@@ -208,14 +208,13 @@ System admin users bypass permission checks.
 
 ---
 
-## 6. Role Permission Cache
+## 6. Role permissions
 
-`RolePermissionResolver` reads active role versions for the caller's organization and global roles.
-A matching Redis entry provides the codes. IAM batches missing roles into one database query.
-Grant changes update role versions and evict affected entries after saving. The same token
-can use new grants immediately. Membership and administrator claims persist until token expiry.
-
-See [Redis cache](../../../docs/redis.cache.md#role-permission-cache) for concurrency and outages.
+`RolePermissionResolver` asks the query repository whether any eligible role grants
+the requested code. A single database statement checks the organization, role and
+permission. Grant changes take effect after commit without another login.
+See [permission checks](../../../docs/service-architecture.md#permission-checks)
+for concurrency and membership expiry.
 
 ---
 

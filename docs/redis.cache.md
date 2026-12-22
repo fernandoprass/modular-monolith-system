@@ -4,9 +4,7 @@ This document explains Redis cache usage.
 
 Redis messaging is documented in `redis.messaging-system.md`.
 
-Current cache areas:
-- Role permissions.
-- Parameters.
+Redis caches parameters. IAM checks role permissions directly in PostgreSQL.
 
 ---
 
@@ -19,14 +17,13 @@ That means one instance can write a cache value and another instance can read it
 ```text
 ┌─────────────────┐        ┌─────────────────┐
 │ IAM API #1      │        │ IAM API #2      │
-│ Authorization   │        │ Parameter reads │
+│ Parameter reads │        │ Parameter reads │
 └────────┬────────┘        └────────┬────────┘
          │                          │
          │ read/write cache          │ read/write cache
          ↓                          ↓
 ┌────────────────────────────────────────────┐
 │ Redis                                      │
-│ - role:v2:{roleId}                         │
 │ - param:System.MaxRetry                    │
 │ - param:UI.Theme                           │
 └────────────────────────────────────────────┘
@@ -35,7 +32,6 @@ That means one instance can write a cache value and another instance can read it
          ↓
 ┌────────────────────────────────────────────┐
 │ Database                                   │
-│ - role permissions                         │
 │ - parameters                               │
 │ - parameter overrides                      │
 └────────────────────────────────────────────┘
@@ -52,7 +48,6 @@ Database is still the source of truth.
 Some data is read many times and changes rarely.
 
 Examples:
-- A role permission list.
 - A system parameter value.
 
 Without cache, every request may hit the database.
@@ -70,58 +65,34 @@ Shared Infrastructure configures Redis cache.
 File:
 - `back/src/01.Shared/Shared.Infrastructure/SharedDependencyInjection.cs`
 
-It uses:
-- `AddStackExchangeRedisCache`
-- `SharedConst.Redis.ConnectionString`
-
-The role permission cache uses `IDistributedCache`.
-
-The parameter cache uses `IConnectionMultiplexer` directly because it needs Redis hashes.
-
----
+The parameter cache uses `IConnectionMultiplexer` and the Redis connection string.
+It reads Redis hashes directly for parameters that support overrides.
 
 ## Role Permission Cache
 
-IAM owns role grants in PostgreSQL. Login issues claims and leaves Redis alone.
-Core and IAM run the same evaluator. Standalone modules send the user's bearer token
-and their internal key to IAM for a decision.
+IAM no longer caches grants. One PostgreSQL `EXISTS` query checks active roles, organization
+scope and the active permission code together. A database failure denies role-based access.
+The standalone HTTP client has a five-second timeout. There is no Redis read or Redis-backed
+logging step in the decision path. Login, audit publication and business operations can
+still depend on Redis. An audit failure after a commit cannot roll back that commit.
 
-```text
-PermissionEvaluator
-  -> reject unauthenticated callers and blank codes
-  -> allow a system administrator
-  -> parse and deduplicate role IDs
-  -> RolePermissionResolver
-       -> PostgreSQL checks active global and same-organization roles in one query
-       -> Redis role:v2:{roleId}
-            matching version -> use Permissions, including []
-            missing or stale -> query all missing roles together and refill Redis
-       -> compare permission codes ignoring case
-```
+### Why use a single query?
 
-A cache entry looks like `{"Version":"124","Permissions":["iam.users.read"]}`.
-A missing entry returns `null`. An empty list means the role has no active grants.
-The absolute lifetime defaults to 15 minutes. Set `Authorization:PermissionCacheMinutes`
-to a whole number from 1 to 1440 to change it. Old unversioned keys expire on their own.
+A local Docker comparison used PostgreSQL 16, Redis 7, 20 distinct grants per role and
+400 checks per path per role count after 40 warmups. Checks alternated between a grant
+on the last role and a missing code. Both paths returned the same decisions.
+The previous warm path queried PostgreSQL for role versions, then read Redis sequentially.
 
-### Invalidation and failures
+| Roles | PostgreSQL p95 / p99 (ms) | Warm versioned cache p95 / p99 (ms) |
+| ---: | ---: | ---: |
+| 1 | 4.71 / 5.26 | 5.61 / 7.41 |
+| 4 | 5.00 / 5.82 | 12.09 / 14.34 |
+| 8 | 4.72 / 6.16 | 18.40 / 22.81 |
 
-IAM updates the role row when grants change. Editing or deleting a permission also
-updates its affected roles in the same transaction. After saving, IAM requests eviction
-through `IRolePermissionCacheInvalidator`. Deactivated and deleted roles drop out of the
-active-role query. Use IAM services for changes so these updates happen together.
-
-Every role-based check reads PostgreSQL's row version (`xmin`) before trusting Redis.
-If a late writer restores an old entry or eviction fails, the next check rejects that
-version. A check already in progress may finish using its earlier snapshot.
-This costs one database query even on a hit. Redis avoids loading the permission lists.
-A Redis failure falls back to PostgreSQL. If IAM cannot verify the roles, access is denied.
-Infrastructure failures are logged without bearer tokens or permission lists.
-
-JWT role membership, administrator flags and user status are snapshots. Removing a
-membership, changing administrator status or disabling an account does not invalidate
-an issued token. A new login reflects the change. An old token may remain usable
-until expiry. Changing grants on a role already in the token takes effect on the next check.
+These are single-client decision timings. Both warm paths used one SQL statement per
+decision. The comparison did not measure production throughput or database CPU.
+See [permission checks](service-architecture.md#permission-checks) for JWT rules and
+[deployment modes](deployment-modes.md#permission-authorization) for upgrade and rollback.
 
 ---
 
@@ -379,12 +350,6 @@ Use it when Redis is not configured.
 ---
 
 ## Testing Rules
-
-Role permission cache tests should verify:
-- Serialization.
-- Empty role behavior.
-- Absolute expiration.
-- Removal.
 
 Parameter cache tests should verify:
 - Static string cache hit.

@@ -21,13 +21,11 @@ public class PermissionService(
    IUserContext userContext,
    IPermissionValidator permissionValidator,
    IPermissionQueryRepository permissionQueryRepository,
-   IRolePermissionCacheInvalidator rolePermissionAuthorizationCache,
    IEventLogger eventLogger) : BaseService(userContext, eventLogger), IPermissionService
 {
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
    private readonly IPermissionValidator _permissionValidator = permissionValidator;
    private readonly IPermissionQueryRepository _permissionQueryRepository = permissionQueryRepository;
-   private readonly IRolePermissionCacheInvalidator _rolePermissionAuthorizationCache = rolePermissionAuthorizationCache;
 
    public async Task<Result<PermissionDto>> CreateAsync(PermissionCreateRequest request, CancellationToken cancellationToken = default)
    {
@@ -58,9 +56,7 @@ public class PermissionService(
 
       permission!.Update(request.Module, request.Resource, request.Action, request.Title, request.Description, request.IsActive);
       _iamUnitOfWork.Permissions.Update(permission);
-      var roleIds = await _iamUnitOfWork.SavePermissionChangesAsync(id, cancellationToken);
-      foreach (var roleId in roleIds)
-         await _rolePermissionAuthorizationCache.RemoveAsync(roleId, cancellationToken);
+      await _iamUnitOfWork.SaveChangesAsync(cancellationToken);
 
       return Result.Success(IamTranslatedMessagesProvider.Instance.UpdatedSuccess(IamConst.Message.Variable.Permission));
    }
@@ -72,9 +68,7 @@ public class PermissionService(
          return Result.Failure(new NotFoundError(IamConst.Entity.Permission));
 
       await _iamUnitOfWork.Permissions.DeleteAsync(id, cancellationToken);
-      var roleIds = await _iamUnitOfWork.SavePermissionChangesAsync(id, cancellationToken);
-      foreach (var roleId in roleIds)
-         await _rolePermissionAuthorizationCache.RemoveAsync(roleId, cancellationToken);
+      await _iamUnitOfWork.SaveChangesAsync(cancellationToken);
 
       return Result.Success(IamTranslatedMessagesProvider.Instance.DeletedSuccess(IamConst.Message.Variable.Permission));
    }
@@ -96,73 +90,53 @@ public class PermissionService(
       return Result<IEnumerable<PermissionDto>>.Success(permissions);
    }
 
-   public async Task<Result> AssignToRoleAsync(RolePermissionAssignRequest request, CancellationToken cancellationToken = default)
-   {
-      var role = await _iamUnitOfWork.Roles.GetByIdAsync(request.RoleId, cancellationToken);
-
-      return await ExecuteIfUserOwnsAsync(role?.OrganizationId, async (ct) =>
-      {
-         var permissionIds = request.PermissionIds?.Distinct().ToList() ?? [];
-         var permissionsFound = await _iamUnitOfWork.Permissions.CountByIdsAsync(permissionIds, ct);
-         var allPermissionsExist = permissionsFound == permissionIds.Count;
-
-         var validation = _permissionValidator.ValidateAssign(request, role != null, allPermissionsExist);
-
-         if (!validation.IsSuccess) return validation;
-
-         foreach (var permissionId in permissionIds)
+   public Task<Result> AssignToRoleAsync(RolePermissionAssignRequest request, CancellationToken cancellationToken = default)
+      => ChangeGrantsAsync(request.RoleId, request.PermissionIds, request, IamConst.Logger.Action.Assign,
+         async (role, ids, ct) =>
          {
-            var rolePermission = role!.RolePermissions.FirstOrDefault(rp => rp.PermissionId == permissionId);
+            var count = await _iamUnitOfWork.Permissions.CountByIdsAsync(ids, ct);
+            var validation = _permissionValidator.ValidateAssign(request, role != null, count == ids.Length);
+            if (validation.IsSuccess)
+               foreach (var id in ids)
+                  role!.AddPermission(id);
 
-            if (rolePermission == null)
-            {
-               role.AddPermission(permissionId);
-            }
-         }
+            return validation.IsSuccess ? Result.Success(new PermissionAssignedInfo()) : validation;
+         }, cancellationToken);
 
-         _iamUnitOfWork.Roles.Update(role!);
-         await _iamUnitOfWork.SaveChangesAsync(ct);
-         await _rolePermissionAuthorizationCache.RemoveAsync(role!.Id, ct);
-
-         await PublishPermissionAuditLogAsync(
-            IamConst.Logger.Action.Assign,
-            $"Assigned permissions to role {role.Id}",
-            role.Id, request, ct);
-
-         return Result.Success(new PermissionAssignedInfo());
-      }, cancellationToken);
-   }
-
-   public async Task<Result> UnassignFromRoleAsync(RolePermissionUnassignRequest request, CancellationToken cancellationToken = default)
-   {
-      var role = await _iamUnitOfWork.Roles.GetByIdAsync(request.RoleId, cancellationToken);
-
-      return await ExecuteIfUserOwnsAsync(role?.OrganizationId, async (ct) =>
-      {
-         var permissionIds = request.PermissionIds?.Distinct().ToList() ?? [];
-         var rolePermissionIds = new HashSet<Guid>(role?.RolePermissions.Select(rp => rp.PermissionId) ?? []);
-         var roleHasAllPermissions = role is not null && permissionIds.All(rolePermissionIds.Contains);
-
-         var validation = _permissionValidator.ValidateUnassign(request, role != null, roleHasAllPermissions);
-
-         if (!validation.IsSuccess) return validation;
-
-         foreach (var permissionId in permissionIds)
+   public Task<Result> UnassignFromRoleAsync(RolePermissionUnassignRequest request, CancellationToken cancellationToken = default)
+      => ChangeGrantsAsync(request.RoleId, request.PermissionIds, request, IamConst.Logger.Action.Unassign,
+         (role, ids, _) =>
          {
-            role!.RemovePermission(permissionId);
-         }
+            var assigned = role?.RolePermissions.Select(link => link.PermissionId).ToHashSet();
+            var validation = _permissionValidator.ValidateUnassign(request, role != null,
+               assigned != null && ids.All(assigned.Contains));
+            if (validation.IsSuccess)
+               foreach (var id in ids)
+                  role!.RemovePermission(id);
 
-         _iamUnitOfWork.Roles.Update(role!);
-         await _iamUnitOfWork.SaveChangesAsync(ct);
-         await _rolePermissionAuthorizationCache.RemoveAsync(role!.Id, ct);
+            return Task.FromResult(validation.IsSuccess ? Result.Success(new PermissionUnassignedInfo()) : validation);
+         }, cancellationToken);
 
-         await PublishPermissionAuditLogAsync(
-            IamConst.Logger.Action.Unassign,
-            $"Unassigned permissions from role {role.Id}",
-            role.Id, request, ct);
-
-         return Result.Success(new PermissionUnassignedInfo());
+   private async Task<Result> ChangeGrantsAsync(Guid roleId, IEnumerable<Guid>? permissionIds, object request,
+      string action, Func<Role?, Guid[], CancellationToken, Task<Result>> change, CancellationToken cancellationToken)
+   {
+      var ids = permissionIds?.Distinct().ToArray() ?? [];
+      var result = await _iamUnitOfWork.ExecuteGrantChangeAsync(roleId, ids, async ct =>
+      {
+         var role = await _iamUnitOfWork.Roles.GetByIdAsync(roleId, ct);
+         return await ExecuteIfUserOwnsAsync(role?.OrganizationId, async token =>
+         {
+            var validation = await change(role, ids, token);
+            if (validation.IsSuccess)
+               await _iamUnitOfWork.SaveChangesAsync(token);
+            return validation;
+         }, ct);
       }, cancellationToken);
+
+      if (result.IsSuccess)
+         await PublishPermissionAuditLogAsync(action, $"Permission {action} for role {roleId}", roleId, request, cancellationToken);
+
+      return result;
    }
 
    public async Task<Result<PermissionDto>> GetByCodeAsync(string code, CancellationToken cancellationToken = default)
