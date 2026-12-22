@@ -142,6 +142,7 @@ Delete uses the loaded user for ownership, audit information and notification va
 Use the scoped [IEventLogger](../back/src/01.Shared/Shared.Application/Contracts/IEventLogger.cs) in every module. Pass it to `BaseService(userContext, eventLogger)` and reuse the protected `_eventLogger` field. Services that do not inherit from `BaseService` inject the same interface directly.
 
 - Call `LogAuditAsync` for business and security actions. For a successful write, log after the commit. The ownership helpers already audit denied access.
+- When several actions log the same feature, use a private `Publish{Entity}AuditLogAsync` helper. Keep common arguments in the helper and pass policies that vary by action explicitly. For example, `PublishRoleAuditLogAsync` fixes retention at `Extended`, while each caller chooses the privacy level.
 - Call `LogSystemAsync` for technical events such as worker failures. Supply the user and organization IDs from the job when available. Leave unhandled HTTP exceptions to the [exception handler](01.shared.exception-handling.md).
 - Select safe metadata fields. Avoid whole requests, parameter values, credentials and raw exception text. Keep user notifications separate from logs.
 

@@ -566,6 +566,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 - Use audit logging for user/business actions.
 - Use the scoped `IEventLogger` from Shared.Application. Pass it to `BaseService` and reuse its protected `_eventLogger` field.
 - Call `LogAuditAsync` for business and security events and `LogSystemAsync` for technical events. Keep event construction and serialization in `EventLogger`.
+- When a service repeats audit calls for one feature, extract a private `Publish{Entity}AuditLogAsync` helper. Keep the module, feature and fixed policies in the helper. Pass any privacy or retention policy that varies by action explicitly at the call site.
 - Use explicit privacy and retention policies for audits. Only override the audit organization with a trusted resource scope. Sentinel uses it to restrict visibility.
 - Keep secrets, parameter values, raw exception text and stack traces out of messages and metadata. Use approved fields only.
 - Pass known organization and user IDs in workers. Keep `ILogger<T>` for local diagnostics and follow the exception handler rules above for HTTP failures.

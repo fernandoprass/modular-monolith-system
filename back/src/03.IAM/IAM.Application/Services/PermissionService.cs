@@ -120,16 +120,10 @@ public class PermissionService(
          await _iamUnitOfWork.SaveChangesAsync(ct);
          await _rolePermissionAuthorizationCache.RemoveAsync(role!.Id, ct);
 
-         await _eventLogger.LogAuditAsync(
-            IamConst.System.ModuleName,
-            IamConst.Logger.Feature.Permissions,
+         await PublishPermissionAuditLogAsync(
             IamConst.Logger.Action.Assign,
-            AuditPrivacyLevel.High,
-            RetentionPolicy.Extended,
             $"Assigned permissions to role {role.Id}",
-            role.Id,
-            request,
-            cancellationToken: ct);
+            role.Id, request, ct);
 
          return Result.Success(new PermissionAssignedInfo());
       }, cancellationToken);
@@ -158,16 +152,10 @@ public class PermissionService(
          await _iamUnitOfWork.SaveChangesAsync(ct);
          await _rolePermissionAuthorizationCache.RemoveAsync(role!.Id, ct);
 
-         await _eventLogger.LogAuditAsync(
-            IamConst.System.ModuleName,
-            IamConst.Logger.Feature.Permissions,
+         await PublishPermissionAuditLogAsync(
             IamConst.Logger.Action.Unassign,
-            AuditPrivacyLevel.High,
-            RetentionPolicy.Extended,
             $"Unassigned permissions from role {role.Id}",
-            role.Id,
-            request,
-            cancellationToken: ct);
+            role.Id, request, ct);
 
          return Result.Success(new PermissionUnassignedInfo());
       }, cancellationToken);
@@ -193,4 +181,12 @@ public class PermissionService(
       var code = Permission.BuildCode(module, resource, action);
       return await _permissionQueryRepository.CodeExistsAsync(code, excludedId, cancellationToken);
    }
+
+   private Task PublishPermissionAuditLogAsync(
+      string action, string description,
+      Guid targetId, object metadata, CancellationToken cancellationToken = default) =>
+      _eventLogger.LogAuditAsync(
+         IamConst.System.ModuleName, IamConst.Logger.Feature.Permissions, action,
+         AuditPrivacyLevel.High, RetentionPolicy.Extended,
+         description, targetId, metadata, cancellationToken: cancellationToken);
 }

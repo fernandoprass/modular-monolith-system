@@ -102,16 +102,10 @@ public class OrganizationService(
 
          if (result.IsSuccess)
          {
-            await _eventLogger.LogAuditAsync(
-               IamConst.System.ModuleName,
-               IamConst.Logger.Feature.Organizations,
+            await PublishOrganizationAuditLogAsync(
                IamConst.Logger.Action.Update,
-               AuditPrivacyLevel.Medium,
-               RetentionPolicy.Compliance,
                $"Updated organization {organization.Id}",
-               organization.Id,
-               request,
-               cancellationToken: ct);
+               organization.Id, request, ct);
          }
 
          return result;
@@ -144,16 +138,10 @@ public class OrganizationService(
 
          if (result.IsSuccess)
          {
-            await _eventLogger.LogAuditAsync(
-               IamConst.System.ModuleName,
-               IamConst.Logger.Feature.Organizations,
+            await PublishOrganizationAuditLogAsync(
                IamConst.Logger.Action.UpdateCode,
-               AuditPrivacyLevel.Medium,
-               RetentionPolicy.Compliance,
                $"Updated organization code {organization.Id}",
-               organization.Id,
-               request,
-               cancellationToken: ct);
+               organization.Id, request, ct);
          }
 
          return result;
@@ -167,4 +155,12 @@ public class OrganizationService(
 
       return Result.Success(IamTranslatedMessagesProvider.Instance.UpdatedSuccess(IamConst.Message.Variable.Organization));
    }
+
+   private Task PublishOrganizationAuditLogAsync(
+      string action, string description,
+      Guid targetId, object metadata, CancellationToken cancellationToken = default) =>
+      _eventLogger.LogAuditAsync(
+         IamConst.System.ModuleName, IamConst.Logger.Feature.Organizations, action,
+         AuditPrivacyLevel.Medium, RetentionPolicy.Compliance,
+         description, targetId, metadata, cancellationToken: cancellationToken);
 }
