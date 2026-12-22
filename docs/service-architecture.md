@@ -133,13 +133,13 @@ Delete uses the loaded user for ownership, audit information and notification va
 > For existing records, check the `OrganizationId` stored on the resource. Never trust a client-supplied ID as proof of ownership. For searches and lookups, also restrict the query to the organizations the caller can access.
 
 - **Ownership.** [BaseService](../back/src/01.Shared/Shared.Application/Services/BaseService.cs) allows system administrators or callers whose organization matches the resource. On update and delete, the ownership check runs before the missing-user check. A missing ID can therefore produce an ownership failure for a non-admin.
-- **HTTP responses.** IAM's [BaseController](../back/src/03.IAM/IAM.API/Controllers/BaseController.cs) maps null to 404, a non-null `Result` with errors to 400, and success to 200. A `NotFoundError` inside a failed result follows the 400 branch. The controller translates result messages using the caller's language.
+- **HTTP responses.** The shared [BaseController](../back/src/01.Shared/Shared.Infrastructure/Controllers/BaseController.cs) maps null to 404, a non-null `Result` with errors to 400, and success to 200. A `NotFoundError` inside a failed result defaults to 400. Keep endpoint-specific mappings in the owning controller. For example, [LookupController.Update](../back/src/01.Shared/Shared.API/Controllers/LookupController.cs) returns 409 for a stale revision.
 - **Persistence.** [IamUnitOfWork](../back/src/03.IAM/IAM.Infrastructure/UoW/IamUnitOfWork.cs) exposes repositories that share one `IamDbContext`. Reuse inherited repository methods for ordinary operations. Add a custom method when the operation needs a specific load shape, such as a user with roles.
 - **Events.** These writes save before publishing. A later publishing failure does not undo the database commit. See [Redis messaging](redis.messaging-system.md#streams) for the current Courier delivery limitation.
 
 ## Translation rules
 
-For API business messages, **return message objects from the service and translate them once in the module's base controller**. Follow the [IAM BaseController](../back/src/03.IAM/IAM.API/Controllers/BaseController.cs) or [Shared BaseController](../back/src/01.Shared/Shared.API/Controllers/BaseController.cs) when adding or updating endpoints.
+For API business messages, **return message objects from the service and translate them once in the shared base controller**. Import `Shared.Infrastructure.Controllers` and pass `IUserContext` to `BaseController(userContext)`. Keep concrete controllers in the module API. The module needs no reference to the `Shared.API` host.
 
 ### Choose the response language
 

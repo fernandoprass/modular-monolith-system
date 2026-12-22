@@ -1,6 +1,6 @@
 # --- Configuration ---
 $DOTNET_VERSION    = "net10.0"               # Target framework
-$FOLDER_NAME       = "02.Sentinel"           # Physical folder (e.g., 02.Sentinel)
+$FOLDER_NAME       = "05.CRM"                # Physical folder (e.g., 02.Sentinel)
 $MODULE_NAME       = "Sentinel"              # Project prefix (e.g., Sentinel)
 $EXISTING_SLN_NAME = "CoreModularSystem.slnx" # Global solution file in back
 
@@ -15,6 +15,11 @@ $SLN_PATH   = Join-Path $BACK_PATH $EXISTING_SLN_NAME
 # 2. Pre-flight Checks
 if (-not (Test-Path $SLN_PATH)) { 
     Write-Host "[ERROR] Solution not found at $SLN_PATH" -ForegroundColor Red; return 
+}
+
+$ApiPath = Join-Path (Join-Path $SRC_PATH $FOLDER_NAME) "$MODULE_NAME.API"
+if (Test-Path -LiteralPath $ApiPath) {
+    throw "Refusing to overwrite an existing API at $ApiPath"
 }
 
 # 3. Create Root Folders
@@ -64,8 +69,26 @@ $InfraPath = Add-Project "Infrastructure" "classlib" $MODULE_SRC_ROOT -Reference
     New-Item -ItemType Directory -Path (Join-Path $InfraPath $_) -Force | Out-Null 
 }
 
-# API
-Add-Project "API" "webapi" $MODULE_SRC_ROOT -References @("Domain", "Application", "Infrastructure") | Out-Null
+# Start with an empty web host so the template does not add a sample endpoint.
+$ApiPath = Add-Project "API" "web" $MODULE_SRC_ROOT -References @("Domain", "Application", "Infrastructure")
+dotnet add $ApiPath reference (Join-Path $SRC_PATH "01.Shared\Shared.Infrastructure\Shared.Infrastructure.csproj") | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $ApiPath "Controllers") -Force | Out-Null
+
+@'
+global using Shared.Application.Contracts;
+global using Shared.Infrastructure.Controllers;
+using Shared.Infrastructure.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllers();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUserContext, AspNetUserContext>();
+
+var app = builder.Build();
+app.UseHttpsRedirection();
+app.MapControllers();
+app.Run();
+'@ | Set-Content -LiteralPath (Join-Path $ApiPath "Program.cs") -Encoding UTF8
 
 # --- 2. Create Test Project in back/tests/unit/$FOLDER_NAME ---
 # Project Name: Sentinel.Application.Tests

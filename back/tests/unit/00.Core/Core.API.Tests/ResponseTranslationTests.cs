@@ -13,7 +13,10 @@ using NSubstitute;
 using Sentinel.API.Controllers;
 using Sentinel.Application.Contracts;
 using Sentinel.Domain.DTOs.Responses;
+using Shared.API.Controllers;
+using Shared.Application.Contracts;
 using Shared.Domain;
+using Shared.Domain.DTOs.Requests;
 using Shared.Domain.Enums;
 using Shared.Domain.Messages;
 using Shared.Infrastructure.Security;
@@ -29,6 +32,22 @@ public class ResponseTranslationTests
    private static readonly SharedTranslatedMessagesProvider SharedMessages = SharedTranslatedMessagesProvider.Instance;
 
    public static TheoryData<string> Languages => new(LanguageOptions.AllowedLanguages);
+
+   [Theory]
+   [MemberData(nameof(Languages))]
+   public async Task LookupUpdateTranslatesStaleRevisionAsConflictAndOtherErrorsAsBadRequest(string language)
+   {
+      var service = Substitute.For<ILookupService>();
+      var id = Guid.NewGuid();
+      var request = new LookupUpdateRequest(null, true, []);
+      service.UpdateAsync(id, request, Token).Returns(
+         Result.Failure(SharedMessages.Error(SharedTranslatedMessagesProvider.LookupConcurrencyError)),
+         Result.Failure(new NotFoundError()));
+      var controller = new LookupController(service, Context(language));
+
+      Body(await controller.Update(id, request, Token), 409, language, SharedTranslatedMessagesProvider.LookupConcurrencyError);
+      Body(await controller.Update(id, request, Token), 400, language, SharedTranslatedMessagesProvider.NotFoundError);
+   }
 
    [Theory]
    [MemberData(nameof(Languages))]

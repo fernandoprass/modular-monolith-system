@@ -7,6 +7,7 @@ using Sentinel.Domain.DTOs.Requests;
 using Shared.Application.Contracts;
 using Shared.Domain.Messages;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Controllers;
 
 namespace Sentinel.API.Controllers;
 

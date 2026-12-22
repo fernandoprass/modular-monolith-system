@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Application.Contracts;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Controllers;
 
 namespace Courier.API.Controllers;
 

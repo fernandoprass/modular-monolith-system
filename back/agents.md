@@ -461,14 +461,13 @@ var validation = _userValidator.ValidateCreate(request, organizationExists, emai
 
 ### BaseController
 
-- Module controllers should inherit their module's `BaseController`. Do not duplicate response helpers such as `Respond` in individual controllers.
-- Use `IAM.API/Controllers/BaseController.cs` and `Shared.API/Controllers/BaseController.cs` as the pattern for new or updated base controllers.
-- Put `[ApiController]` on the base class and inject `IUserContext` for the response language.
+- All module controllers inherit [Shared.Infrastructure.Controllers.BaseController](src/01.Shared/Shared.Infrastructure/Controllers/BaseController.cs). Pass `IUserContext` to `BaseController(userContext)`. The base class supplies `[ApiController]`.
+- Keep concrete controllers in their module API. Do not copy the base class, duplicate response helpers, or reference `Shared.API` for controller reuse.
 - Provide `OkOrNotFound` overloads for `Result<T>`, `Result`, and plain reference-type values.
 - Translate result messages with `WithLanguage(_userContext.Language)`, preserving `Result<T>.Data`.
 - Follow the existing mapping: a null result/value returns `404`; a result with errors returns `400`; success returns `200`.
-- A `NotFoundError` inside a non-null result therefore returns `400` under this convention. Do not introduce a different mapping in an individual controller.
-- Preserve endpoint-specific success responses such as `201 Created`. Use `Translate(result)` for their response bodies.
+- A `NotFoundError` inside a non-null result therefore defaults to `400`. Preserve existing endpoint-specific statuses and use `Translate(result)` for their response bodies.
+- Keep feature-specific mappings in the owning controller. Only `LookupController.Update` maps `LookupConcurrencyError` to `409 Conflict`.
 - These helpers handle service results; authentication and authorization middleware retain their own HTTP responses.
 
 ---

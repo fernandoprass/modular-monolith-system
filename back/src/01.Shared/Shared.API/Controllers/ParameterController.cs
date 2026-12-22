@@ -6,6 +6,7 @@ using Shared.Domain;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.Enums;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Controllers;
 
 namespace Shared.API.Controllers;
 

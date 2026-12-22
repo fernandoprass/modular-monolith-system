@@ -354,6 +354,7 @@ Main folders:
 Shared.Infrastructure/
 +-- Authorization/
 +-- Configurations/
++-- Controllers/
 +-- ExceptionHandling/
 +-- Messaging/
 +-- Migrations/
@@ -364,6 +365,10 @@ Shared.Infrastructure/
 +-- SharedDbContext.cs
 +-- SharedDependencyInjection.cs
 ```
+
+### BaseController
+
+Every module API inherits [BaseController](Shared.Infrastructure/Controllers/BaseController.cs) to translate results and map standard HTTP responses. The class is abstract and exposes no endpoints. The lookup and parameter endpoints belong to Shared.API. See the [service guide](../../../docs/service-architecture.md#translation-rules) for usage.
 
 ### SharedDbContext
 

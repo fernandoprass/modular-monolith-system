@@ -4,7 +4,7 @@ using Myce.Response.Messages;
 using Shared.Application.Contracts;
 using Shared.Domain.Messages;
 
-namespace Courier.API.Controllers;
+namespace Shared.Infrastructure.Controllers;
 
 [ApiController]
 public abstract class BaseController(IUserContext userContext) : ControllerBase
