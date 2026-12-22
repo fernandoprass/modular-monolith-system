@@ -12,7 +12,7 @@ public class SeederPermissions(
    IPermissionRepository permissionRepository,
    IIamUnitOfWork iamUnitOfWork)
 {
-   private IEnumerable<Permission> _existingPermissions;
+   private IEnumerable<Permission> _existingPermissions = [];
 
    public async Task SeedAsync(CancellationToken cancellationToken = default)
    {
@@ -25,6 +25,13 @@ public class SeederPermissions(
       await AddSentinelPermissions(cancellationToken);
 
       await AddCourierPermissions(cancellationToken);
+
+      await AddPermissionAsync(SharedPermission.Parameters.MyOrganization, "Organization Settings", "Allows viewing and updating own organization settings.", cancellationToken);
+      await AddPermissionAsync(SharedPermission.Parameters.Read, "Read Parameters", "Allows reading parameters.", cancellationToken);
+      await AddPermissionAsync(SharedPermission.Parameters.Write, "Edit Parameters", "Allows updating parameters.", cancellationToken);
+      await AddPermissionAsync(SharedPermission.Parameters.Override, "Override Parameters", "Allows overriding parameters.", cancellationToken);
+      await AddPermissionAsync(SharedPermission.Parameters.Me, "User Settings", "Allows users to view and update their own settings.", cancellationToken);
+
       await AddPermissionAsync(SharedPermission.Lookups.Read, "Read Lookups", "Allows reading shared and own organization lookups.", cancellationToken);
       await AddPermissionAsync(SharedPermission.Lookups.Create, "Create Lookups", "Allows creating lookups in the authorized scope.", cancellationToken);
       await AddPermissionAsync(SharedPermission.Lookups.Update, "Update Lookups", "Allows updating lookups in the authorized scope.", cancellationToken);
@@ -52,11 +59,7 @@ public class SeederPermissions(
       await AddPermissionAsync(IamPermission.OrganizationProfile.Read, "Read Own Organization Profile", "Allows viewing own organization profile.", cancellationToken);
       await AddPermissionAsync(IamPermission.OrganizationProfile.Write, "Update Own Organization Profile", "Allows updating own organization profile.", cancellationToken);
       await AddPermissionAsync(IamPermission.OrganizationProfile.Delete, "Delete Own Organization Profile", "Allows deleting own organization profile.", cancellationToken);
-      await AddPermissionAsync(IamPermission.OrganizationProfile.Parameters, "Organization Settings", "Allows viewing and updating own organization settings.", cancellationToken);
 
-      await AddPermissionAsync(IamPermission.Parameters.Read, "Read Parameters", "Allows reading parameters.", cancellationToken);
-      await AddPermissionAsync(IamPermission.Parameters.Write, "Edit Parameters", "Allows updating parameters.", cancellationToken);
-      await AddPermissionAsync(IamPermission.Parameters.Override, "Override Parameters", "Allows overriding parameters.", cancellationToken);
 
       await AddPermissionAsync(IamPermission.Permissions.Read, "Read Permissions", "Allows reading permissions.", cancellationToken);
       await AddPermissionAsync(IamPermission.Permissions.Write, "Edit Permissions", "Allows updating permissions.", cancellationToken);
@@ -76,7 +79,6 @@ public class SeederPermissions(
       await AddPermissionAsync(IamPermission.UserProfile.Write, "Update Own Profile", "Allows users to update their own profile.", cancellationToken);
       await AddPermissionAsync(IamPermission.UserProfile.Delete, "Delete Own Profile", "Allows users to delete their own profile.", cancellationToken);
       await AddPermissionAsync(IamPermission.UserProfile.ViewAccess, "View Own Roles and Permissions", "Allows users to view their own roles and permissions.", cancellationToken);
-      await AddPermissionAsync(IamPermission.UserProfile.Parameters, "User Settings", "Allows users to view and update their own settings.", cancellationToken);
    }
 
    private async Task AddCourierPermissions(CancellationToken cancellationToken)

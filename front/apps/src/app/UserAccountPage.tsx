@@ -6,6 +6,7 @@ import { UserPreferencePage } from '../resources/courier/user-preferences/UserPr
 import { ParameterSettingsPage } from '../resources/iam/parameters/ParameterSettingsPage'
 import { UserProfileSection, UserSecuritySection } from '../resources/iam/users/UserProfilePage'
 import { COURIER_PERMISSIONS } from '../shared/courierConstants'
+import { SHARED_PERMISSIONS } from '../shared/sharedConstants'
 import { IAM_PERMISSIONS } from '../shared/iamConstants'
 import { hasPermissionCode } from '../shared/permissions'
 import { useTranslate } from './i18n/i18n'
@@ -26,7 +27,7 @@ export function UserAccountPage() {
   const { permissions } = useAuth()
   const { section } = useParams<{ section: string }>()
   const canViewSecurity = hasPermissionCode(permissions, IAM_PERMISSIONS.userProfile.viewAccess)
-  const canViewSettings = hasPermissionCode(permissions, IAM_PERMISSIONS.userProfile.parameters)
+  const canViewSettings = hasPermissionCode(permissions, SHARED_PERMISSIONS.parameters.me)
   const canViewCommunication = hasPermissionCode(permissions, COURIER_PERMISSIONS.userPreferences.read)
   const availableSections: UserAccountSection[] = [
     USER_ACCOUNT_SECTIONS.profile,

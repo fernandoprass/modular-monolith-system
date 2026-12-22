@@ -83,7 +83,7 @@ Examples:
 /api/v1/iam/organizations
 /api/v1/iam/roles
 /api/v1/iam/permissions
-/api/v1/iam/parameters
+/api/v1/shared/parameters
 ```
 
 Keep API path strings in frontend constants.
@@ -209,13 +209,12 @@ Main frontend resources should likely start with:
 - users
 - roles
 - permissions
-- parameters
 
 ---
 
-## Important IAM Endpoints
+## Important IAM and Shared Endpoints
 
-These examples follow the [IAM controllers](../back/src/03.IAM/IAM.API/Controllers). Check action signatures for query parameters and request bodies.
+These examples follow the [Shared controllers](../back/src/01.Shared/Shared.API/Controllers) and [IAM controllers](../back/src/03.IAM/IAM.API/Controllers). Check action signatures for query parameters and request bodies.
 
 ### Authentication
 
@@ -244,17 +243,17 @@ PUT    /api/v1/iam/organizations/profile
 DELETE /api/v1/iam/organizations/profile
 ```
 
-### Parameters
+### Shared parameters
 
 ```text
-GET    /api/v1/iam/parameters/{id}
-GET    /api/v1/iam/parameters
-GET    /api/v1/iam/parameters/my-organization
-GET    /api/v1/iam/parameters/me
-GET    /api/v1/iam/parameters/value
-PUT    /api/v1/iam/parameters/{id}
-PUT    /api/v1/iam/parameters/{id}/override
-DELETE /api/v1/iam/parameters/{id}/override
+GET    /api/v1/shared/parameters/{id}
+GET    /api/v1/shared/parameters
+GET    /api/v1/shared/parameters/my-organization
+GET    /api/v1/shared/parameters/me
+GET    /api/v1/shared/parameters/value
+PUT    /api/v1/shared/parameters/{id}
+PUT    /api/v1/shared/parameters/{id}/override
+DELETE /api/v1/shared/parameters/{id}/override
 ```
 
 ### Permissions
@@ -360,7 +359,7 @@ Backend authorization and ownership checks are the source of truth.
 
 ## Parameters
 
-Shared parameters are exposed through IAM API.
+Shared.API exposes parameters through the Shared and Core hosts.
 
 Parameters can have default values and override values.
 
@@ -377,7 +376,7 @@ The value endpoint can return:
 - `parameterOverrideId`
 - `overrideType`
 
-Use the parameter ID for PUT and the override ID for DELETE on `/api/v1/iam/parameters/{id}/override`.
+Use the parameter ID for PUT and the override ID for DELETE on `/api/v1/shared/parameters/{id}/override`.
 
 ---
 
@@ -400,7 +399,7 @@ IAM/OrganizationEndToEndTests.cs
 IAM/UserEndToEndTests.cs
 IAM/RoleEndToEndTests.cs
 IAM/PermissionEndToEndTests.cs
-IAM/ParameterEndToEndTests.cs
+Shared/ParameterEndToEndTests.cs
 Infrastructure/AuthenticatedCoreApiClient.cs
 ```
 

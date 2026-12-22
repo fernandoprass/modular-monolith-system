@@ -326,7 +326,7 @@ Do not use magic strings.
 
 ## 9. Parameters
 
-IAM uses Shared parameters for runtime security settings.
+IAM uses Shared parameters for runtime security settings. Shared.API exposes the parameter endpoints at `/api/v1/shared/parameters`.
 
 Examples:
 - JWT expiration.
@@ -403,7 +403,6 @@ Main controllers:
 | `OrganizationController` | Organization operations. |
 | `RoleController` | Role operations and role assignment. |
 | `PermissionController` | Permission operations and assignment. |
-| `ParameterController` | Shared parameter management through IAM API. |
 
 API project also contains:
 - JWT configuration.

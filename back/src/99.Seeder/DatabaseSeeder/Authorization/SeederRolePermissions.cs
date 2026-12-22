@@ -56,7 +56,9 @@ public class SeederRolePermissions(
       var sysAdminPermissions = GetIamSystemAdminPermissions();
       sysAdminPermissions.AddRange(GetSentinelSystemAdminPermissions());
       sysAdminPermissions.AddRange(GetCourierSystemAdminPermissions());
-      sysAdminPermissions.AddRange(GetSharedLookupPermissions());
+      sysAdminPermissions.AddRange(GetSharedAdminPermissions());
+
+      sysAdminPermissions.Add(SharedPermission.Parameters.Write);
 
       return sysAdminPermissions.Distinct().ToList();
    }
@@ -67,7 +69,7 @@ public class SeederRolePermissions(
       var orgAdminPermissions = GetIamOrganizationAdminPermissions();
       orgAdminPermissions.AddRange(GetSentinelOrganizationAdminPermissions());
       orgAdminPermissions.AddRange(GetCourierOrganizationAdminPermissions());
-      orgAdminPermissions.AddRange(GetSharedLookupPermissions());
+      orgAdminPermissions.AddRange(GetSharedAdminPermissions());
 
       return orgAdminPermissions.Distinct().ToList();
    }
@@ -79,14 +81,17 @@ public class SeederRolePermissions(
       userPermissions.AddRange(GetSentinelUserPermissions());
       userPermissions.AddRange(GetCourierUserPermissions());
       userPermissions.Add(SharedPermission.Lookups.Read);
+      userPermissions.Add(SharedPermission.Parameters.Me);
 
       return userPermissions.Distinct().ToList();
    }
 
-   #region Sentinel Permissions
-   private static List<string> GetSharedLookupPermissions() =>
-      [SharedPermission.Lookups.Read, SharedPermission.Lookups.Create, SharedPermission.Lookups.Update, SharedPermission.Lookups.Delete];
+   private static List<string> GetSharedAdminPermissions() =>
+      [SharedPermission.Lookups.Read, SharedPermission.Lookups.Create, SharedPermission.Lookups.Update, SharedPermission.Lookups.Delete,
+       SharedPermission.Parameters.Read, SharedPermission.Parameters.Override, SharedPermission.Parameters.Me,
+       SharedPermission.Parameters.MyOrganization];
 
+   #region Sentinel Permissions
    private static List<string> GetSentinelSystemAdminPermissions()
    {
       var sentinelSytemAdminPermissions = new List<string>
@@ -122,7 +127,6 @@ public class SeederRolePermissions(
          IamPermission.Organizations.Read,
          IamPermission.Organizations.Write,
 
-         IamPermission.Parameters.Write,
          IamPermission.Permissions.Write,
 
          IamPermission.Users.UpdateSupportUser,
@@ -141,14 +145,11 @@ public class SeederRolePermissions(
          IamPermission.OrganizationProfile.Read,
          IamPermission.OrganizationProfile.Write,
          IamPermission.OrganizationProfile.Delete,
-         IamPermission.OrganizationProfile.Parameters,
 
          IamPermission.Roles.Read,
          IamPermission.Roles.Write,
          IamPermission.Roles.Assign,
 
-         IamPermission.Parameters.Read,
-         IamPermission.Parameters.Override,
          IamPermission.Permissions.Read,
          IamPermission.Permissions.Assign,
 
@@ -170,7 +171,6 @@ public class SeederRolePermissions(
          IamPermission.UserProfile.Write,
          IamPermission.UserProfile.Delete,
          IamPermission.UserProfile.ViewAccess,
-         IamPermission.UserProfile.Parameters,
       ];
    }
    #endregion

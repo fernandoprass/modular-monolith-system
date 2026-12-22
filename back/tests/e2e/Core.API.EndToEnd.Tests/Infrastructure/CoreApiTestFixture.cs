@@ -109,7 +109,7 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
       var iamDbContext = scope.ServiceProvider.GetRequiredService<IamDbContext>();
       var sharedDbContext = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
 
-      var permissions = CreateIamPermissions();
+      var permissions = CreatePermissions();
       iamDbContext.Permissions.AddRange(permissions);
 
       var organizationAdminRole = Role.Create("Organization Admin", "Access to organization resources.", false, true, null);
@@ -119,15 +119,15 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
       string[] profileGrants =
       [
          IamPermission.UserProfile.Read, IamPermission.UserProfile.Write, IamPermission.UserProfile.Delete,
-         IamPermission.UserProfile.ViewAccess, IamPermission.UserProfile.Parameters
+         IamPermission.UserProfile.ViewAccess, SharedPermission.Parameters.Me
       ];
       string[] adminGrants =
       [
          .. profileGrants,
          IamPermission.OrganizationProfile.Read, IamPermission.OrganizationProfile.Write,
-         IamPermission.OrganizationProfile.Delete, IamPermission.OrganizationProfile.Parameters,
+         IamPermission.OrganizationProfile.Delete, SharedPermission.Parameters.MyOrganization,
          IamPermission.Roles.Read, IamPermission.Roles.Write, IamPermission.Roles.Assign,
-         IamPermission.Parameters.Read, IamPermission.Parameters.Override,
+         SharedPermission.Parameters.Read, SharedPermission.Parameters.Override,
          IamPermission.Permissions.Read, IamPermission.Permissions.Assign,
          IamPermission.Users.Read, IamPermission.Users.Write, IamPermission.Users.UpdateOrganizationAdmin
       ];
@@ -155,10 +155,11 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
       Assert.Equal(organizationAdminRole.Id, await parameters.GetGuidAsync(IamParam.Role.DefaultRoleIdForOrganizationAdministrator));
    }
 
-   private static List<Permission> CreateIamPermissions()
+   private static List<Permission> CreatePermissions()
    {
       return typeof(IamPermission)
          .GetNestedTypes()
+         .Append(typeof(SharedPermission.Parameters))
          .SelectMany(type => type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
          .Where(field => field.IsLiteral && field.FieldType == typeof(string))
          .Select(field => (string)field.GetRawConstantValue()!)

@@ -88,6 +88,7 @@
     <Project Path="tests/unit/00.Core/Core.API.Tests/Core.API.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/unit/01.Shared/">
+    <Project Path="tests/unit/01.Shared/Shared.API.Tests/Shared.API.Tests.csproj" />
     <Project Path="tests/unit/01.Shared/Shared.Application.Tests/Shared.Application.Tests.csproj" />
     <Project Path="tests/unit/01.Shared/Shared.Domain.Tests/Shared.Domain.Tests.csproj" />
     <Project Path="tests/unit/01.Shared/Shared.Infrastructure.Tests/Shared.Infrastructure.Tests.csproj" />

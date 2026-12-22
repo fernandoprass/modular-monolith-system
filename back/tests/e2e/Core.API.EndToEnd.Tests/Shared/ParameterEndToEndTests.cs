@@ -1,8 +1,9 @@
+using Core.API.EndToEnd.Tests.Iam;
 using Core.API.EndToEnd.Tests.Infrastructure;
 using IAM.Domain;
 using Shared.Domain.DTOs.Requests;
 
-namespace Core.API.EndToEnd.Tests.Iam;
+namespace Core.API.EndToEnd.Tests.Parameters;
 
 [Collection<IamCollection>]
 public class ParameterEndToEndTests(IamFixture fixture)

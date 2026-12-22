@@ -294,7 +294,7 @@ public sealed class AuthenticatedCoreApiClient
          query.Add($"Title={Uri.EscapeDataString(request.Title)}");
       }
 
-      var uri = "/api/v1/iam/parameters";
+      var uri = "/api/v1/shared/parameters";
       if (query.Count > 0)
       {
          uri = $"{uri}?{string.Join("&", query)}";
@@ -311,7 +311,7 @@ public sealed class AuthenticatedCoreApiClient
       string key,
       CancellationToken cancellationToken = default)
    {
-      var response = await SendAsync(HttpMethod.Get, $"/api/v1/iam/parameters/value?key={Uri.EscapeDataString(key)}", cancellationToken: cancellationToken);
+      var response = await SendAsync(HttpMethod.Get, $"/api/v1/shared/parameters/value?key={Uri.EscapeDataString(key)}", cancellationToken: cancellationToken);
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
 
       return await response.ReadResultDataAsync<ParameterValueDto>(cancellationToken);
@@ -322,7 +322,7 @@ public sealed class AuthenticatedCoreApiClient
       ParameterOwnerUpdateRequest request,
       CancellationToken cancellationToken = default)
    {
-      var response = await SendAsync(HttpMethod.Put, $"/api/v1/iam/parameters/{id}/override", request, cancellationToken);
+      var response = await SendAsync(HttpMethod.Put, $"/api/v1/shared/parameters/{id}/override", request, cancellationToken);
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
    }
 
@@ -330,7 +330,7 @@ public sealed class AuthenticatedCoreApiClient
       Guid id,
       CancellationToken cancellationToken = default)
    {
-      var response = await SendAsync(HttpMethod.Delete, $"/api/v1/iam/parameters/{id}/override", cancellationToken: cancellationToken);
+      var response = await SendAsync(HttpMethod.Delete, $"/api/v1/shared/parameters/{id}/override", cancellationToken: cancellationToken);
       await response.EnsureSuccessStatusCodeAsync(cancellationToken);
    }
 

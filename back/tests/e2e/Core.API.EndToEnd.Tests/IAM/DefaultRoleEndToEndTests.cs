@@ -4,6 +4,7 @@ using IAM.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Application.Contracts;
+using Shared.Domain;
 using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
 using Shared.Infrastructure;
@@ -105,8 +106,15 @@ public class DefaultRoleEndToEndTests(IamFixture fixture)
       var userGrants = await GrantsAsync(userId);
       Assert.Contains(IamPermission.OrganizationProfile.Write, adminGrants);
       Assert.Contains(IamPermission.Users.Write, adminGrants);
-      Assert.Contains(IamPermission.UserProfile.Read, userGrants);
-      Assert.All(userGrants, code => Assert.StartsWith("iam.userprofile.", code));
+      Assert.Contains(SharedPermission.Parameters.MyOrganization, adminGrants);
+      Assert.Contains(SharedPermission.Parameters.Override, adminGrants);
+      Assert.DoesNotContain(SharedPermission.Parameters.Write, adminGrants);
+      string[] personalGrants =
+      [
+         IamPermission.UserProfile.Read, IamPermission.UserProfile.Write, IamPermission.UserProfile.Delete,
+         IamPermission.UserProfile.ViewAccess, SharedPermission.Parameters.Me
+      ];
+      Assert.Equal(personalGrants.Order(), userGrants.Order());
       Assert.DoesNotContain(IamPermission.Organizations.Write, adminGrants);
       Assert.DoesNotContain(IamPermission.Organizations.Read, adminGrants);
 
