@@ -1,111 +1,414 @@
-# --- Configuration ---
-$DOTNET_VERSION    = "net10.0"               # Target framework
-$FOLDER_NAME       = "05.CRM"                # Physical folder (e.g., 02.Sentinel)
-$MODULE_NAME       = "Sentinel"              # Project prefix (e.g., Sentinel)
-$EXISTING_SLN_NAME = "CoreModularSystem.slnx" # Global solution file in back
+# Edit these values before running the script from any directory.
+$DOTNET_VERSION    = "net10.0"
+$FOLDER_NAME       = "05.CRM"
+$MODULE_NAME       = "CRM"
+$EXISTING_SLN_NAME = "CoreModularSystem.slnx"
+$DATABASE          = "PostgreSQL" # PostgreSQL, MongoDB or None
+$LOCAL_PORT        = 4058
+$DOCKER_PORT       = 5058
+$INCLUDE_CORE      = $true
+$INCLUDE_DOCKER    = $true
+$WHAT_IF           = $false      # Print the proposed changes without writing files.
 
-# 1. Path Calculation
-$INFRA_PATH = $PSScriptRoot
-$ROOT_PATH  = Resolve-Path (Join-Path $INFRA_PATH "..")
-$BACK_PATH  = Join-Path $ROOT_PATH "back"
-$SRC_PATH   = Join-Path $BACK_PATH "src"
-$TESTS_PATH = Join-Path $BACK_PATH "tests\unit"
-$SLN_PATH   = Join-Path $BACK_PATH $EXISTING_SLN_NAME
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$templateRoot = Join-Path $PSScriptRoot 'templates/module'
+$utf8 = [Text.UTF8Encoding]::new($false)
+$plan = [ordered]@{}
+$originals = @{}
+$solution = "back/$EXISTING_SLN_NAME"
+$core = 'back/src/00.Core/Core.API'
+$source = "back/src/$FOLDER_NAME"
+$tests = "back/tests/unit/$FOLDER_NAME"
+$slug = $MODULE_NAME.ToLowerInvariant()
+$prefix = if ($MODULE_NAME -ceq $MODULE_NAME.ToUpperInvariant()) {
+    $MODULE_NAME.Substring(0,1) + $slug.Substring(1)
+} else { $MODULE_NAME }
+$bruno = "back/tests/bruno/$($FOLDER_NAME.ToLowerInvariant())"
+$api = "$source/$MODULE_NAME.API"
 
-# 2. Pre-flight Checks
-if (-not (Test-Path $SLN_PATH)) { 
-    Write-Host "[ERROR] Solution not found at $SLN_PATH" -ForegroundColor Red; return 
+function Read-InputFile([string]$Path) {
+    $file = Join-Path $root $Path
+    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required file missing: $Path" }
+    return [IO.File]::ReadAllText($file)
 }
 
-$ApiPath = Join-Path (Join-Path $SRC_PATH $FOLDER_NAME) "$MODULE_NAME.API"
-if (Test-Path -LiteralPath $ApiPath) {
-    throw "Refusing to overwrite an existing API at $ApiPath"
-}
-
-# 3. Create Root Folders
-$MODULE_SRC_ROOT  = New-Item -ItemType Directory -Path (Join-Path $SRC_PATH $FOLDER_NAME) -Force
-$MODULE_TEST_ROOT = New-Item -ItemType Directory -Path (Join-Path $TESTS_PATH $FOLDER_NAME) -Force
-
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "Creating Module: $MODULE_NAME"
-Write-Host "In Folder:       $FOLDER_NAME"
-Write-Host "==========================================" -ForegroundColor Cyan
-
-# Helper function to create projects and add to SLN
-function Add-Project {
-    param($Name, $Template, $Path, $References = @())
-    $FullProjectName = "$MODULE_NAME.$Name"
-    $ProjectPath = Join-Path $Path $FullProjectName
-    
-    Write-Host "--> Creating $FullProjectName..." -ForegroundColor Green
-    dotnet new $Template -n $FullProjectName -o $ProjectPath -f $DOTNET_VERSION | Out-Null
-    dotnet sln $SLN_PATH add $ProjectPath | Out-Null
-    
-    foreach ($Ref in $References) {
-        # References are always within the same SRC_ROOT for business projects
-        dotnet add $ProjectPath reference (Join-Path $MODULE_SRC_ROOT "$MODULE_NAME.$Ref") | Out-Null
+function Add-OutputFile([string]$Path, [string]$Content) {
+    if ($plan.Contains($Path)) { throw "Duplicate output: $Path" }
+    if ((Test-Path -LiteralPath (Join-Path $root $Path)) -and !$originals.ContainsKey($Path)) {
+        throw "Refusing to overwrite $Path"
     }
-    return $ProjectPath
+    $plan[$Path] = $Content
 }
 
-# --- 1. Create Projects in back/src/$FOLDER_NAME ---
-Set-Location $MODULE_SRC_ROOT
-
-# Domain
-$DomainPath = Add-Project "Domain" "classlib" $MODULE_SRC_ROOT
-"DTOs", "Entities", "Interfaces", "Mappers", "Messages" | ForEach-Object { 
-    New-Item -ItemType Directory -Path (Join-Path $DomainPath $_) -Force | Out-Null 
+function Edit-Integration([string]$Path, [string]$Pattern, [scriptblock]$Replacement) {
+    if (!$originals.ContainsKey($Path)) {
+        $originals[$Path] = Read-InputFile $Path
+        $plan[$Path] = $originals[$Path]
+    }
+    $content = $plan[$Path]
+    $hits = [regex]::Matches($content, $Pattern)
+    if ($hits.Count -ne 1) { throw "Expected one integration point in $Path for $Pattern. Found $($hits.Count)." }
+    $hit = $hits[0]
+    $insert = & $Replacement $hit.Value
+    if ($content.Contains("`r`n")) { $insert = $insert -replace '\r?\n', "`r`n" }
+    $plan[$Path] = $content.Remove($hit.Index, $hit.Length).Insert($hit.Index, $insert)
 }
 
-# Application
-$AppPath = Add-Project "Application" "classlib" $MODULE_SRC_ROOT -References @("Domain")
-"Contracts", "Services", "Validators" | ForEach-Object { 
-    New-Item -ItemType Directory -Path (Join-Path $AppPath $_) -Force | Out-Null 
+function Expand-ModuleTemplate([string]$Name) {
+    $content = [IO.File]::ReadAllText((Join-Path $templateRoot "$Name.template"))
+    foreach ($key in $values.Keys) {
+        $content = $content.Replace("{{$key}}", [string]$values[$key])
+    }
+    if ($content -cmatch '\{\{[A-Z]\w*\}\}') { throw "Unresolved placeholder $($Matches[0]) in $Name" }
+    return $content.TrimEnd() + "`n"
 }
 
-# Infrastructure
-$InfraPath = Add-Project "Infrastructure" "classlib" $MODULE_SRC_ROOT -References @("Domain", "Application")
-"Configurations", "Migrations", "QueryRepositories", "Repositories" | ForEach-Object { 
-    New-Item -ItemType Directory -Path (Join-Path $InfraPath $_) -Force | Out-Null 
+function Invoke-Checked([string]$Command, [string[]]$Arguments) {
+    & $Command @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Command $($Arguments -join ' ') failed with exit code $LASTEXITCODE." }
 }
 
-# Start with an empty web host so the template does not add a sample endpoint.
-$ApiPath = Add-Project "API" "web" $MODULE_SRC_ROOT -References @("Domain", "Application", "Infrastructure")
-dotnet add $ApiPath reference (Join-Path $SRC_PATH "01.Shared\Shared.Infrastructure\Shared.Infrastructure.csproj") | Out-Null
-New-Item -ItemType Directory -Path (Join-Path $ApiPath "Controllers") -Force | Out-Null
+# Check every destination before creating even the temporary build.
+if ($MODULE_NAME -cnotmatch '^[A-Z][A-Za-z0-9]*$' -or
+    $FOLDER_NAME -cnotmatch ('^\d{2}\.' + [regex]::Escape($MODULE_NAME) + '$')) {
+    throw 'Use an identifier such as CRM or SalesOrder and a matching folder such as 05.CRM.'
+}
+if ($DOTNET_VERSION -cnotmatch '^net\d+\.\d+$' -or $EXISTING_SLN_NAME -notmatch '^[\w.-]+\.slnx$') {
+    throw 'Check the target framework and solution filename.'
+}
+if ($DATABASE -notin @('PostgreSQL','MongoDB','None')) { throw "Unsupported database: $DATABASE" }
+$number = $FOLDER_NAME.Substring(0,2)
+foreach ($parent in 'back/src','back/tests/unit','back/tests/bruno') {
+    $existing = Get-ChildItem -LiteralPath (Join-Path $root $parent) -Directory |
+        Where-Object { $_.Name -like "$number.*" -or $_.Name -like "*.$MODULE_NAME" }
+    if ($existing) { throw "Module number or name already in use under $parent." }
+}
+foreach ($path in $source,$tests,$bruno) {
+    if (Test-Path -LiteralPath (Join-Path $root $path)) { throw "Already exists: $path" }
+}
+$slnText = Read-InputFile $solution
+if ($slnText -match "(?i)[/\\]$MODULE_NAME\.(Domain|Application|Infrastructure|API)[/\\]") {
+    throw "$MODULE_NAME already appears in the solution."
+}
+$ports = @($LOCAL_PORT)
+if ($INCLUDE_DOCKER) { $ports += $DOCKER_PORT }
+if (($ports | Select-Object -Unique | Measure-Object).Count -ne $ports.Count) { throw 'Local and Docker ports must differ.' }
+$portFiles = @(Get-ChildItem "$root/back/src/*/*.API/Properties/launchSettings.json","$root/back/tests/bruno/environments/*.bru","$root/infra/docker-compose*.yaml" -File)
+$used = foreach ($file in $portFiles) {
+    foreach ($hit in [regex]::Matches([IO.File]::ReadAllText($file.FullName), '(?:localhost:|:-|["''])(\d{2,5})(?=[:/};"''\s]|$)')) {
+        [int]$hit.Groups[1].Value
+    }
+}
+$envFile = Join-Path $root 'infra/.env'
+if (Test-Path -LiteralPath $envFile) {
+    foreach ($line in [IO.File]::ReadLines($envFile)) {
+        if ($line -match '^\s*(\w+_PORT)\s*=\s*["'']?(\d+)') {
+            if ($Matches[1] -eq "$($slug)_API_PORT" -and $INCLUDE_DOCKER) {
+                if ([int]$Matches[2] -ne $DOCKER_PORT) { throw "Docker port conflicts with $($Matches[1]) in infra/.env." }
+            } else { $used = @($used) + [int]$Matches[2] }
+        }
+    }
+}
+foreach ($port in $ports) {
+    if ($port -isnot [int] -or $port -lt 1 -or $port -gt 65535 -or $port -in $used) {
+        throw "Invalid or occupied project port: $port"
+    }
+}
 
-@'
-global using Shared.Application.Contracts;
-global using Shared.Infrastructure.Controllers;
-using Shared.Infrastructure.Security;
+$values = @{
+    Module = $MODULE_NAME; Folder = $FOLDER_NAME; Prefix = $prefix; Slug = $slug
+    Upper = $MODULE_NAME.ToUpperInvariant(); Framework = $DOTNET_VERSION
+    LocalPort = $LOCAL_PORT; DockerPort = $DOCKER_PORT
+    DatabaseConstants = ''; DatabaseImports = ''; DatabaseRegistration = ''
+    DockerDb = ''; TestConnection = ''; DatabaseNotes = 'This module has no dedicated data store.'
+    RegistrationAssertion = '      services.Should().NotContain(d => d.ServiceType.Name.EndsWith("DbContext"));'
+    TestSettings = ''; TestDatabase = ''
+}
+$dbPackages = @()
+$folders = @('Domain/DTOs/Requests','Domain/DTOs/Responses','Domain/Entities','Domain/Enums','Domain/Interfaces',
+    'Domain/Mappers','Domain/Repositories','Domain/QueryRepositories','Application/Contracts','Application/Services',
+    'Application/Orchestrators','Application/Validators','Infrastructure/QueryRepositories','Infrastructure/Repositories')
+switch ($DATABASE) {
+    PostgreSQL {
+        $folders += 'Infrastructure/Configurations','Infrastructure/Migrations'
+        $dbPackages = @('Microsoft.EntityFrameworkCore','Npgsql.EntityFrameworkCore.PostgreSQL')
+        $values.DatabaseConstants = @"
+   public static class Database
+   {
+      public const string ConnectionString = "$($prefix)Db";
+      public const string Schema = "$slug";
+   }
+"@
+        $values.DatabaseImports = "using $MODULE_NAME.Domain;`nusing $MODULE_NAME.Domain.Interfaces;`nusing $MODULE_NAME.Infrastructure.UoW;`nusing Shared.Domain;`nusing Shared.Infrastructure;"
+        $values.DatabaseRegistration = @"
+      var connection = configuration.GetConnectionString($($prefix)Const.Database.ConnectionString)
+         ?? configuration.GetConnectionString(SharedConst.Database.ConnectionString)
+         ?? throw new InvalidOperationException("$MODULE_NAME database connection string is required.");
+      services.AddDbContext<$($prefix)DbContext>(options => options.ConfigureApiDatabase(connection));
+      services.AddScoped<I$($prefix)UnitOfWork, $($prefix)UnitOfWork>();
+"@
+        $values.DatabaseNotes = "The module uses PostgreSQL schema $slug in SharedDb. Set ConnectionStrings__$($prefix)Db to select another database. Add a migration after defining the first entity."
+        $values.TestConnection = "Host=localhost;Database=$($slug)_test"
+        $values.RegistrationAssertion = "      scope.ServiceProvider.GetRequiredService<$($prefix)DbContext>().Model.GetDefaultSchema().Should().Be(`"$slug`");"
+        Add-OutputFile "$source/$MODULE_NAME.Domain/Interfaces/I$($prefix)UnitOfWork.cs" (Expand-ModuleTemplate 'PostgreSQL/IUnitOfWork.cs')
+        Add-OutputFile "$source/$MODULE_NAME.Infrastructure/UoW/$($prefix)UnitOfWork.cs" (Expand-ModuleTemplate 'PostgreSQL/UnitOfWork.cs')
+    }
+    MongoDB {
+        $dbPackages = @('MongoDB.Driver')
+        $values.DatabaseConstants = @"
+   public static class Database
+   {
+      public const string ConnectionString = "$($prefix)Db";
+      public const string DefaultName = "$slug";
+   }
+"@
+        $values.DatabaseRegistration = "      services.AddSingleton<$($prefix)DbContext>();"
+        $values.TestConnection = 'mongodb://localhost:27017'
+        $values.RegistrationAssertion = "      scope.ServiceProvider.GetRequiredService<$($prefix)DbContext>().Database.DatabaseNamespace.DatabaseName.Should().Be(`"$slug`");"
+        $values.DockerDb = '      ConnectionStrings__' + $prefix + 'Db: "mongodb://$' + '{MONGO_ROOT_USER}:$' + '{MONGO_ROOT_PASSWORD}@$' + '{MONGO_SERVICE_NAME}:27017/?authSource=admin"'
+        $values.DatabaseNotes = "Set ConnectionStrings__$($prefix)Db on every host that uses the MongoDB context. The database defaults to $slug. Override it with $($MODULE_NAME)__DatabaseName."
+    }
+}
+if ($DATABASE -ne 'None') {
+    $values.TestSettings = "            builder.UseSetting(`"ConnectionStrings:$($prefix)Db`", `"$($values.TestConnection)`");"
+    $values.TestDatabase = ".AddInMemoryCollection(`n         new Dictionary<string, string?> { [`"ConnectionStrings:$($prefix)Db`"] = `"$($values.TestConnection)`" })"
+    Add-OutputFile "$source/$MODULE_NAME.Infrastructure/$($prefix)DbContext.cs" (Expand-ModuleTemplate "$DATABASE/DbContext.cs")
+}
 
-var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddControllers();
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IUserContext, AspNetUserContext>();
+# Render projects directly so new SDK templates cannot introduce package versions or sample files.
+$layers = @('Domain','Application','Infrastructure','API')
+$projectRefs = @{
+    Domain = @('Shared.Domain')
+    Application = @("$MODULE_NAME.Domain",'Shared.Application')
+    Infrastructure = @("$MODULE_NAME.Domain","$MODULE_NAME.Application",'Shared.Infrastructure')
+    API = @("$MODULE_NAME.Domain","$MODULE_NAME.Application","$MODULE_NAME.Infrastructure",'Shared.Infrastructure')
+}
+$packages = @{
+    Domain = @('Myce.Response')
+    Application = @('Myce.FluentValidator','Myce.Response')
+    Infrastructure = $dbPackages
+    API = @('Asp.Versioning.Mvc','Microsoft.AspNetCore.Authentication.JwtBearer','Microsoft.AspNetCore.OpenApi','Microsoft.Bcl.Cryptography','Myce.Response','System.IdentityModel.Tokens.Jwt')
+}
+$srcProjects = @()
+$testProjects = @()
+foreach ($layer in $layers) {
+    $assembly = "$MODULE_NAME.$layer"
+    $values.Layer = $layer
+    $values.Sdk = ''
+    $values.PublishSettings = ''
+    $values.TestExtras = ''
+    $refs = foreach ($dependency in $projectRefs[$layer]) {
+        $base = if ($dependency.StartsWith('Shared.')) { '../../01.Shared' } else { '..' }
+        "    <ProjectReference Include=`"$base/$dependency/$dependency.csproj`" />"
+    }
+    foreach ($package in $packages[$layer]) {
+        $refs = @($refs) + "    <PackageReference Include=`"$package`" />"
+    }
+    if ($layer -eq 'Infrastructure' -and $DATABASE -eq 'PostgreSQL') {
+        $refs += '    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />'
+    }
+    if ($layer -eq 'API') {
+        $values.Sdk = '.Web'
+        $values.PublishSettings = @'
+  <ItemGroup Condition="'$(IsCoreHostPublish)' == 'true'">
+    <Content Update="appsettings*.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+'@
+        $values.TestExtras = '    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />'
+    }
+    $values.References = $refs -join "`n"
+    $srcProjects += "    <Project Path=`"src/$FOLDER_NAME/$assembly/$assembly.csproj`" />"
+    $testProjects += "    <Project Path=`"tests/unit/$FOLDER_NAME/$assembly.Tests/$assembly.Tests.csproj`" />"
+    Add-OutputFile "$source/$assembly/$assembly.csproj" (Expand-ModuleTemplate 'Project.csproj')
+    $testPath = "$tests/$assembly.Tests"
+    if ($layer -in 'Domain','Application') {
+        $values.TestExtras = "    <None Include=`"../../../../src/$FOLDER_NAME/$assembly/$assembly.csproj`" Link=`"Layer.csproj.xml`" CopyToOutputDirectory=`"PreserveNewest`" />"
+        $values.AllowedReferences = ($projectRefs[$layer] | ForEach-Object { "`"$_`"" }) -join ', '
+        Add-OutputFile "$testPath/LayerTests.cs" (Expand-ModuleTemplate 'Tests/LayerTests.cs')
+    } else {
+        $test = Expand-ModuleTemplate "Tests/$layer.Tests.cs"
+        if ($layer -eq 'Infrastructure' -and $DATABASE -eq 'PostgreSQL') {
+            $test = "using Microsoft.EntityFrameworkCore;`n" + $test
+        }
+        Add-OutputFile "$testPath/$($layer)Tests.cs" $test
+    }
+    Add-OutputFile "$testPath/$assembly.Tests.csproj" (Expand-ModuleTemplate 'Tests/Project.csproj')
+}
+foreach ($file in 'Const','Param','Permission','Messages/TranslatedMessagesProvider') {
+    $name = $file -replace '([^/]+)$', ($prefix + '$1')
+    Add-OutputFile "$source/$MODULE_NAME.Domain/$name.cs" (Expand-ModuleTemplate "Domain/$file.cs")
+}
+Add-OutputFile "$source/$MODULE_NAME.Infrastructure/$($prefix)DependencyInjection.cs" (Expand-ModuleTemplate 'Infrastructure/DependencyInjection.cs')
+Add-OutputFile "$api/Configure/$($prefix)Module.cs" (Expand-ModuleTemplate 'API/Configure/Module.cs')
+Add-OutputFile "$api/Controllers/$($prefix)HealthController.cs" (Expand-ModuleTemplate 'API/Controllers/HealthController.cs')
+foreach ($file in 'Program.cs','appsettings.json','Properties/launchSettings.json') {
+    Add-OutputFile "$api/$file" (Expand-ModuleTemplate "API/$file")
+}
+# Use the repository's current JWT, versioning, exception and pinned image settings.
+foreach ($file in 'JwtAuthentication.cs','ApiVersioning.cs') {
+    $settings = Read-InputFile "$core/Configure/$file"
+    Add-OutputFile "$api/Configure/$file" ($settings.Replace('namespace Core.API.Configure;', "namespace $MODULE_NAME.API.Configure;"))
+}
+$handler = Read-InputFile 'back/src/04.Courier/Courier.API/Middlewares/GlobalExceptionHandler.cs'
+Add-OutputFile "$api/Middlewares/GlobalExceptionHandler.cs" ($handler.Replace('CourierConst', "$($prefix)Const").Replace('Courier', $MODULE_NAME))
+Add-OutputFile "$bruno/Health.bru" (Expand-ModuleTemplate 'Health.bru')
 
-var app = builder.Build();
-app.UseHttpsRedirection();
-app.MapControllers();
-app.Run();
-'@ | Set-Content -LiteralPath (Join-Path $ApiPath "Program.cs") -Encoding UTF8
+$solutionFolders = @"
+  <Folder Name="/src/$FOLDER_NAME/">
+    <File Path="src/$FOLDER_NAME/readme.md" />
+$($srcProjects -join "`n")
+  </Folder>
+  <Folder Name="/tests/unit/$FOLDER_NAME/">
+$($testProjects -join "`n")
+  </Folder>
+"@
+Edit-Integration $solution '</Solution>' { param($match) "$solutionFolders`n$match" }
+Edit-Integration 'docs/readme.md' '\z' { "`n## $MODULE_NAME Docs`n`n[Module overview](../$source/readme.md)`n" }
 
-# --- 2. Create Test Project in back/tests/unit/$FOLDER_NAME ---
-# Project Name: Sentinel.Application.Tests
-$FullTestName = "$MODULE_NAME.Application.Tests"
-$PROJECT_TEST_PATH = Join-Path $MODULE_TEST_ROOT $FullTestName
+$hosts = @{ 'local-modules' = "https://localhost:$LOCAL_PORT" }
+$notes = @()
+if ($INCLUDE_CORE) {
+    $hosts['local-core'] = 'https://localhost:4050'
+    if ($INCLUDE_DOCKER) { $hosts['docker-core'] = 'http://localhost:5050' }
+    $notes += "Core exposes the same controller at /api/v1/$slug/health."
+    $reference = "    <ProjectReference Include=`"../../$FOLDER_NAME/$MODULE_NAME.API/$MODULE_NAME.API.csproj`" AdditionalProperties=`"IsCoreHostPublish=true`" />"
+    Edit-Integration "$core/Core.API.csproj" '(?m)^ +<ProjectReference [^\r\n]*Shared\.API\.csproj[^\r\n]*' { param($match) "$match`n$reference" }
+    Edit-Integration "$core/Program.cs" '(?m)^ +\.AddApplicationPart\(typeof\(Shared\.API\.' {
+        param($match) "   .AddApplicationPart(typeof($MODULE_NAME.API.Configure.$($prefix)Module).Assembly)`n$match"
+    }
+    Edit-Integration "$core/Program.cs" '(?m)^Core\.API\.Configure\.ApiVersioning\.Configure\(builder\);' {
+        param($match) "$MODULE_NAME.API.Configure.$($prefix)Module.Add$($prefix)Module(builder.Services, builder.Configuration);`n`n$match"
+    }
+    $controllerTests = 'back/tests/unit/00.Core/Core.API.Tests/ControllerApplicationPartTests.cs'
+    $controller = "typeof($MODULE_NAME.API.Controllers.$($prefix)HealthController)"
+    Edit-Integration $controllerTests '(?m)^ +\.AddApplicationPart\(typeof\(LookupController\)\.Assembly\);' {
+        param($match) "         .AddApplicationPart($controller.Assembly)`n$match"
+    }
+    Edit-Integration $controllerTests '(?m)^ +controllerTypes\.Should\(\)\.OnlyContain' {
+        param($match) "      controllerTypes.Should().Contain($controller);`n$match"
+    }
+    Edit-Integration $controllerTests '(?m)^ +\[InlineData\(typeof\(LookupController\)\)\]' {
+        param($match) "   [InlineData($controller)]`n$match"
+    }
+    if ($INCLUDE_DOCKER -and $DATABASE -eq 'MongoDB') {
+        Edit-Integration 'infra/docker-compose.core.yaml' '(?m)^ +ConnectionStrings__SharedDb:[^\r\n]+' { param($match) "$match`n$($values.DockerDb)" }
+    }
+}
+if ($INCLUDE_DOCKER) {
+    $hosts['docker-modules'] = "http://localhost:$DOCKER_PORT"
+    $notes += "Docker Compose maps port $DOCKER_PORT to the standalone API."
+    $docker = Read-InputFile 'back/src/04.Courier/Courier.API/Dockerfile'
+    Add-OutputFile "$api/Dockerfile" ($docker.Replace('04.Courier',$FOLDER_NAME).Replace('Courier.API',"$MODULE_NAME.API"))
+    $service = Expand-ModuleTemplate 'compose.yaml'
+    Edit-Integration 'infra/docker-compose.modules.yaml' '(?m)^networks:' { param($match) "$service`n$match" }
+    Edit-Integration '.github/workflows/security.yml' '(?m)^ +module: \[[^\r\n]+\]' {
+        param($match) $match.TrimEnd(']') + ", $FOLDER_NAME/$MODULE_NAME.API]"
+    }
+}
+foreach ($environment in $hosts.Keys) {
+    $bru = "back/tests/bruno/environments/$environment.bru"
+    if ((Read-InputFile $bru) -match "(?m)^\s*host\.$slug\s*:") { throw "Duplicate host in $bru" }
+    Edit-Integration $bru '(?m)^  version:' { param($match) "  host.$($slug): $($hosts[$environment])`n$match" }
+}
+$values.HostingNotes = $notes -join ' '
+Add-OutputFile "$source/readme.md" (Expand-ModuleTemplate 'readme.md')
 
-Write-Host "--> Creating $FullTestName..." -ForegroundColor Green
-dotnet new xunit -n $FullTestName -o $PROJECT_TEST_PATH -f $DOTNET_VERSION | Out-Null
-dotnet sln $SLN_PATH add $PROJECT_TEST_PATH | Out-Null
+Write-Host "Module $MODULE_NAME ($DATABASE) in $FOLDER_NAME"
+$plan.Keys | ForEach-Object { Write-Host "  $_" }
+Write-Host "  $api/packages.lock.json"
+if ($INCLUDE_CORE) { Write-Host "  $core/packages.lock.json" }
+if ($WHAT_IF) { Write-Host 'Preview only. No files written.'; return }
 
-# Reference to back/src/$FOLDER_NAME/Sentinel.Application
-dotnet add $PROJECT_TEST_PATH reference (Join-Path $MODULE_SRC_ROOT "$MODULE_NAME.Application") | Out-Null
+# Build a disposable copy. No repository file changes until all checks pass.
+function Write-ModuleFile([string]$Path, [string]$Content) {
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path)) | Out-Null
+    $encoding = $utf8
+    if ([IO.File]::Exists($Path)) {
+        $reader = [IO.StreamReader]::new($Path, $utf8, $true)
+        try {
+            [void]$reader.Peek()
+            $encoding = $reader.CurrentEncoding
+        } finally { $reader.Dispose() }
+    }
+    [IO.File]::WriteAllText($Path, $Content, $encoding)
+}
 
-# --- 3. Cleanup & Finish ---
-Get-ChildItem -Path $MODULE_SRC_ROOT, $MODULE_TEST_ROOT -Recurse -Include "Class1.cs", "UnitTest1.cs" | Remove-Item -Force
-Set-Location $INFRA_PATH
+function Copy-BuildInputs([string]$Relative) {
+    foreach ($item in Get-ChildItem -LiteralPath (Join-Path $root $Relative)) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        $path = "$Relative/$($item.Name)"
+        if ($item.PSIsContainer) {
+            if ($item.Name -notin 'bin','obj','TestResults','node_modules','bruno') { Copy-BuildInputs $path }
+        } elseif ($item.Extension -in '.cs','.csproj','.props','.targets','.resx','.slnx','.json','.xml') {
+            $destination = Join-Path $stage $path
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+            if ($item.Name -like 'appsettings*.json') {
+                Write-ModuleFile $destination '{}'
+            } else {
+                [IO.File]::Copy($item.FullName, $destination)
+            }
+        }
+    }
+}
 
-Write-Host "`nSuccessfully created $MODULE_NAME" -ForegroundColor Cyan
-Write-Host "Source: back/src/$FOLDER_NAME/" -ForegroundColor Gray
-Write-Host "Tests:  back/tests/unit/$FOLDER_NAME/" -ForegroundColor Gray
+$temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+$stageName = 'module-build-' + [guid]::NewGuid().ToString('N')
+$stage = Join-Path $temp $stageName
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+    Copy-BuildInputs 'back'
+    Copy-Item -LiteralPath (Join-Path $root 'global.json') -Destination $stage
+    foreach ($path in $plan.Keys) { Write-ModuleFile (Join-Path $stage $path) $plan[$path] }
+    $coreLock = "$core/packages.lock.json"
+    if ($INCLUDE_CORE) { $originals[$coreLock] = Read-InputFile $coreLock }
+
+    Push-Location $stage
+    try {
+        Write-Host 'Restoring packages and checking application locks...'
+        Invoke-Checked dotnet @('restore', "$api/$MODULE_NAME.API.csproj", '--verbosity', 'quiet')
+        if ($INCLUDE_CORE) {
+            Invoke-Checked dotnet @('restore', "$core/Core.API.csproj", '--force-evaluate', '--verbosity', 'quiet')
+        }
+        Invoke-Checked dotnet @('restore', $solution, '-p:EnforceApplicationLocks=true', '--verbosity', 'quiet')
+        # The disposable copy has no Git root for the Fluent Assertions skill installer.
+        Invoke-Checked dotnet @('build', $solution, '--no-restore', '-m:1', '-p:FluentAssertionsSkill=false', '-clp:ErrorsOnly')
+        Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/*.Tests.dll", '--root-directory', $tests)
+        if ($INCLUDE_CORE) {
+            Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/Core.API.Tests.dll", '--root-directory', 'back/tests/unit/00.Core')
+        }
+        if ($INCLUDE_DOCKER) {
+            $composeFiles = @('modules')
+            if ($INCLUDE_CORE -and $DATABASE -eq 'MongoDB') { $composeFiles += 'core' }
+            foreach ($kind in $composeFiles) {
+                $options = @('compose')
+                if (Test-Path -LiteralPath $envFile) { $options += @('--env-file', $envFile) }
+                $options += @('-f', "infra/docker-compose.$kind.yaml", 'config', '--no-env-resolution', '--quiet')
+                if (!(Test-Path -LiteralPath $envFile)) { $options += '--no-interpolate' }
+                Invoke-Checked docker $options
+            }
+        }
+    } finally { Pop-Location }
+
+    Add-OutputFile "$api/packages.lock.json" ([IO.File]::ReadAllText((Join-Path $stage "$api/packages.lock.json")))
+    if ($INCLUDE_CORE) { Add-OutputFile $coreLock ([IO.File]::ReadAllText((Join-Path $stage $coreLock))) }
+
+    # Refuse to overwrite edits made while the build was running.
+    foreach ($path in $plan.Keys) {
+        if ($originals.ContainsKey($path)) {
+            if ((Read-InputFile $path) -cne $originals[$path]) { throw "File changed during validation: $path" }
+        } elseif (Test-Path -LiteralPath (Join-Path $root $path)) { throw "New file conflict: $path" }
+    }
+    foreach ($path in $plan.Keys) { Write-ModuleFile (Join-Path $root $path) $plan[$path] }
+    foreach ($folder in $folders) {
+        [IO.Directory]::CreateDirectory((Join-Path $root "$source/$MODULE_NAME.$folder")) | Out-Null
+    }
+    Write-Host "Created $MODULE_NAME. Configure secrets as described in $source/readme.md."
+    Write-Host 'Next: define business entities, permissions and seed data. Add Bruno requests and Core E2E scenarios for new endpoints.'
+} finally {
+    $resolved = (Resolve-Path -LiteralPath $stage).Path
+    if ($resolved -eq (Join-Path $temp $stageName) -and $stageName -match '^module-build-[a-f0-9]{32}$') {
+        Remove-Item -LiteralPath $resolved -Recurse -Force
+    }
+}

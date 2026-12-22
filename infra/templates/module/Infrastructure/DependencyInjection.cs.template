@@ -1,0 +1,14 @@
+{{DatabaseImports}}
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace {{Module}}.Infrastructure;
+
+public static class {{Prefix}}DependencyInjection
+{
+   public static IServiceCollection Add{{Prefix}}Infrastructure(this IServiceCollection services, IConfiguration configuration)
+   {
+{{DatabaseRegistration}}
+      return services;
+   }
+}

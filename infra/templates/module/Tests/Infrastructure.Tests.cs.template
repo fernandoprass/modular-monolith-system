@@ -1,0 +1,21 @@
+using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace {{Module}}.Infrastructure.Tests;
+
+public class RegistrationTests
+{
+   [Fact]
+   public void RegistrationWorksWithoutRunningDatabases()
+   {
+      var services = new ServiceCollection();
+      IConfiguration configuration = new ConfigurationBuilder(){{TestDatabase}}.Build();
+      services.AddSingleton(configuration);
+      services.Add{{Prefix}}Infrastructure(configuration);
+
+      using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+      using var scope = provider.CreateScope();
+{{RegistrationAssertion}}
+   }
+}

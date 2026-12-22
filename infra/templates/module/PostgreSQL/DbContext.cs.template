@@ -1,0 +1,14 @@
+using {{Module}}.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace {{Module}}.Infrastructure;
+
+public sealed class {{Prefix}}DbContext(DbContextOptions<{{Prefix}}DbContext> options) : DbContext(options)
+{
+   protected override void OnModelCreating(ModelBuilder modelBuilder)
+   {
+      base.OnModelCreating(modelBuilder);
+      modelBuilder.HasDefaultSchema({{Prefix}}Const.Database.Schema);
+      modelBuilder.ApplyConfigurationsFromAssembly(typeof({{Prefix}}DbContext).Assembly);
+   }
+}

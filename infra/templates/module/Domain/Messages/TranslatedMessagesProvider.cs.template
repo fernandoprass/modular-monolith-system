@@ -1,0 +1,13 @@
+using Shared.Domain.Messages;
+
+namespace {{Module}}.Domain.Messages;
+
+public sealed class {{Prefix}}TranslatedMessagesProvider : BaseTranslatedMessagesProvider
+{
+   public static {{Prefix}}TranslatedMessagesProvider Instance { get; } = new();
+
+   private {{Prefix}}TranslatedMessagesProvider()
+   {
+      // Register module messages and entity names for every language in LanguageOptions.
+   }
+}

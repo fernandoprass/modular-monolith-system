@@ -1,0 +1,10 @@
+using {{Module}}.Domain.Interfaces;
+using Shared.Application.Contracts;
+using Shared.Infrastructure.UoW;
+
+namespace {{Module}}.Infrastructure.UoW;
+
+internal sealed class {{Prefix}}UnitOfWork({{Prefix}}DbContext dbContext, IUserContext userContext)
+   : UnitOfWork<{{Prefix}}DbContext>(dbContext, userContext), I{{Prefix}}UnitOfWork
+{
+}
