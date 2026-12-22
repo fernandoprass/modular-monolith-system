@@ -20,6 +20,9 @@ internal class LookupService(
    private bool CanReadScope(Guid? organizationId) => !organizationId.HasValue ||
    _userContext.IsSystemAdmin || organizationId == _userContext.OrganizationId;
 
+   public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+      queryRepository.ExistsAsync(id, _userContext.OrganizationId, cancellationToken);
+
    public async Task<Result<IReadOnlyList<LookupTypeDto>>> GetTypesAsync(CancellationToken cancellationToken = default) =>
       Result<IReadOnlyList<LookupTypeDto>>.Success(await queryRepository.GetTypesAsync(cancellationToken));
 

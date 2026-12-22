@@ -124,6 +124,14 @@ Delete uses the loaded user for ownership, audit information and notification va
 
 ## Ownership, errors and persistence
 
+> **Always check organization ownership.** Whenever a service operation involves an `OrganizationId`, use the appropriate `BaseService` helper before returning or changing data. Endpoint permissions alone cannot prevent cross-organization data leaks.
+>
+> - Use `ExecuteIfUserOwnsAsync()` for operations that return `Result` or `Result<T>`.
+> - Use `ExecuteIfUserOwnSingleObjectAsync()` for reads that return a single object.
+> - Use `ExecuteIfUserOwnsCollectionAsync()` for reads that return a collection.
+>
+> For existing records, check the `OrganizationId` stored on the resource. Never trust a client-supplied ID as proof of ownership. For searches and lookups, also restrict the query to the organizations the caller can access.
+
 - **Ownership.** [BaseService](../back/src/01.Shared/Shared.Application/Services/BaseService.cs) allows system administrators or callers whose organization matches the resource. On update and delete, the ownership check runs before the missing-user check. A missing ID can therefore produce an ownership failure for a non-admin.
 - **HTTP responses.** IAM's [BaseController](../back/src/03.IAM/IAM.API/Controllers/BaseController.cs) maps null to 404, a non-null `Result` with errors to 400, and success to 200. A `NotFoundError` inside a failed result follows the 400 branch. The controller translates result messages using the caller's language.
 - **Persistence.** [IamUnitOfWork](../back/src/03.IAM/IAM.Infrastructure/UoW/IamUnitOfWork.cs) exposes repositories that share one `IamDbContext`. Reuse inherited repository methods for ordinary operations. Add a custom method when the operation needs a specific load shape, such as a user with roles.
@@ -132,9 +140,10 @@ Delete uses the loaded user for ownership, audit information and notification va
 ## Checklist for a new service
 
 1. Define the route, permission, tenant scope, request and response. Use a search request for related filters and a [mapper](../back/src/03.IAM/IAM.Domain/Mappers/UserMappers.cs) for response DTOs.
-2. Add the service contract and implementation. Pass `CancellationToken` through every asynchronous call. Keep state changes in entity methods.
+2. Add the service contract and implementation. Whenever an `OrganizationId` is involved, [check ownership](#ownership-errors-and-persistence) before returning or changing data. Pass `CancellationToken` through every asynchronous call. Keep state changes in entity methods.
 3. Add validator methods for input rules. Supply any required database facts from the service. Return translated message definitions through `Result` on failure.
 4. Reuse existing [repositories](01.shared.repositories.md) where possible. Expose a new write repository through the module's [unit of work](01.shared.uow.md) when needed.
 5. Add the controller action and register new services, validators, repositories and orchestrators with scoped lifetimes in the module registration method.
-6. For new permissions, update permission constants, seed data and role mappings. Add or update the Bruno request in [back/tests/bruno](../back/tests/bruno/).
-7. Test successful operations, invalid input, missing records and cross-organization access. Verify failed validation prevents writes and successful writes publish the expected events. See [UserValidatorTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Validators/UserValidatorTests.cs), [UserServiceTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Services/UserServiceTests.cs) and the [User end-to-end scenarios](../back/tests/e2e/Core.API.EndToEnd.Tests/IAM/UserEndToEndTests.cs).
+6. For new permissions, update permission constants, seed data and role mappings.
+7. **Every new API endpoint requires a Bruno request file** (`.bru`) in [back/tests/bruno](../back/tests/bruno/). Update the existing file whenever the endpoint contract changes. Internal service methods without an HTTP endpoint do not need a Bruno request.
+8. Test successful operations, invalid input, missing records and cross-organization access. Verify failed validation prevents writes and successful writes publish the expected events. See [UserValidatorTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Validators/UserValidatorTests.cs), [UserServiceTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Services/UserServiceTests.cs) and the [User end-to-end scenarios](../back/tests/e2e/Core.API.EndToEnd.Tests/IAM/UserEndToEndTests.cs).

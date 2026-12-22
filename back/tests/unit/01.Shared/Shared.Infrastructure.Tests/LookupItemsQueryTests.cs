@@ -10,6 +10,34 @@ namespace Shared.Infrastructure.Tests;
 public class LookupItemsQueryTests
 {
    [Fact]
+   public async Task ExistsAsyncAcceptsOnlyActiveGlobalAndOwnOrganizationLookups()
+   {
+      await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
+         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+      var organizationId = Guid.NewGuid();
+      var token = TestContext.Current.CancellationToken;
+      Lookup Item(string code, Guid? owner, bool active) => Lookup.Create(new("country", null, owner, active,
+         [new("en-US", code, code, null, true)]));
+      var globalItem = Item("AA", null, true);
+      var own = Item("BB", organizationId, true);
+      var foreign = Item("CC", Guid.NewGuid(), true);
+      var inactiveGlobal = Item("DD", null, false);
+      var inactiveOwn = Item("EE", organizationId, false);
+      db.Lookups.AddRange(globalItem, own, foreign, inactiveGlobal, inactiveOwn);
+      await db.SaveChangesAsync(token);
+      var repository = new LookupQueryRepository(db);
+
+      var validIds = new List<Guid>();
+      foreach (var id in new[] { globalItem.Id, own.Id, foreign.Id, inactiveGlobal.Id, inactiveOwn.Id, Guid.NewGuid() })
+      {
+         if (await repository.ExistsAsync(id, organizationId, token))
+            validIds.Add(id);
+      }
+
+      validIds.Should().BeEquivalentTo(new[] { globalItem.Id, own.Id });
+   }
+
+   [Fact]
    public async Task ItemsRespectScopeParentSortingFallbackAndSelectedItem()
    {
       await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
