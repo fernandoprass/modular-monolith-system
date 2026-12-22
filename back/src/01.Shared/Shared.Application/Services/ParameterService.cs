@@ -5,12 +5,10 @@ using Shared.Domain.DTOs.Requests;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Entities;
 using Shared.Domain.Enums;
-using Shared.Domain.Events;
 using Shared.Domain.Interfaces;
 using Shared.Domain.Mappers;
 using Shared.Domain.Messages;
 using System.Globalization;
-using System.Text.Json;
 
 namespace Shared.Application.Services;
 
@@ -21,15 +19,14 @@ internal class ParameterService(
     IParameterRepository parameterRepository,
     IParameterOverrideRepository parameterOverrideRepository,
     IParameterQueryRepository parameterQueryRepository,
-    IEventPublisher eventPublisher,
-    IParameterCacheRespository parameterValueCache) : BaseService(userContext, eventPublisher), IParameterService
+    IEventLogger eventLogger,
+    IParameterCacheRespository parameterValueCache) : BaseService(userContext, eventLogger), IParameterService
 {
    private readonly ISharedUnitOfWork _unitOfWork = unitOfWork;
    private readonly IParameterValidator _parameterValidator = parameterValidator;
    private readonly IParameterRepository _parameterRepository = parameterRepository;
    private readonly IParameterOverrideRepository _parameterOverrideRepository = parameterOverrideRepository;
    private readonly IParameterQueryRepository _parameterQueryRepository = parameterQueryRepository;
-   private readonly IEventPublisher _eventPublisher = eventPublisher;
    private readonly IParameterCacheRespository _parameterValueCache = parameterValueCache;
 
    #region Controller Methods
@@ -95,9 +92,7 @@ internal class ParameterService(
          SharedConst.Logger.Action.SaveOverride,
          $"Saved parameter override {parameter.Key}",
          parameterOverride.Id,
-         request,
-         RetentionPolicy.Compliance,
-         _userContext,
+         new { parameter.Key, parameterOverride.ParameterId, parameterOverride.OwnerId },
          cancellationToken);
 
       return Result.Success(new SuccessInfo());
@@ -123,9 +118,7 @@ internal class ParameterService(
             SharedConst.Logger.Action.DeleteOverride,
             $"Deleted parameter override {parameter.Key}",
             parameterOverride.Id,
-            parameterOverride,
-            RetentionPolicy.Compliance,
-            _userContext,
+            new { parameter.Key, parameterOverride.ParameterId, parameterOverride.OwnerId },
             ct);
 
          return Result.Success(new SuccessInfo());
@@ -198,9 +191,7 @@ internal class ParameterService(
          SharedConst.Logger.Action.Update,
          $"Updated parameter {parameter.Key}",
          parameter.Id,
-         request,
-         RetentionPolicy.Compliance,
-         _userContext,
+         new { parameter.Key, PreviousKey = oldKey },
          cancellationToken);
 
       return Result.Success(SharedTranslatedMessagesProvider.Instance.UpdatedSuccess(SharedConst.Message.Variable.Parameter));
@@ -310,31 +301,11 @@ internal class ParameterService(
       return GetOwnerId(parameter.OverrideType);
    }
 
-   private async Task PublishParameterAuditLogAsync(
-      string action,
-      string description,
-      Guid targetId,
-      object metadata,
-      RetentionPolicy retentionPolicy,
-      IUserContext userContext,
-      CancellationToken cancellationToken)
-   {
-      var auditLogEvent = AuditLogEvent.Create(
-         module: SharedConst.System.ModuleName.ToLowerInvariant(),
-         feature: SharedConst.Logger.Feature.Security,
-         action: action,
-         description: description,
-         privacyLevel: AuditPrivacyLevel.Medium,
-         retentionPolicy: retentionPolicy,
-         ipAddress: userContext.IpAddress,
-         userAgent: userContext.UserAgent,
-         userId: userContext.UserId,
-         targetId: targetId,
-         organizationId: userContext.OrganizationId,
-         metadata: JsonSerializer.Serialize(metadata)
-      );
-
-      await _eventPublisher.PublishAuditLogEventAsync(auditLogEvent, cancellationToken);
-   }
+   private Task PublishParameterAuditLogAsync(string action, string description, Guid targetId,
+      object metadata, CancellationToken cancellationToken = default) =>
+      _eventLogger.LogAuditAsync(
+         SharedConst.System.ModuleName, SharedConst.Logger.Feature.Security, action,
+         AuditPrivacyLevel.Medium, RetentionPolicy.Compliance, description, targetId, metadata,
+         cancellationToken: cancellationToken);
    #endregion
 }

@@ -1,3 +1,4 @@
+using Shared.Domain.Events;
 using Shared.Domain.Entities;
 using Shared.Domain.Enums;
 
@@ -19,6 +20,10 @@ public class SystemLog : Entity
    public string PropertiesJson { get; private set; } = "{}";
 
    private SystemLog() { }
+
+   public static SystemLog FromEvent(SystemLogEvent entry, string propertiesJson) =>
+      Create(entry.Id, entry.Level, entry.Status, entry.RetentionPolicy, entry.Module, entry.Message,
+         entry.Exception, entry.StackTrace, entry.RequestId, entry.UserId, entry.OrganizationId, propertiesJson);
 
    public static SystemLog Create(
       Guid id,

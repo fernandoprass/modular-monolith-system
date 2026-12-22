@@ -17,7 +17,7 @@ namespace Courier.Application.Services;
 public class NotificationService(
    INotificationRepository notificationRepository,
    INotificationValidator notificationValidator,
-   IUserContext userContext) : BaseService(userContext), INotificationService
+   IUserContext userContext, IEventLogger eventLogger) : BaseService(userContext, eventLogger), INotificationService
 {
    private readonly INotificationRepository _notificationRepository = notificationRepository;
    private readonly INotificationValidator _notificationValidator = notificationValidator;

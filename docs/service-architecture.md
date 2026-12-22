@@ -137,6 +137,16 @@ Delete uses the loaded user for ownership, audit information and notification va
 - **Persistence.** [IamUnitOfWork](../back/src/03.IAM/IAM.Infrastructure/UoW/IamUnitOfWork.cs) exposes repositories that share one `IamDbContext`. Reuse inherited repository methods for ordinary operations. Add a custom method when the operation needs a specific load shape, such as a user with roles.
 - **Events.** These writes save before publishing. A later publishing failure does not undo the database commit. See [Redis messaging](redis.messaging-system.md#streams) for the current Courier delivery limitation.
 
+## Audit and system logs
+
+Use the scoped [IEventLogger](../back/src/01.Shared/Shared.Application/Contracts/IEventLogger.cs) in every module. Pass it to `BaseService(userContext, eventLogger)` and reuse the protected `_eventLogger` field. Services that do not inherit from `BaseService` inject the same interface directly.
+
+- Call `LogAuditAsync` for business and security actions. For a successful write, log after the commit. The ownership helpers already audit denied access.
+- Call `LogSystemAsync` for technical events such as worker failures. Supply the user and organization IDs from the job when available. Leave unhandled HTTP exceptions to the [exception handler](01.shared.exception-handling.md).
+- Select safe metadata fields. Avoid whole requests, parameter values, credentials and raw exception text. Keep user notifications separate from logs.
+
+See [Redis messaging](redis.messaging-system.md#publishing-an-audit-event) for both calls and the path to Sentinel.
+
 ## Checklist for a new service
 
 1. Define the route, permission, tenant scope, request and response. Use a search request for related filters and a [mapper](../back/src/03.IAM/IAM.Domain/Mappers/UserMappers.cs) for response DTOs.

@@ -1,3 +1,4 @@
+using Shared.Application.Contracts;
 using Courier.Application.Contracts;
 using Courier.Domain;
 using Courier.Domain.DTOs.Requests;
@@ -135,8 +136,8 @@ public class MessageRequestConsumerTests
    {
       var database = Substitute.For<IDatabase>();
       var messageService = Substitute.For<ICourierMessageService>();
-      var courierLogger = Substitute.For<ICourierLogger>();
-      var consumer = CreateConsumer(database, messageService, courierLogger);
+      var eventLogger = Substitute.For<IEventLogger>();
+      var consumer = CreateConsumer(database, messageService, eventLogger);
       var json = $$"""
          {
            "eventId": "{{Guid.NewGuid()}}",
@@ -152,7 +153,8 @@ public class MessageRequestConsumerTests
       await consumer.ProcessEntryAsync(entry, TestContext.Current.CancellationToken);
 
       await messageService.DidNotReceive().QueueAsync(Arg.Any<CourierMessageRequest>(), Arg.Any<CancellationToken>());
-      await courierLogger.Received(1).LogSystemAsync(
+      await eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          Shared.Domain.Enums.SystemLogLevel.Warning,
          Shared.Domain.Enums.SystemLogStatus.Failure,
          Arg.Any<string>(),
@@ -173,14 +175,15 @@ public class MessageRequestConsumerTests
    {
       var database = Substitute.For<IDatabase>();
       var messageService = Substitute.For<ICourierMessageService>();
-      var courierLogger = Substitute.For<ICourierLogger>();
-      var consumer = CreateConsumer(database, messageService, courierLogger);
+      var eventLogger = Substitute.For<IEventLogger>();
+      var consumer = CreateConsumer(database, messageService, eventLogger);
       var entry = new StreamEntry("1-0", [new NameValueEntry(CourierConst.Redis.EventFieldName, "{ invalid json")]);
 
       await consumer.ProcessEntryAsync(entry, TestContext.Current.CancellationToken);
 
       await messageService.DidNotReceive().QueueAsync(Arg.Any<CourierMessageRequest>(), Arg.Any<CancellationToken>());
-      await courierLogger.Received(1).LogSystemAsync(
+      await eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          Shared.Domain.Enums.SystemLogLevel.Error,
          Shared.Domain.Enums.SystemLogStatus.Failure,
          Arg.Any<string>(),
@@ -201,8 +204,8 @@ public class MessageRequestConsumerTests
    {
       var database = Substitute.For<IDatabase>();
       var messageService = Substitute.For<ICourierMessageService>();
-      var courierLogger = Substitute.For<ICourierLogger>();
-      var consumer = CreateConsumer(database, messageService, courierLogger);
+      var eventLogger = Substitute.For<IEventLogger>();
+      var consumer = CreateConsumer(database, messageService, eventLogger);
       var entry = CreateEntry(IntegrationEvent<CourierMessageRequest>.Create(
          CourierConst.Event.Name.MessageRequested,
          CourierConst.Event.Version,
@@ -212,7 +215,8 @@ public class MessageRequestConsumerTests
 
       await consumer.ProcessEntryAsync(entry, TestContext.Current.CancellationToken);
 
-      await courierLogger.Received(1).LogSystemAsync(
+      await eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          Shared.Domain.Enums.SystemLogLevel.Error,
          Shared.Domain.Enums.SystemLogStatus.Failure,
          Arg.Any<string>(),
@@ -233,8 +237,8 @@ public class MessageRequestConsumerTests
    {
       var database = Substitute.For<IDatabase>();
       var messageService = Substitute.For<ICourierMessageService>();
-      var courierLogger = Substitute.For<ICourierLogger>();
-      var consumer = CreateConsumer(database, messageService, courierLogger);
+      var eventLogger = Substitute.For<IEventLogger>();
+      var consumer = CreateConsumer(database, messageService, eventLogger);
       var request = CreateRequest();
       var envelope = IntegrationEvent<CourierMessageRequest>.Create(
          CourierConst.Event.Name.MessageRequested,
@@ -246,7 +250,8 @@ public class MessageRequestConsumerTests
 
       await consumer.ProcessEntryAsync(entry, TestContext.Current.CancellationToken);
 
-      await courierLogger.Received(1).LogSystemAsync(
+      await eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          Shared.Domain.Enums.SystemLogLevel.Warning,
          Shared.Domain.Enums.SystemLogStatus.Failure,
          Arg.Any<string>(),
@@ -265,14 +270,14 @@ public class MessageRequestConsumerTests
    private static MessageRequestConsumer CreateConsumer(
       IDatabase database,
       ICourierMessageService messageService,
-      ICourierLogger? courierLogger = null)
+      IEventLogger? eventLogger = null)
    {
       var redis = Substitute.For<IConnectionMultiplexer>();
       redis.GetDatabase(Arg.Any<int>(), Arg.Any<object>()).Returns(database);
 
       var services = new ServiceCollection()
          .AddScoped(_ => messageService)
-         .AddScoped(_ => courierLogger ?? Substitute.For<ICourierLogger>())
+         .AddScoped(_ => eventLogger ?? Substitute.For<IEventLogger>())
          .BuildServiceProvider();
 
       return new MessageRequestConsumer(

@@ -11,7 +11,6 @@ using Myce.Response;
 using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.Enums;
-using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
 
 namespace IAM.Application.Services;
@@ -21,13 +20,11 @@ public class RoleService(
    IUserContext userContext,
    IRoleValidator roleValidator,
    IRoleQueryRepository roleQueryRepository,
-   IIamEventPublisher eventPublisher,
-   IEventPublisher? sharedEventPublisher = null) : BaseService(userContext, sharedEventPublisher), IRoleService
+   IEventLogger eventLogger) : BaseService(userContext, eventLogger), IRoleService
 {
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
    private readonly IRoleValidator _roleValidator = roleValidator;
    private readonly IRoleQueryRepository _roleQueryRepository = roleQueryRepository;
-   private readonly IIamEventPublisher _eventPublisher = eventPublisher;
 
    public async Task<Result<RoleDto>> CreateAsync(RoleCreateRequest request, CancellationToken cancellationToken = default)
    {
@@ -42,7 +39,8 @@ public class RoleService(
       await _iamUnitOfWork.Roles.AddAsync(role, cancellationToken);
       await _iamUnitOfWork.SaveChangesAsync(cancellationToken);
 
-      await _eventPublisher.NotifyAuditLogAsync(
+      await _eventLogger.LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Roles,
          IamConst.Logger.Action.Create,
          AuditPrivacyLevel.Medium,
@@ -50,7 +48,7 @@ public class RoleService(
          $"Created role {role.Name}",
          role.Id,
          request,
-         cancellationToken);
+         cancellationToken: cancellationToken);
 
       return new Result<RoleDto>(
          role.ToRoleDto(),
@@ -73,7 +71,8 @@ public class RoleService(
          _iamUnitOfWork.Roles.Update(role);
          await _iamUnitOfWork.SaveChangesAsync(ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Roles,
             IamConst.Logger.Action.Update,
             AuditPrivacyLevel.Medium,
@@ -81,7 +80,7 @@ public class RoleService(
             $"Updated role {role.Id}",
             role.Id,
             request,
-            ct);
+            cancellationToken: ct);
 
          return Result.Success(IamTranslatedMessagesProvider.Instance.UpdatedSuccess(IamConst.Message.Variable.Role));
       }, cancellationToken);
@@ -101,7 +100,8 @@ public class RoleService(
          await _iamUnitOfWork.Roles.DeleteAsync(id, ct);
          await _iamUnitOfWork.SaveChangesAsync(ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Roles,
             IamConst.Logger.Action.Delete,
             AuditPrivacyLevel.High,
@@ -109,7 +109,7 @@ public class RoleService(
             $"Deleted role {role.Name}",
             role.Id,
             new { role.Id, role.Name },
-            ct);
+            cancellationToken: ct);
 
          return Result.Success(IamTranslatedMessagesProvider.Instance.DeletedSuccess(IamConst.Message.Variable.Role));
       }, cancellationToken);
@@ -144,7 +144,8 @@ public class RoleService(
          _iamUnitOfWork.Users.Update(user);
          await _iamUnitOfWork.SaveChangesAsync(ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Roles,
             IamConst.Logger.Action.Assign,
             AuditPrivacyLevel.High,
@@ -152,7 +153,7 @@ public class RoleService(
             $"Assigned roles to user {user.Id}",
             user.Id,
             request,
-            ct);
+            cancellationToken: ct);
 
          return Result.Success(new RoleAssignedInfo());
       }, cancellationToken);
@@ -193,7 +194,8 @@ public class RoleService(
          _iamUnitOfWork.Users.Update(user);
          await _iamUnitOfWork.SaveChangesAsync(ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Roles,
             IamConst.Logger.Action.Unassign,
             AuditPrivacyLevel.High,
@@ -201,7 +203,7 @@ public class RoleService(
             $"Unassigned roles from user {user.Id}",
             user.Id,
             request,
-            ct);
+            cancellationToken: ct);
 
          return Result.Success(new RoleUnassignedInfo());
       }, cancellationToken);

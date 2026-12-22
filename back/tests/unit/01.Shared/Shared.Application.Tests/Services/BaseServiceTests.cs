@@ -12,7 +12,7 @@ namespace Shared.Application.Tests.Services;
 
 public class TestService : BaseService
 {
-   public TestService(IUserContext userContext, IEventPublisher? eventPublisher = null) : base(userContext, eventPublisher) { }
+   public TestService(IUserContext userContext, IEventPublisher eventPublisher) : base(userContext, new EventLogger(eventPublisher, userContext)) { }
 
    public async Task<Result> TestExecuteIfUserOwnsAsync(Guid? resourceOrganizationId, Func<CancellationToken, Task<Result>> action, CancellationToken cancellationToken = default)
        => await ExecuteIfUserOwnsAsync(resourceOrganizationId, action, cancellationToken);

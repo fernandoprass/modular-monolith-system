@@ -153,30 +153,19 @@ Examples:
 - Role assigned.
 - Parameter override deleted.
 
-Most services should not manually build the whole event every time.
-
-Prefer module helpers.
-
-Example:
-- IAM uses `IamEventPublisher.NotifyAuditLogAsync`.
-
-Small direct example:
+Inject `IEventLogger` or use the field provided by `BaseService`. The logger reads the user context and serializes the metadata.
 
 ```csharp
-await _eventPublisher.PublishAuditLogEventAsync(new AuditLogEvent
-{
-   Module = "iam",
-   Feature = "users",
-   Action = "update",
-   PrivacyLevel = AuditPrivacyLevel.Medium,
-   Description = "Updated user",
-   UserId = _userContext.UserId,
-   OrganizationId = _userContext.OrganizationId,
-   TargetId = user.Id,
-   IpAddress = _userContext.IpAddress,
-   UserAgent = _userContext.UserAgent,
-   Metadata = JsonSerializer.Serialize(new { user.Id })
-}, cancellationToken);
+await _eventLogger.LogAuditAsync(
+   IamConst.System.ModuleName,
+   IamConst.Logger.Feature.Users,
+   IamConst.Logger.Action.Update,
+   AuditPrivacyLevel.Medium,
+   RetentionPolicy.Standard,
+   "Updated user",
+   targetId: user.Id,
+   metadata: new { user.Id },
+   cancellationToken: cancellationToken);
 ```
 
 Rules:
@@ -203,21 +192,19 @@ Sentinel persists its own API exceptions directly.
 
 That avoids losing Sentinel errors if Redis is unavailable.
 
-Small example:
+For a worker failure, pass identity from the job and a safe message. The logger records the exception type.
 
 ```csharp
-await _eventPublisher.PublishSystemLogEventAsync(new SystemLogEvent
-{
-   Level = SystemLogLevel.Error,
-   Status = SystemLogStatus.Error,
-   Module = "IAM.API",
-   Message = exception.Message,
-   Exception = exception.GetType().Name,
-   StackTrace = exception.StackTrace,
-   RequestId = httpContext.TraceIdentifier,
-   UserId = _userContext.UserId,
-   OrganizationId = _userContext.OrganizationId
-}, cancellationToken);
+await _eventLogger.LogSystemAsync(
+   CourierConst.System.ModuleName,
+   SystemLogLevel.Error,
+   SystemLogStatus.Failure,
+   "Email delivery failed",
+   exception: exception,
+   organizationId: email.OrganizationId,
+   userId: email.UserId,
+   properties: new() { ["emailId"] = email.Id },
+   cancellationToken: cancellationToken);
 ```
 
 ---

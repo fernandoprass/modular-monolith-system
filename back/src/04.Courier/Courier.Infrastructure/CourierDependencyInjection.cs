@@ -39,7 +39,6 @@ public static class CourierDependencyInjection
       services.AddScoped<ICourierMessageService, CourierMessageService>();
       services.AddScoped<IEmailOutboxService, EmailOutboxService>();
       services.AddScoped<IEmailSender, NoopEmailSender>();
-      services.AddScoped<ICourierLogger, CourierLogger>();
       services.AddScoped<IEventPublisher, RedisEventPublisher>();
       services.AddScoped<IExceptionSystemLogPublisher, ExceptionSystemLogPublisher>();
 

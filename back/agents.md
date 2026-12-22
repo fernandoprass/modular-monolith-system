@@ -38,7 +38,7 @@ Do not expose tokens or secrets.
 8. [Error Handling & Validation](#error-handling--validation)
 9. [Date & Time Handling](#date--time-handling)
 10. [Authorization & Permissions](#authorization--permissions)
-11. [Audit Logging](#audit-logging)
+11. [Audit and System Logging](#audit-and-system-logging)
 12. [Caching Rules](#caching-rules)
 13. [Docker & Local Environment](#docker--local-environment)
 14. [Documentation Rules](#documentation-rules)
@@ -561,11 +561,14 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 
 ---
 
-## Audit Logging
+## Audit and System Logging
 
 - Use audit logging for user/business actions.
-- Do not duplicate audit event creation in services.
-- Use module-specific audit logger helpers, like `IamEventPublisher.NotifyAuditLogAsync`.
+- Use the scoped `IEventLogger` from Shared.Application. Pass it to `BaseService` and reuse its protected `_eventLogger` field.
+- Call `LogAuditAsync` for business and security events and `LogSystemAsync` for technical events. Keep event construction and serialization in `EventLogger`.
+- Use explicit privacy and retention policies for audits. Only override the audit organization with a trusted resource scope. Sentinel uses it to restrict visibility.
+- Keep secrets, parameter values, raw exception text and stack traces out of messages and metadata. Use approved fields only.
+- Pass known organization and user IDs in workers. Keep `ILogger<T>` for local diagnostics and follow the exception handler rules above for HTTP failures.
 - Use constants for log feature/action names. No magic strings.
 - Feature should name the domain area, like `users`, `roles`, `permissions`.
 - Action should be generic, like `create`, `update`, `delete`, `assign`, `unassign`.

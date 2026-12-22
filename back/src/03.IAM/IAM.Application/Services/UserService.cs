@@ -15,7 +15,6 @@ using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
-using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
 
 namespace IAM.Application.Services;
@@ -28,7 +27,7 @@ public class UserService(
     IUserValidator userValidator,
     IUserQueryRepository userQueryRepository,
     IIamEventPublisher eventPublisher,
-    IEventPublisher? sharedEventPublisher = null) : BaseService(userContext, sharedEventPublisher), IUserService
+    IEventLogger eventLogger) : BaseService(userContext, eventLogger), IUserService
 {
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
    private readonly IParameterService _parameterService = parameterService;
@@ -141,7 +140,8 @@ public class UserService(
 
          if (result.IsSuccess)
          {
-            await _eventPublisher.NotifyAuditLogAsync(
+            await _eventLogger.LogAuditAsync(
+               IamConst.System.ModuleName,
                IamConst.Logger.Feature.Users,
                IamConst.Logger.Action.Update,
                AuditPrivacyLevel.Medium,
@@ -179,7 +179,8 @@ public class UserService(
 
       if (result.IsSuccess)
       {
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Users,
             IamConst.Logger.Action.UpdatePassword,
             AuditPrivacyLevel.High,
@@ -187,7 +188,7 @@ public class UserService(
             description: $"Updated user password {user.Name}",
             targetId: user.Id,
             metadata: new { user.Id, user.Email },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
          await _eventPublisher.NotifyUserAsync(
             IamConst.Templates.UserPasswordUpdated,
@@ -218,7 +219,8 @@ public class UserService(
 
       if (result.IsSuccess)
       {
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Users,
             IamConst.Logger.Action.UpdateOrganizationAdmin,
             AuditPrivacyLevel.High,
@@ -226,7 +228,7 @@ public class UserService(
             description: $"Updated user {user.Name} organization admin flag",
             targetId: user.Id,
             metadata: new { user.Id, user.Email, request.IsOrganizationAdmin },
-            cancellationToken);
+            cancellationToken: cancellationToken);
       }
 
       return result;
@@ -248,7 +250,8 @@ public class UserService(
 
       if (result.IsSuccess)
       {
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Users,
             IamConst.Logger.Action.UpdateSupportUser,
             AuditPrivacyLevel.High,
@@ -256,7 +259,7 @@ public class UserService(
             description: $"Updated user {user.Name} support user flag",
             targetId: user.Id,
             metadata: new { user.Id, user.Email, request.IsSupportUser },
-            cancellationToken);
+            cancellationToken: cancellationToken);
       }
 
       return result;
@@ -284,7 +287,8 @@ public class UserService(
          await _iamUnitOfWork.Users.DeleteAsync(id, ct);
          await _iamUnitOfWork.SaveChangesAsync(ct);
 
-         await _eventPublisher.NotifyAuditLogAsync(
+         await _eventLogger.LogAuditAsync(
+            IamConst.System.ModuleName,
             IamConst.Logger.Feature.Users,
             IamConst.Logger.Action.Delete,
             AuditPrivacyLevel.High,

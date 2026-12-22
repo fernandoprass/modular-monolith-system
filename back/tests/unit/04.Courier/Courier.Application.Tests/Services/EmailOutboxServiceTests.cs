@@ -18,7 +18,7 @@ public class EmailOutboxServiceTests
    private readonly IEmailRepository _emailRepository = Substitute.For<IEmailRepository>();
    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
    private readonly IParameterService _parameterService = Substitute.For<IParameterService>();
-   private readonly ICourierLogger _courierLogger = Substitute.For<ICourierLogger>();
+   private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
    private readonly EmailOutboxService _service;
 
    public EmailOutboxServiceTests()
@@ -27,7 +27,7 @@ public class EmailOutboxServiceTests
          _emailRepository,
          _emailSender,
          _parameterService,
-         _courierLogger);
+         _eventLogger);
    }
 
    [Fact]
@@ -73,7 +73,8 @@ public class EmailOutboxServiceTests
       email.Attempts.Should().ContainSingle();
       await _emailRepository.Received(1).UpdateAsync(email, Arg.Any<CancellationToken>());
 
-      await _courierLogger.Received(1).LogSystemAsync(
+      await _eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          SystemLogLevel.Error,
          SystemLogStatus.Failure,
          Arg.Any<string>(),
@@ -99,7 +100,8 @@ public class EmailOutboxServiceTests
       result.Should().BeTrue();
       email.Status.Should().Be(EmailStatus.Pending);
       email.RetryCount.Should().Be(1);
-      await _courierLogger.Received(1).LogSystemAsync(
+      await _eventLogger.Received(1).LogSystemAsync(
+         CourierConst.System.ModuleName,
          SystemLogLevel.Warning,
          SystemLogStatus.Failure,
          Arg.Any<string>(),

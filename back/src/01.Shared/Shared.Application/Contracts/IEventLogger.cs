@@ -1,22 +1,23 @@
 using Shared.Domain.Enums;
 
-namespace Courier.Application.Contracts;
+namespace Shared.Application.Contracts;
 
-public interface ICourierLogger
+public interface IEventLogger
 {
    Task LogAuditAsync(
+      string module,
       string feature,
       string action,
       AuditPrivacyLevel privacyLevel,
       RetentionPolicy retentionPolicy,
       string description,
-      Guid organizationId,
-      Guid userId,
       Guid? targetId = null,
       object? metadata = null,
+      Guid? organizationId = null,
       CancellationToken cancellationToken = default);
 
    Task LogSystemAsync(
+      string module,
       SystemLogLevel level,
       SystemLogStatus status,
       string message,

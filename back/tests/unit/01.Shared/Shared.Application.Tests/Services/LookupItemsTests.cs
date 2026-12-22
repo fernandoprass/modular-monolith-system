@@ -20,7 +20,7 @@ public class LookupItemsTests
    {
       var publisher = Substitute.For<IEventPublisher>();
       return new(Substitute.For<ISharedUnitOfWork>(), Substitute.For<ILookupRepository>(), _queries,
-         new LookupValidator(), _user, publisher, new LookupAuditLogger(publisher, _user));
+         new LookupValidator(), _user, new EventLogger(publisher, _user));
    }
 
    [Theory]

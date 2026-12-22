@@ -26,14 +26,14 @@ public class AuthService(
    IUserService userService,
    IParameterService parameterService,
    SharedPermissionService permissionService,
-   IIamEventPublisher eventPublisher,
+   IEventLogger eventLogger,
    IConfiguration configuration) : IAuthService
 {
    private readonly IRoleQueryRepository _roleQueryRepository = roleQueryRepository;
    private readonly IUserService _userService = userService;
    private readonly IParameterService _parameterService = parameterService;
    private readonly SharedPermissionService _permissionService = permissionService;
-   private readonly IIamEventPublisher _eventPublisher = eventPublisher;
+   private readonly IEventLogger _eventLogger = eventLogger;
    private readonly string _jwtSecret = JwtConfiguration.GetRequiredSecret(configuration["Jwt:Secret"]);
 
    public async Task<Result<LoginResponse?>> LoginAsync(UserLoginRequest request, CancellationToken cancellationToken = default)
@@ -78,7 +78,8 @@ public class AuthService(
          Reasons = result.Messages.Select(message => message.GetType().Name)
       };
 
-      await _eventPublisher.NotifyAuditLogAsync(
+      await _eventLogger.LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Authentication,
          action,
          AuditPrivacyLevel.Medium,
@@ -86,7 +87,7 @@ public class AuthService(
          description,
          user?.Id,
          metadata,
-         cancellationToken);
+         cancellationToken: cancellationToken);
    }
 
    private async Task HydratePermissionCacheAsync(

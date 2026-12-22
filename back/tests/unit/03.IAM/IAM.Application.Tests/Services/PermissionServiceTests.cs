@@ -23,7 +23,7 @@ public class PermissionServiceTests
    private readonly IPermissionValidator _permissionValidatorMock;
    private readonly IPermissionQueryRepository _permissionQueryRepositoryMock;
    private readonly IRolePermissionCacheInvalidator _rolePermissionAuthorizationCacheMock;
-   private readonly IIamEventPublisher _eventPublisherMock;
+   private readonly IEventLogger _eventLogger;
    private readonly PermissionService _permissionService;
 
    public PermissionServiceTests()
@@ -33,7 +33,7 @@ public class PermissionServiceTests
       _permissionValidatorMock = Substitute.For<IPermissionValidator>();
       _permissionQueryRepositoryMock = Substitute.For<IPermissionQueryRepository>();
       _rolePermissionAuthorizationCacheMock = Substitute.For<IRolePermissionCacheInvalidator>();
-      _eventPublisherMock = Substitute.For<IIamEventPublisher>();
+      _eventLogger = Substitute.For<IEventLogger>();
 
       _permissionService = new PermissionService(
          _unitOfWorkMock,
@@ -41,7 +41,7 @@ public class PermissionServiceTests
          _permissionValidatorMock,
          _permissionQueryRepositoryMock,
          _rolePermissionAuthorizationCacheMock,
-         _eventPublisherMock);
+         _eventLogger);
    }
 
    #region CreateAsync Tests
@@ -239,7 +239,8 @@ public class PermissionServiceTests
       _unitOfWorkMock.Roles.Received(1).Update(role);
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
       await _rolePermissionAuthorizationCacheMock.Received(1).RemoveAsync(role.Id, Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Permissions,
          IamConst.Logger.Action.Assign,
          AuditPrivacyLevel.High,
@@ -247,7 +248,7 @@ public class PermissionServiceTests
          Arg.Any<string>(),
          role.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -312,7 +313,8 @@ public class PermissionServiceTests
       _unitOfWorkMock.Roles.Received(1).Update(role);
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
       await _rolePermissionAuthorizationCacheMock.Received(1).RemoveAsync(role.Id, Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Permissions,
          IamConst.Logger.Action.Unassign,
          AuditPrivacyLevel.High,
@@ -320,7 +322,7 @@ public class PermissionServiceTests
          Arg.Any<string>(),
          role.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]

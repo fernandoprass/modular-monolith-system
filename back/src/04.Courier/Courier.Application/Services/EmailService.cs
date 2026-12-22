@@ -18,7 +18,7 @@ public class EmailService(
    IEmailRepository emailRepository,
    ITemplateRepository templateRepository,
    IEmailValidator emailValidator,
-   IUserContext userContext) : BaseService(userContext), IEmailService
+   IUserContext userContext, IEventLogger eventLogger) : BaseService(userContext, eventLogger), IEmailService
 {
    private readonly IEmailRepository _emailRepository = emailRepository;
    private readonly ITemplateRepository _templateRepository = templateRepository;

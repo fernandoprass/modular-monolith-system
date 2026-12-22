@@ -11,7 +11,6 @@ using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
-using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
 
 namespace IAM.Application.Services;
@@ -22,14 +21,12 @@ public class OrganizationService(
     IOrganizationValidator organizationValidator,
     IIamUnitOfWork iamUnitOfWork,
     IUserContext userContext,
-    IIamEventPublisher eventPublisher,
-    IEventPublisher? sharedEventPublisher = null) : BaseService(userContext, sharedEventPublisher), IOrganizationService
+    IEventLogger eventLogger) : BaseService(userContext, eventLogger), IOrganizationService
 {
    private readonly IOrganizationQueryRepository _organizationQueryRepository = organizationQueryRepository;
    private readonly IOrganizationRepository _organizationRepository = organizationRepository;
    private readonly IOrganizationValidator _organizationValidator = organizationValidator;
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
-   private readonly IIamEventPublisher _eventPublisher = eventPublisher;
 
    public async Task<Result> ValidateCreateOrganizationAsync(OrganizationCreateRequest request, CancellationToken cancellationToken = default)
    {
@@ -105,7 +102,8 @@ public class OrganizationService(
 
          if (result.IsSuccess)
          {
-            await _eventPublisher.NotifyAuditLogAsync(
+            await _eventLogger.LogAuditAsync(
+               IamConst.System.ModuleName,
                IamConst.Logger.Feature.Organizations,
                IamConst.Logger.Action.Update,
                AuditPrivacyLevel.Medium,
@@ -113,7 +111,7 @@ public class OrganizationService(
                $"Updated organization {organization.Id}",
                organization.Id,
                request,
-               ct);
+               cancellationToken: ct);
          }
 
          return result;
@@ -146,7 +144,8 @@ public class OrganizationService(
 
          if (result.IsSuccess)
          {
-            await _eventPublisher.NotifyAuditLogAsync(
+            await _eventLogger.LogAuditAsync(
+               IamConst.System.ModuleName,
                IamConst.Logger.Feature.Organizations,
                IamConst.Logger.Action.UpdateCode,
                AuditPrivacyLevel.Medium,
@@ -154,7 +153,7 @@ public class OrganizationService(
                $"Updated organization code {organization.Id}",
                organization.Id,
                request,
-               ct);
+               cancellationToken: ct);
          }
 
          return result;

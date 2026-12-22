@@ -21,7 +21,7 @@ public class AuthServiceTests
    private readonly IUserService _userServiceMock;
    private readonly IParameterService _parameterServiceMock;
    private readonly SharedPermissionService _permissionServiceMock;
-   private readonly IIamEventPublisher _eventPublisherMock;
+   private readonly IEventLogger _eventLogger;
    private readonly IConfiguration _configurationMock;
    private readonly AuthService _authService;
 
@@ -32,7 +32,7 @@ public class AuthServiceTests
       _configurationMock = Substitute.For<IConfiguration>();
       _parameterServiceMock = Substitute.For<IParameterService>();
       _permissionServiceMock = Substitute.For<SharedPermissionService>();
-      _eventPublisherMock = Substitute.For<IIamEventPublisher>();
+      _eventLogger = Substitute.For<IEventLogger>();
 
       _configurationMock["Jwt:Secret"].Returns("dummy-secret-key-with-at-least-32-characters-used-only-for-test");
       _configurationMock["Jwt:ExpirationHours"].Returns("24");
@@ -42,7 +42,7 @@ public class AuthServiceTests
          _userServiceMock,
          _parameterServiceMock,
          _permissionServiceMock,
-         _eventPublisherMock,
+         _eventLogger,
          _configurationMock);
    }
 
@@ -61,7 +61,8 @@ public class AuthServiceTests
       Assert.NotNull(result.Data?.Token);
       Assert.Equal(user.Email, result.Data.User.Email);
       await _userServiceMock.Received(1).UpdateLastLoginAsync(user.Id, Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Authentication,
          IamConst.Logger.Action.LoginSuccess,
          AuditPrivacyLevel.Medium,
@@ -69,7 +70,7 @@ public class AuthServiceTests
          Arg.Is<string>(description => description.Contains(user.Email)),
          user.Id,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -105,7 +106,8 @@ public class AuthServiceTests
 
       Assert.False(result.IsSuccess);
       Assert.IsType<InvalidEmailPasswordError>(result.Messages.First());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Authentication,
          IamConst.Logger.Action.LoginFail,
          AuditPrivacyLevel.Medium,
@@ -113,7 +115,7 @@ public class AuthServiceTests
          Arg.Is<string>(description => description.Contains(request.Email)),
          null,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -130,7 +132,8 @@ public class AuthServiceTests
 
       Assert.False(result.IsSuccess);
       Assert.IsType<InvalidEmailPasswordError>(result.Messages.First());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Authentication,
          IamConst.Logger.Action.LoginFail,
          AuditPrivacyLevel.Medium,
@@ -138,7 +141,7 @@ public class AuthServiceTests
          Arg.Is<string>(description => description.Contains(user.Email)),
          user.Id,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]

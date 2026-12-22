@@ -334,13 +334,15 @@ CourierConst.Worker.DefaultMaxRetries
 | `EmailDeliveryWorker` | Background worker that sends pending emails. |
 | `IEmailSender` | Abstraction for the email vendor. |
 | `NoopEmailSender` | Current fake sender implementation. |
-| `ICourierLogger` | Publishes system log events. |
+| `IEventLogger` | Publishes technical events through `LogSystemAsync` in Shared.Application. |
 | `Email` | Domain entity that owns email status and retry behavior. |
 | `Notification` | Domain entity that owns notification read status. |
 
 ---
 
 ## 11. Design Rules
+
+- Resolve `IEventLogger` inside the worker scope. Pass the message or email organization and user IDs when known. Use identifiers and error codes in system logs. Omit recipient addresses and raw delivery errors.
 
 - Keep email status behavior in the `Email` entity.
 - Keep notification read behavior in the `Notification` entity.

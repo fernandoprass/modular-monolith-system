@@ -1,3 +1,4 @@
+using Shared.Domain.Enums;
 using Myce.Response;
 using Shared.Application.Contracts;
 using Shared.Domain;
@@ -12,8 +13,7 @@ namespace Shared.Application.Services;
 
 internal class LookupService(
    ISharedUnitOfWork unitOfWork, ILookupRepository repository, ILookupQueryRepository queryRepository,
-   ILookupValidator validator, IUserContext userContext, IEventPublisher eventPublisher,
-   LookupAuditLogger auditLogger) : BaseService(userContext, eventPublisher), ILookupService
+   ILookupValidator validator, IUserContext userContext, IEventLogger eventLogger) : BaseService(userContext, eventLogger), ILookupService
 {
    private Guid? ReadScope => _userContext.IsSystemAdmin ? null : _userContext.OrganizationId;
 
@@ -115,7 +115,7 @@ internal class LookupService(
          await unitOfWork.Lookups.AddAsync(lookup, ct);
          await unitOfWork.SaveChangesAsync(ct);
          await transaction.CommitAsync(ct);
-         await auditLogger.LogAsync(lookup, SharedConst.Logger.Action.Create, ct);
+         await LogLookupAsync(lookup, SharedConst.Logger.Action.Create, ct);
          return Result<LookupDto>.Success(lookup.ToLookupDto());
       }, cancellationToken);
 
@@ -156,7 +156,7 @@ internal class LookupService(
          repository.Update(lookup);
          await unitOfWork.SaveChangesAsync(ct);
          await transaction.CommitAsync(ct);
-         await auditLogger.LogAsync(lookup, SharedConst.Logger.Action.Update, ct);
+         await LogLookupAsync(lookup, SharedConst.Logger.Action.Update, ct);
          return Result.Success();
       }, cancellationToken);
    }
@@ -180,10 +180,17 @@ internal class LookupService(
          await repository.DeleteAsync(id, ct);
          await unitOfWork.SaveChangesAsync(ct);
          await transaction.CommitAsync(ct);
-         await auditLogger.LogAsync(lookup, SharedConst.Logger.Action.Delete, ct);
+         await LogLookupAsync(lookup, SharedConst.Logger.Action.Delete, ct);
          return Result.Success();
       }, cancellationToken);
    }
+
+   private Task LogLookupAsync(Lookup lookup, string action, CancellationToken cancellationToken = default) =>
+      _eventLogger.LogAuditAsync(
+         SharedConst.System.ModuleName, SharedConst.Logger.Feature.Lookups, action,
+         AuditPrivacyLevel.Medium, RetentionPolicy.Standard, $"Lookup {action}.", lookup.Id,
+         new { lookup.Type, lookup.Code, lookup.ParentId, lookup.OrganizationId },
+         organizationId: lookup.OrganizationId ?? Guid.Empty, cancellationToken: cancellationToken);
 
    private async Task<IReadOnlyList<LookupTranslationRequest>> FormatCodesAsync(
       string type, IReadOnlyList<LookupTranslationRequest> translations, CancellationToken cancellationToken = default)

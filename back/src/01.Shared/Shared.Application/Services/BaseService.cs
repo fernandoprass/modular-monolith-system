@@ -2,22 +2,19 @@ using Myce.Response;
 using Shared.Application.Contracts;
 using Shared.Domain;
 using Shared.Domain.Enums;
-using Shared.Domain.Events;
-using Shared.Domain.Interfaces;
 using Shared.Domain.Messages;
-using System.Text.Json;
 
 namespace Shared.Application.Services;
 
 public class BaseService
 {
    protected readonly IUserContext _userContext;
-   private readonly IEventPublisher? _eventPublisher;
+   protected readonly IEventLogger _eventLogger;
 
-   protected BaseService(IUserContext userContext, IEventPublisher? eventPublisher = null)
+   protected BaseService(IUserContext userContext, IEventLogger eventLogger)
    {
       _userContext = userContext;
-      _eventPublisher = eventPublisher;
+      _eventLogger = eventLogger;
    }
 
    /// <summary>
@@ -109,34 +106,15 @@ public class BaseService
              (organizationId.HasValue && organizationId == _userContext.OrganizationId);
    }
 
-   private async Task PublishUnauthorizedResourceAccessAuditLogAsync(Guid? resourceOwnerId, CancellationToken cancellationToken)
-   {
-      if (_eventPublisher is null)
-      {
-         return;
-      }
-
-      var metadata = new
-      {
-         ResourceOwnerId = resourceOwnerId,
-         _userContext.OrganizationId,
-         _userContext.UserId
-      };
-
-      var auditLogEvent = AuditLogEvent.Create(
-         module: SharedConst.System.ModuleName.ToLowerInvariant(),
-         feature: SharedConst.Logger.Feature.Security,
-         action: SharedConst.Logger.Action.UnauthorizedResourceAccess,
-         description: "User tried to access a resource owned by another tenant.",
-         privacyLevel: AuditPrivacyLevel.High,
-         retentionPolicy: RetentionPolicy.Compliance,
-         ipAddress: _userContext.IpAddress,
-         userAgent: _userContext.UserAgent,
-         userId: _userContext.UserId,
-         targetId: resourceOwnerId ?? Guid.Empty,
-         organizationId: _userContext.OrganizationId,
-         metadata: JsonSerializer.Serialize(metadata));
-
-      await _eventPublisher.PublishAuditLogEventAsync(auditLogEvent, cancellationToken);
-   }
+   private Task PublishUnauthorizedResourceAccessAuditLogAsync(Guid? resourceOwnerId, CancellationToken cancellationToken) =>
+      _eventLogger.LogAuditAsync(
+         SharedConst.System.ModuleName,
+         SharedConst.Logger.Feature.Security,
+         SharedConst.Logger.Action.UnauthorizedResourceAccess,
+         AuditPrivacyLevel.High,
+         RetentionPolicy.Compliance,
+         "User tried to access a resource owned by another tenant.",
+         targetId: resourceOwnerId,
+         metadata: new { ResourceOwnerId = resourceOwnerId, _userContext.OrganizationId, _userContext.UserId },
+         cancellationToken: cancellationToken);
 }

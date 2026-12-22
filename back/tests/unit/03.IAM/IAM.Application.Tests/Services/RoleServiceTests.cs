@@ -23,7 +23,7 @@ public class RoleServiceTests
    private readonly IUserContext _userContextMock;
    private readonly IRoleValidator _roleValidatorMock;
    private readonly IRoleQueryRepository _roleQueryRepositoryMock;
-   private readonly IIamEventPublisher _eventPublisherMock;
+   private readonly IEventLogger _eventLogger;
    private readonly RoleService _roleService;
 
    public RoleServiceTests()
@@ -32,14 +32,14 @@ public class RoleServiceTests
       _userContextMock = Substitute.For<IUserContext>();
       _roleValidatorMock = Substitute.For<IRoleValidator>();
       _roleQueryRepositoryMock = Substitute.For<IRoleQueryRepository>();
-      _eventPublisherMock = Substitute.For<IIamEventPublisher>();
+      _eventLogger = Substitute.For<IEventLogger>();
 
       _roleService = new RoleService(
          _unitOfWorkMock,
          _userContextMock,
          _roleValidatorMock,
          _roleQueryRepositoryMock,
-         _eventPublisherMock);
+         _eventLogger);
    }
 
    #region CreateAsync Tests
@@ -57,7 +57,8 @@ public class RoleServiceTests
       Assert.True(result.IsSuccess);
       await _unitOfWorkMock.Roles.Received(1).AddAsync(Arg.Any<Role>(), Arg.Any<CancellationToken>());
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Roles,
          IamConst.Logger.Action.Create,
          AuditPrivacyLevel.Medium,
@@ -65,7 +66,7 @@ public class RoleServiceTests
          Arg.Any<string>(),
          Arg.Any<Guid>(),
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -132,7 +133,8 @@ public class RoleServiceTests
       Assert.True(result.IsSuccess);
       _unitOfWorkMock.Roles.Received(1).Update(Arg.Any<Role>());
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Roles,
          IamConst.Logger.Action.Update,
          AuditPrivacyLevel.Medium,
@@ -140,7 +142,7 @@ public class RoleServiceTests
          Arg.Any<string>(),
          roleWithId.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -210,7 +212,8 @@ public class RoleServiceTests
       Assert.True(result.IsSuccess);
       _unitOfWorkMock.Users.Received(1).Update(Arg.Any<User>());
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Roles,
          IamConst.Logger.Action.Assign,
          AuditPrivacyLevel.High,
@@ -218,7 +221,7 @@ public class RoleServiceTests
          Arg.Any<string>(),
          user.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -366,7 +369,8 @@ public class RoleServiceTests
       Assert.True(result.IsSuccess);
       _unitOfWorkMock.Users.Received(1).Update(Arg.Any<User>());
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Roles,
          IamConst.Logger.Action.Unassign,
          AuditPrivacyLevel.High,
@@ -374,7 +378,7 @@ public class RoleServiceTests
          Arg.Any<string>(),
          user.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]

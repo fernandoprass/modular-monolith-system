@@ -27,6 +27,7 @@ public class UserServiceTests
    private readonly IUserContext _userContextMock;
    private readonly IUserRepository _userRepositoryMock;
    private readonly IUserQueryRepository _userQueryRepositoryMock;
+   private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
    private readonly IIamEventPublisher _eventPublisherMock;
    private readonly UserService _userService;
 
@@ -51,7 +52,7 @@ public class UserServiceTests
           _userContextMock,
           _userValidatorMock,
           _userQueryRepositoryMock,
-          _eventPublisherMock);
+          _eventPublisherMock, _eventLogger);
    }
 
    [Fact]
@@ -212,7 +213,8 @@ public class UserServiceTests
       result.IsSuccess.Should().BeTrue();
       user.PasswordExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddDays(90), TimeSpan.FromSeconds(10));
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Users,
          IamConst.Logger.Action.UpdatePassword,
          AuditPrivacyLevel.High,
@@ -220,7 +222,7 @@ public class UserServiceTests
          Arg.Any<string>(),
          user.Id,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
 
@@ -261,7 +263,8 @@ public class UserServiceTests
       user.IsActive.Should().BeFalse();
       user.Language.Should().Be(LanguageOptions.PortugueseBrazil);
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Users,
          IamConst.Logger.Action.Update,
          AuditPrivacyLevel.Medium,
@@ -269,7 +272,7 @@ public class UserServiceTests
          Arg.Any<string>(),
          user.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -307,7 +310,8 @@ public class UserServiceTests
       result.IsSuccess.Should().BeTrue();
       user.IsOrganizationAdmin.Should().BeTrue();
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisherMock.Received(1).NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Users,
          IamConst.Logger.Action.UpdateOrganizationAdmin,
          AuditPrivacyLevel.High,
@@ -315,7 +319,7 @@ public class UserServiceTests
          Arg.Any<string>(),
          user.Id,
          Arg.Any<object>(),
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]

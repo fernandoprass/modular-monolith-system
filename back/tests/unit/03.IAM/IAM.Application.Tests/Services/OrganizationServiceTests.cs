@@ -26,7 +26,7 @@ public class OrganizationServiceTests
    private readonly IOrganizationValidator _organizationValidator;
    private readonly IIamUnitOfWork _unitOfWork;
    private readonly IUserContext _userContext;
-   private readonly IIamEventPublisher _eventPublisher;
+   private readonly IEventLogger _eventLogger;
    private readonly OrganizationService _service;
 
    public OrganizationServiceTests()
@@ -36,7 +36,7 @@ public class OrganizationServiceTests
       _organizationValidator = Substitute.For<IOrganizationValidator>();
       _unitOfWork = Substitute.For<IIamUnitOfWork>();
       _userContext = Substitute.For<IUserContext>();
-      _eventPublisher = Substitute.For<IIamEventPublisher>();
+      _eventLogger = Substitute.For<IEventLogger>();
 
       _service = new OrganizationService(
           _organizationQueryRepository,
@@ -44,7 +44,7 @@ public class OrganizationServiceTests
           _organizationValidator,
           _unitOfWork,
           _userContext,
-          _eventPublisher);
+          _eventLogger);
    }
 
    [Fact]
@@ -156,7 +156,8 @@ public class OrganizationServiceTests
       Assert.True(result.IsSuccess);
       _unitOfWork.Organizations.Received(1).Update(organization);
       await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-      await _eventPublisher.NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Organizations,
          IamConst.Logger.Action.Update,
          AuditPrivacyLevel.Medium,
@@ -164,7 +165,7 @@ public class OrganizationServiceTests
          Arg.Any<string>(),
          organization.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]
@@ -199,7 +200,8 @@ public class OrganizationServiceTests
 
       Assert.True(result.IsSuccess);
       Assert.Equal("NEWCODE", organization.Code);
-      await _eventPublisher.NotifyAuditLogAsync(
+      await _eventLogger.Received(1).LogAuditAsync(
+         IamConst.System.ModuleName,
          IamConst.Logger.Feature.Organizations,
          IamConst.Logger.Action.UpdateCode,
          AuditPrivacyLevel.Medium,
@@ -207,7 +209,7 @@ public class OrganizationServiceTests
          Arg.Any<string>(),
          organization.Id,
          request,
-         Arg.Any<CancellationToken>());
+         cancellationToken: Arg.Any<CancellationToken>());
    }
 
    [Fact]

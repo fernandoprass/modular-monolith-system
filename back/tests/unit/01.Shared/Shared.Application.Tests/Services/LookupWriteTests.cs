@@ -33,7 +33,7 @@ public class LookupWriteTests
    private static LookupTypeDto Definition(bool editable = true, string? parent = null, LookupCodeFormat format = LookupCodeFormat.Text) =>
       new("test", parent, editable, format, 3, null, false, LookupCodeGenerationMode.Manual);
    private LookupService Service() => new(_uow, _repository, _queries, new LookupValidator(), _user,
-      _publisher, new LookupAuditLogger(_publisher, _user));
+      new EventLogger(_publisher, _user));
    private LookupCreateRequest Request(Guid? parent = null) => new("test", parent, _user.OrganizationId, true, [Translation()]);
 
    [Theory]
@@ -117,6 +117,18 @@ public class LookupWriteTests
       result.Messages.Should().Contain(m => m.Code == "LookupConcurrencyError");
       lookup.Translations.Should().HaveCount(2);
       await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+   }
+
+   [Fact]
+   public async Task GlobalLookupAuditDoesNotInheritTheAdministratorsOrganization()
+   {
+      _user.IsSystemAdmin.Returns(true);
+      var result = await Service().CreateAsync(Request() with { OrganizationId = null }, Token);
+
+      result.Data.Should().NotBeNull();
+      await _publisher.Received(1).PublishAuditLogEventAsync(Arg.Is<AuditLogEvent>(e =>
+         e.OrganizationId == Guid.Empty && e.TargetId == result.Data!.Id &&
+         e.PrivacyLevel == AuditPrivacyLevel.Medium && e.RetentionPolicy == RetentionPolicy.Standard), Token);
    }
 
    [Fact]
