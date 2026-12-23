@@ -10,6 +10,8 @@
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__SharedDb: "Host=${POSTGRES_SERVICE_NAME};Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       ConnectionStrings__Redis: "${REDIS_SERVICE_NAME}:6379,abortConnect=false"
+      Iam__BaseUrl: "http://iam-api:8080/"
+      Iam__InternalApiKey: ${INTERNAL_API_KEY}
       Jwt__Secret: ${JWT_SECRET}
 {{DockerDb}}
     healthcheck:

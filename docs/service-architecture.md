@@ -196,3 +196,34 @@ See [Redis messaging](redis.messaging-system.md#publishing-an-audit-event) for b
 7. **Every new API endpoint requires a Bruno request file** (`.bru`) in [back/tests/bruno](../back/tests/bruno/). Update the existing file whenever the endpoint contract changes. Internal service methods without an HTTP endpoint do not need a Bruno request.
 8. Test successful operations, invalid input, missing records and cross-organization access. Verify failed validation prevents writes and successful writes publish the expected events. See [UserValidatorTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Validators/UserValidatorTests.cs), [UserServiceTests](../back/tests/unit/03.IAM/IAM.Application.Tests/Services/UserServiceTests.cs) and the [User end-to-end scenarios](../back/tests/e2e/Core.API.EndToEnd.Tests/IAM/UserEndToEndTests.cs).
 9. Test success and error messages for each entry in `LanguageOptions.AllowedLanguages`. Verify header precedence, JWT and default fallback, and that translation preserves response data and status codes.
+
+## Permission checks
+
+Use `RequirePermission` on protected actions. The handler and IAM's internal check use
+`IPermissionEvaluator`. Authentication and a nonblank permission are required before
+the system administrator bypass. Other users need a matching grant from an active role.
+Keep ownership checks in the service. Permission checks alone do not establish ownership.
+
+IAM checks the lowercased permission code against active grants on global roles and
+roles in the caller's organization. A single PostgreSQL query evaluates every valid,
+distinct role ID from the token. An authorization check that begins after a committed
+grant change sees the new state. An overlapping check can finish with its older snapshot.
+
+IAM checks role ownership before opening a grant transaction. A denied request publishes
+its audit without holding database locks. Grant writers lock permissions in ID order,
+then lock the role only if it still belongs to the checked organization. They read the
+links after acquiring that lock. Deletion targets the owned role directly. PostgreSQL
+cascades its grants and prevents deletion while users are assigned to it.
+Existing assignments are idempotent. Removal requires every requested
+link to exist. Missing roles and permissions follow the existing ownership and validation
+rules. Editing links on an inactive role does not reactivate it. The seeder also saves
+tracked link changes without rewriting the role. Run seeding before opening traffic.
+
+### Membership and token lifetime
+
+At login IAM includes active roles whose membership has started and has no end date
+or ends at or after the login time. Future memberships require a new token once they start.
+A membership that expires after login can still grant access until the token expires.
+Removing a membership, demoting an administrator or disabling a user also leaves issued
+claims intact. A fresh login re-evaluates eligibility. Disabling a role or permission
+takes effect on the next role-based check even for existing tokens.

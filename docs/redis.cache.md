@@ -4,9 +4,7 @@ This document explains Redis cache usage.
 
 Redis messaging is documented in `redis.messaging-system.md`.
 
-Current cache areas:
-- Role permissions.
-- Parameters.
+Redis caches parameters. IAM checks role permissions directly in PostgreSQL.
 
 ---
 
@@ -19,14 +17,13 @@ That means one instance can write a cache value and another instance can read it
 ```text
 ┌─────────────────┐        ┌─────────────────┐
 │ IAM API #1      │        │ IAM API #2      │
-│ Authorization   │        │ Parameter reads │
+│ Parameter reads │        │ Parameter reads │
 └────────┬────────┘        └────────┬────────┘
          │                          │
          │ read/write cache          │ read/write cache
          ↓                          ↓
 ┌────────────────────────────────────────────┐
 │ Redis                                      │
-│ - role:{roleId}                            │
 │ - param:System.MaxRetry                    │
 │ - param:UI.Theme                           │
 └────────────────────────────────────────────┘
@@ -35,7 +32,6 @@ That means one instance can write a cache value and another instance can read it
          ↓
 ┌────────────────────────────────────────────┐
 │ Database                                   │
-│ - role permissions                         │
 │ - parameters                               │
 │ - parameter overrides                      │
 └────────────────────────────────────────────┘
@@ -52,7 +48,6 @@ Database is still the source of truth.
 Some data is read many times and changes rarely.
 
 Examples:
-- A role permission list.
 - A system parameter value.
 
 Without cache, every request may hit the database.
@@ -70,97 +65,34 @@ Shared Infrastructure configures Redis cache.
 File:
 - `back/src/01.Shared/Shared.Infrastructure/SharedDependencyInjection.cs`
 
-It uses:
-- `AddStackExchangeRedisCache`
-- `SharedConst.Redis.ConnectionString`
-
-The role permission cache uses `IDistributedCache`.
-
-The parameter cache uses `IConnectionMultiplexer` directly because it needs Redis hashes.
-
----
+The parameter cache uses `IConnectionMultiplexer` and the Redis connection string.
+It reads Redis hashes directly for parameters that support overrides.
 
 ## Role Permission Cache
 
-Class:
-- `DistributedRolePermissionCache`
+IAM no longer caches grants. One PostgreSQL `EXISTS` query checks active roles, organization
+scope and the active permission code together. A database failure denies role-based access.
+The standalone HTTP client has a five-second timeout. There is no Redis read or Redis-backed
+logging step in the decision path. Login, audit publication and business operations can
+still depend on Redis. An audit failure after a commit cannot roll back that commit.
 
-Location:
-- `back/src/01.Shared/Shared.Infrastructure/Authorization`
+### Why use a single query?
 
-Contracts:
-- `IRolePermissionCache`
-- `IRolePermissionCacheInvalidator`
+A local Docker comparison used PostgreSQL 16, Redis 7, 20 distinct grants per role and
+400 checks per path per role count after 40 warmups. Checks alternated between a grant
+on the last role and a missing code. Both paths returned the same decisions.
+The previous warm path queried PostgreSQL for role versions, then read Redis sequentially.
 
-Purpose:
-- Store permission codes for a role.
-- Avoid loading role permissions from database on every authorization check.
+| Roles | PostgreSQL p95 / p99 (ms) | Warm versioned cache p95 / p99 (ms) |
+| ---: | ---: | ---: |
+| 1 | 4.71 / 5.26 | 5.61 / 7.41 |
+| 4 | 5.00 / 5.82 | 12.09 / 14.34 |
+| 8 | 4.72 / 6.16 | 18.40 / 22.81 |
 
-Flow:
-
-```text
-Authorization handler
-        │
-        │ asks permissions for role
-        ↓
-DistributedRolePermissionCache
-        │
-        ├── cache hit  -> return permissions
-        │
-        └── cache miss -> load permissions from DB
-                         store in Redis
-                         return permissions
-```
-
-Key format:
-
-```text
-role:{roleId}
-```
-
-Value:
-
-```json
-["iam.users.read","iam.users.write"]
-```
-
-Expiration:
-- Uses `DistributedCacheEntryOptions.AbsoluteExpiration`.
-- The caller decides the expiration date.
-
-Read behavior:
-- Empty role value returns an empty list.
-- Missing cache returns an empty list.
-- Invalid or empty payload returns an empty list.
-
-Write behavior:
-- Removes blank permissions.
-- Removes duplicates case-insensitively.
-- Serializes the result as JSON.
-
-Invalidation:
-- Remove the role key when permissions are assigned or unassigned.
-
-Invalidation flow:
-
-```text
-Permission assigned/unassigned
-        │
-        ↓
-PermissionService / RoleService
-        │
-        ↓
-IRolePermissionCacheInvalidator.RemoveAsync(roleId)
-        │
-        ↓
-Redis deletes role:{roleId}
-```
-
-Example:
-
-```csharp
-await _rolePermissionCacheInvalidator.RemoveAsync(role.Id, cancellationToken);
-```
+These are single-client decision timings. Both warm paths used one SQL statement per
+decision. The comparison did not measure production throughput or database CPU.
+See [permission checks](service-architecture.md#permission-checks) for JWT rules and
+[deployment modes](deployment-modes.md#permission-authorization) for upgrade and rollback.
 
 ---
 
@@ -418,12 +350,6 @@ Use it when Redis is not configured.
 ---
 
 ## Testing Rules
-
-Role permission cache tests should verify:
-- Serialization.
-- Empty role behavior.
-- Absolute expiration.
-- Removal.
 
 Parameter cache tests should verify:
 - Static string cache hit.

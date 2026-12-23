@@ -76,17 +76,14 @@ public class RoleService(
 
    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      var role = await _iamUnitOfWork.Roles.GetByIdAsync(id, cancellationToken);
+      var role = await _iamUnitOfWork.Roles.GetWithoutPermissionsAsync(id, cancellationToken);
 
       return await ExecuteIfUserOwnsAsync(role?.OrganizationId, async (ct) =>
       {
-         if (role == null)
+         if (role == null || !await _iamUnitOfWork.Roles.DeleteOwnedAsync(id, role.OrganizationId, ct))
          {
             return Result.Failure(new NotFoundError(IamConst.Entity.Role));
          }
-
-         await _iamUnitOfWork.Roles.DeleteAsync(id, ct);
-         await _iamUnitOfWork.SaveChangesAsync(ct);
 
          await PublishRoleAuditLogAsync(
             IamConst.Logger.Action.Delete, AuditPrivacyLevel.High,

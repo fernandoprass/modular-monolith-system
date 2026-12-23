@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shared.Application.Contracts;
 using Shared.Application.Security;
 using Shared.Application.Services;
@@ -49,22 +50,32 @@ public static class SharedDependencyInjection
       ConfigureRedis(services, configuration);
       RegisterParameterValueCache(services, configuration);
       services.AddScoped<IExceptionSystemLogPublisher, ExceptionSystemLogPublisher>();
-      services.AddSharedAuthorization(configuration);
+      services.AddSharedAuthorization();
 
       return services;
    }
 
-   public static IServiceCollection AddSharedAuthorization(
-      this IServiceCollection services,
-      IConfiguration configuration)
+   public static IServiceCollection AddSharedAuthorization(this IServiceCollection services)
    {
-      ConfigureDistributedCache(services, configuration);
+      services.AddHttpContextAccessor();
+      services.TryAddEnumerable(ServiceDescriptor.Singleton<IAuthorizationHandler, PermissionAuthorizationHandler>());
+      return services;
+   }
 
-      services.AddSingleton<DistributedRolePermissionCache>();
-      services.AddSingleton<IRolePermissionCache>(provider => provider.GetRequiredService<DistributedRolePermissionCache>());
-      services.AddSingleton<IRolePermissionCacheInvalidator>(provider => provider.GetRequiredService<DistributedRolePermissionCache>());
-      services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+   public static IServiceCollection AddRemotePermissionEvaluator(
+      this IServiceCollection services, IConfiguration configuration)
+   {
+      if (!Uri.TryCreate(configuration["Iam:BaseUrl"], UriKind.Absolute, out var url) ||
+          url.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(url.UserInfo) ||
+          !string.IsNullOrEmpty(url.Query) || !string.IsNullOrEmpty(url.Fragment) ||
+          !url.AbsolutePath.EndsWith('/'))
+         throw new InvalidOperationException("Iam:BaseUrl must be an absolute HTTP(S) base URL ending in '/'.");
+      if (string.IsNullOrWhiteSpace(configuration["Iam:InternalApiKey"]))
+         throw new InvalidOperationException("Iam:InternalApiKey is required for standalone authorization.");
 
+      services.AddHttpClient(IamPermissionClient.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
+         .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+      services.AddScoped<IPermissionEvaluator, IamPermissionClient>();
       return services;
    }
 
@@ -121,20 +132,5 @@ public static class SharedDependencyInjection
       }
 
       services.AddScoped<IParameterCacheRespository, ParameterRedisCacheRepository>();
-   }
-
-   private static void ConfigureDistributedCache(IServiceCollection services, IConfiguration configuration)
-   {
-      var redisConnectionString = configuration.GetConnectionString(SharedConst.Redis.ConnectionString);
-
-      if (string.IsNullOrWhiteSpace(redisConnectionString))
-      {
-         throw new InvalidOperationException("Redis connection string is required for distributed cache.");
-      }
-
-      services.AddStackExchangeRedisCache(options =>
-      {
-         options.Configuration = redisConnectionString;
-      });
    }
 }

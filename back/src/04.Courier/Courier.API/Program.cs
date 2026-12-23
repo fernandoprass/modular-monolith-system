@@ -1,3 +1,4 @@
+using Shared.Infrastructure;
 using Courier.API.Configure;
 using Courier.API.Middlewares;
 using Courier.Domain;
@@ -22,6 +23,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddCourierModule(builder.Configuration);
+builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
 builder.Services.AddAuthorization();
 
 ApiVersioning.Configure(builder);

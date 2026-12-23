@@ -14,6 +14,15 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
    private readonly IamDbContext _dbContext = dbContext;
    private readonly IUserContext _userContext = userContext;
 
+   public Task<bool> HasPermissionAsync(Guid[] roleIds, string code, CancellationToken cancellationToken = default)
+   {
+      var organizationId = _userContext.OrganizationId;
+      return _dbContext.RolePermissions.AnyAsync(link =>
+         roleIds.Contains(link.RoleId) && link.Role.IsActive &&
+         (link.Role.OrganizationId == null || link.Role.OrganizationId == organizationId) &&
+         link.Permission.IsActive && link.Permission.Code == code, cancellationToken);
+   }
+
    public async Task<int> CountRolesByRoleIdsAsync(
     IEnumerable<Guid> ids,
     Guid organizationId,
@@ -154,17 +163,6 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
          .AsNoTracking()
          .Where(rp => rp.RoleId == roleId && rp.Role.IsActive && rp.Permission.IsActive)
          .Select(rp => rp.Permission.ToPermissionDto())
-         .ToListAsync(cancellationToken);
-   }
-
-   public async Task<IEnumerable<RolePermissionCodeDto>> GetPermissionCodesByRoleIdsAsync(
-      IEnumerable<Guid> roleIds, 
-      CancellationToken cancellationToken = default)
-   {
-      return await _dbContext.RolePermissions
-         .AsNoTracking()
-         .Where(rp => roleIds.Contains(rp.RoleId) && rp.Role.IsActive && rp.Permission.IsActive)
-         .Select(rp => new RolePermissionCodeDto(rp.RoleId, rp.Permission.Code))
          .ToListAsync(cancellationToken);
    }
 

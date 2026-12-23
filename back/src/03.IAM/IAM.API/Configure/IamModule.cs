@@ -1,3 +1,4 @@
+using Shared.Application.Services;
 using IAM.Application.Contracts;
 using IAM.Application.Orchestrators;
 using IAM.Application.Services;
@@ -49,6 +50,8 @@ public static class IamModule
       services.AddScoped<IRoleService, RoleService>();
       services.AddScoped<IUserService, UserService>();
       services.AddScoped<IPermissionService, PermissionService>();
+      services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
+      services.AddScoped<IRolePermissionResolver, RolePermissionResolver>();
       services.AddScoped<IPermissionAuthorizationService, PermissionAuthorizationService>();
 
       services.AddScoped<IOrganizationValidator, OrganizationValidator>();

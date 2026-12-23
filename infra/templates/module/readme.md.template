@@ -6,6 +6,12 @@ This module starts with an anonymous liveness endpoint. Add business features fo
 
 Set `Jwt__Secret`, `ConnectionStrings__SharedDb` and `ConnectionStrings__Redis` in your environment. Use the same JWT secret as IAM. Keep secrets out of source control.
 
+For standalone authorization, set `Iam__BaseUrl` to IAM's direct listener (locally
+`https://localhost:4055/`) and `Iam__InternalApiKey` to the same secret as IAM's
+`InternalApi__Key`. Both are required at startup. Compose uses `http://iam-api:8080/`
+and maps `INTERNAL_API_KEY` to both services. Core uses its local IAM evaluator.
+Keep the remote registration in the standalone Program.cs.
+
 {{DatabaseNotes}}
 
 From the repository root, run `dotnet run --project back/src/{{Folder}}/{{Module}}.API`. Open [the health endpoint](https://localhost:{{LocalPort}}/api/v1/{{Slug}}/health). This checks HTTP availability only.

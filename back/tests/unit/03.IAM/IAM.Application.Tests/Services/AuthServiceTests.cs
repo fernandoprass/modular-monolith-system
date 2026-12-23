@@ -5,43 +5,35 @@ using IAM.Domain.DTOs;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Domain.Messages;
-using IAM.Domain.QueryRepositories;
 using Isopoh.Cryptography.Argon2;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
 using Shared.Application.Contracts;
 using Shared.Domain.Enums;
-using SharedPermissionService = Shared.Application.Contracts.IRolePermissionCache;
 
 namespace IAM.Application.Tests.Services;
 
 public class AuthServiceTests
 {
-   private readonly IRoleQueryRepository _roleQueryRepositoryMock;
    private readonly IUserService _userServiceMock;
    private readonly IParameterService _parameterServiceMock;
-   private readonly SharedPermissionService _permissionServiceMock;
    private readonly IEventLogger _eventLogger;
    private readonly IConfiguration _configurationMock;
    private readonly AuthService _authService;
 
    public AuthServiceTests()
    {
-      _roleQueryRepositoryMock = Substitute.For<IRoleQueryRepository>();
       _userServiceMock = Substitute.For<IUserService>();
       _configurationMock = Substitute.For<IConfiguration>();
       _parameterServiceMock = Substitute.For<IParameterService>();
-      _permissionServiceMock = Substitute.For<SharedPermissionService>();
       _eventLogger = Substitute.For<IEventLogger>();
 
       _configurationMock["Jwt:Secret"].Returns("dummy-secret-key-with-at-least-32-characters-used-only-for-test");
       _configurationMock["Jwt:ExpirationHours"].Returns("24");
 
       _authService = new AuthService(
-         _roleQueryRepositoryMock,
          _userServiceMock,
          _parameterServiceMock,
-         _permissionServiceMock,
          _eventLogger,
          _configurationMock);
    }
@@ -71,29 +63,6 @@ public class AuthServiceTests
          user.Id,
          Arg.Any<object>(),
          cancellationToken: Arg.Any<CancellationToken>());
-   }
-
-   [Fact]
-   public async Task LoginAsync_HappyPath_ShouldHydratePermissionCache()
-   {
-      var password = "StrongPassword123!";
-      var roleId = Guid.NewGuid();
-      var user = CreateValidUser(password, isUserAtive: true, isCustumerActive: true, isLockedUser: false);
-      user.RoleIds = [roleId];
-      var permissionList = new List<RolePermissionCodeDto> { new(roleId, IamPermission.Users.Read) };
-
-      _userServiceMock.GetByEmailWithPasswordAsync(user.Email, Arg.Any<CancellationToken>()).Returns(user);
-      _roleQueryRepositoryMock.GetPermissionCodesByRoleIdsAsync(user.RoleIds, Arg.Any<CancellationToken>()).Returns(permissionList);
-      var request = new UserLoginRequest(user.Email, password);
-
-      var result = await _authService.LoginAsync(request, TestContext.Current.CancellationToken);
-
-      Assert.True(result.IsSuccess);
-      await _permissionServiceMock.Received(1).SetPermissionsAsync(
-         roleId.ToString(),
-         Arg.Is<IEnumerable<string>>(permissions => permissions.Contains(IamPermission.Users.Read)),
-         Arg.Any<DateTime>(),
-         Arg.Any<CancellationToken>());
    }
 
    [Fact]

@@ -5,7 +5,6 @@ using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Domain.Mappers;
 using IAM.Domain.Messages;
-using IAM.Domain.QueryRepositories;
 using Isopoh.Cryptography.Argon2;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -17,22 +16,17 @@ using Shared.Domain.Security;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using SharedPermissionService = Shared.Application.Contracts.IRolePermissionCache;
 
 namespace IAM.Application.Services;
 
 public class AuthService(
-   IRoleQueryRepository roleQueryRepository,
    IUserService userService,
    IParameterService parameterService,
-   SharedPermissionService permissionService,
    IEventLogger eventLogger,
    IConfiguration configuration) : IAuthService
 {
-   private readonly IRoleQueryRepository _roleQueryRepository = roleQueryRepository;
    private readonly IUserService _userService = userService;
    private readonly IParameterService _parameterService = parameterService;
-   private readonly SharedPermissionService _permissionService = permissionService;
    private readonly IEventLogger _eventLogger = eventLogger;
    private readonly string _jwtSecret = JwtConfiguration.GetRequiredSecret(configuration["Jwt:Secret"]);
 
@@ -52,7 +46,6 @@ public class AuthService(
       await _userService.UpdateLastLoginAsync(user!.Id, cancellationToken);
 
       var expiresAt = await GetJwtExpireTime();
-      await HydratePermissionCacheAsync(user.RoleIds, expiresAt, cancellationToken);
       var token = GenerateJwtToken(user, expiresAt);
 
       var response = new LoginResponse(token, expiresAt, user.ToUserDto());
@@ -88,23 +81,6 @@ public class AuthService(
          user?.Id,
          metadata,
          cancellationToken: cancellationToken);
-   }
-
-   private async Task HydratePermissionCacheAsync(
-      IEnumerable<Guid> roleIds,
-      DateTime expiresAt,
-      CancellationToken cancellationToken)
-   {
-      var rolePermissionCodes = await _roleQueryRepository.GetPermissionCodesByRoleIdsAsync(roleIds, cancellationToken);
-      foreach (var roleId in roleIds)
-      {
-         var permissionCodes = rolePermissionCodes.Where(rpc => rpc.RoleId == roleId).Select(rpc => rpc.Code);
-         await _permissionService.SetPermissionsAsync(
-            roleId.ToString(),
-            permissionCodes,
-            expiresAt,
-            cancellationToken);
-      }
    }
 
    private async Task<Result> Validate(UserPasswordDto? user, string password, CancellationToken cancellationToken)

@@ -1,9 +1,17 @@
+using IAM.API.Configure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Shared.Infrastructure;
+using Shared.Infrastructure.Authorization;
+using System.Net.Http.Headers;
 using Core.API.EndToEnd.Tests.Infrastructure;
 using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using Microsoft.Extensions.DependencyInjection;
-using Shared.Application.Contracts;
+using StackExchange.Redis;
 using System.Net;
 
 namespace Core.API.EndToEnd.Tests.Iam;
@@ -88,11 +96,11 @@ public class RoleEndToEndTests(IamFixture fixture)
    // And the administrator creates a role with the user-read permission
    // When the administrator creates a user and assigns that role to the user
    // And the user logs in
-   // Then the user can read users and Redis contains the grant
+   // Then the user can read users without warming Redis
    // When the administrator removes the permission
-   // Then the cached grant disappears and the same session is denied
-   // When the grant is restored and the user logs in again
-   // Then user reads succeed again
+   // Then the same session is denied even with legacy cache entries
+   // When the grant is restored and the old keys are removed
+   // Then user reads succeed again with the original token
    // When the administrator removes and then reassigns the role
    // Then fresh logins deny and then allow user reads respectively
    // And deleting the user and role succeeds
@@ -122,17 +130,19 @@ public class RoleEndToEndTests(IamFixture fixture)
          TestContext.Current.CancellationToken);
 
       var ct = TestContext.Current.CancellationToken;
-      var cache = fixture.Core.Services.GetRequiredService<IRolePermissionCache>();
-      var roleKey = role.Id.ToString();
-      Assert.Contains(IamPermission.Users.Read, await cache.GetPermissionsAsync(roleKey, ct));
       await AssertUserReadAsync(userApi, user.Id, true, ct);
+      var redis = fixture.Core.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+      RedisKey[] legacy = [$"role:{role.Id}", $"role:v2:{role.Id}"];
+      await redis.HashSetAsync(legacy[0], "data", "[\"iam.users.read\"]");
+      await redis.HashSetAsync(legacy[1], "data", "{\"Version\":\"1\",\"Permissions\":[\"iam.users.read\"]}");
 
       await adminApi.UnassignPermissionsAsync(new RolePermissionUnassignRequest(role.Id, [viewPermission.Id]), ct);
-      Assert.Empty(await cache.GetPermissionsAsync(roleKey, ct));
       await AssertUserReadAsync(userApi, user.Id, false, ct);
 
       await adminApi.AssignPermissionsAsync(new RolePermissionAssignRequest(role.Id, [viewPermission.Id]), ct);
-      await AssertUserReadAsync(await LoginAsync(), user.Id, true, ct);
+      await AssertUserReadAsync(userApi, user.Id, true, ct);
+      await redis.KeyDeleteAsync(legacy);
+      await AssertUserReadAsync(userApi, user.Id, true, ct);
 
       using var removal = await adminApi.SendAsync(HttpMethod.Delete, "/api/v1/iam/user-access/roles/unassign",
          new RoleUnassignRequest(user.Id, [role.Id]), ct);
@@ -145,6 +155,86 @@ public class RoleEndToEndTests(IamFixture fixture)
       await adminApi.DeleteRoleAsync(role.Id, ct);
 
       Task<AuthenticatedCoreApiClient> LoginAsync() => fixture.Core.Api.LoginAsync(userRequest.Email, userRequest.Password, ct);
+   }
+
+   // Scenario: Live role updates reach Core and a separate module through IAM
+   // Given a user with two grants and one bearer token
+   // When a third grant is added and a previous grant is removed
+   // Then both hosts enforce exactly the current grants without another login
+   // And concurrent reads finish before checking revocation and disabling the role
+   [Fact]
+   public async Task PermissionChanges_ShouldReachCoreAndStandaloneWithTheSameToken()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var (organization, admin) = await fixture.GetPrimaryAsync(ct);
+      var role = await admin.CreateRoleAsync(ScenarioDataFactory.CreateRole(organization.Id), ct);
+      var permissions = await admin.SearchPermissionsAsync(new PermissionSearchRequest(null, "iam", "users", null, null, false), ct);
+      var a = GetPermissionByCode(permissions, IamPermission.Users.Read);
+      var b = GetPermissionByCode(permissions, IamPermission.Users.Write);
+      var c = GetPermissionByCode(permissions, IamPermission.Users.UpdateOrganizationAdmin);
+      await admin.AssignPermissionsAsync(new RolePermissionAssignRequest(role.Id, [a.Id, b.Id]), ct);
+      var request = ScenarioDataFactory.CreateUser(organization.Id);
+      var user = await admin.CreateUserAsync(request, ct);
+      await admin.AssignRoleAsync(new RoleAssignRequest(user.Id, DateTime.UtcNow, null, [role.Id]), ct);
+      using var login = await fixture.Core.Api.RequestLoginAsync(request.Email, request.Password, cancellationToken: ct);
+      var token = (await login.ReadResultDataAsync<LoginData>(ct)).Token;
+      using var coreClient = fixture.Core.CreateClient();
+      var core = new AuthenticatedCoreApiClient(coreClient, token);
+
+      var configuration = fixture.Core.Services.GetRequiredService<IConfiguration>();
+      var iamBuilder = CreateHost();
+      iamBuilder.Services.AddControllers().AddApplicationPart(typeof(IAM.API.Controllers.AuthorizationController).Assembly);
+      iamBuilder.Services.AddIamModule(iamBuilder.Configuration);
+      ApiVersioning.Configure(iamBuilder);
+      await using var iam = iamBuilder.Build();
+      iam.MapControllers();
+      await iam.StartAsync(ct);
+
+      var moduleBuilder = CreateHost();
+      moduleBuilder.Configuration["Iam:BaseUrl"] = "http://iam/";
+      moduleBuilder.Configuration["Iam:InternalApiKey"] = configuration["InternalApi:Key"];
+      moduleBuilder.Services.AddSharedAuthorization().AddRemotePermissionEvaluator(moduleBuilder.Configuration);
+      moduleBuilder.Services.AddHttpClient("IamAuthorization")
+         .ConfigurePrimaryHttpMessageHandler(() => iam.GetTestServer().CreateHandler());
+      await using var module = moduleBuilder.Build();
+      foreach (var grant in new[] { a, b, c })
+         module.MapGet("/" + grant.Code, () => "ok").RequireAuthorization(new RequirePermissionAttribute(grant.Code));
+      await module.StartAsync(ct);
+      using var client = module.GetTestClient();
+      client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+      await VerifyAsync(true, false);
+      await admin.AssignPermissionsAsync(new RolePermissionAssignRequest(role.Id, [c.Id]), ct);
+      await VerifyAsync(true, true);
+      var pendingReads = Enumerable.Range(0, 3)
+         .Select(_ => core.CheckPermissionAsync(new PermissionCheckRequest(b.Code), ct)).ToArray();
+      await admin.UnassignPermissionsAsync(new RolePermissionUnassignRequest(role.Id, [b.Id]), ct);
+      await Task.WhenAll(pendingReads);
+      await VerifyAsync(false, true);
+      await admin.UpdateRoleAsync(role.Id, new RoleUpdateRequest(role.Name, role.Description, false, false), ct);
+      await VerifyAsync(false, false, false);
+      await admin.DeleteUserAsync(user.Id, ct);
+      await admin.DeleteRoleAsync(role.Id, ct);
+
+      WebApplicationBuilder CreateHost()
+      {
+         var builder = WebApplication.CreateBuilder();
+         builder.WebHost.UseTestServer();
+         foreach (var key in new[] { "ConnectionStrings:IamDb", "ConnectionStrings:Redis", "Jwt:Secret", "InternalApi:Key" })
+            builder.Configuration[key] = configuration[key];
+         JWTAuthentication.Configure(builder);
+         return builder;
+      }
+
+      async Task VerifyAsync(bool write, bool updateAdmin, bool read = true)
+      {
+         foreach (var (grant, allowed) in new[] { (a, read), (b, write), (c, updateAdmin) })
+         {
+            using var response = await client.GetAsync("/" + grant.Code, ct);
+            Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal(allowed, (await core.CheckPermissionAsync(new PermissionCheckRequest(grant.Code), ct)).Allowed);
+         }
+      }
    }
 
    private static async Task AssertUserReadAsync(AuthenticatedCoreApiClient api, Guid userId, bool allowed, CancellationToken ct)

@@ -147,3 +147,45 @@ Use standalone APIs when:
 Both modes are valid.
 
 Do not remove standalone APIs.
+
+## Permission authorization
+
+Core and standalone IAM register the local evaluator. Other standalone APIs call
+`POST /api/v1/iam/authorization/check` with the original bearer token and
+`X-Internal-Api-Key`. Configure `Iam__BaseUrl` and `Iam__InternalApiKey` on each caller.
+The key must match IAM's `InternalApi__Key`. Use a trusted internal address and protect
+the connection with TLS outside isolated development networks. Redirects are disabled.
+
+The internal endpoint requires authentication and the internal key. It has no additional
+permission requirement, which prevents recursion. Standalone callers reject missing keys
+and invalid base URLs at startup. Use a URL ending in a slash. A failed request, wrong
+key or five-second timeout denies access.
+
+| Caller environment | IAM base URL |
+| --- | --- |
+| Local IAM HTTPS launch profile | `https://localhost:4055/` |
+| Module Compose network | `http://iam-api:8080/` |
+
+Use the HTTPS listener directly. The checked-in Kestrel endpoints take precedence
+over launch profile URLs. For example, Courier specifies HTTPS port 4057 in appsettings
+and 7271 in its launch profile. Check the startup log when overriding those settings.
+For an HTTP-only development host set `Kestrel__Endpoints__Http__Url` explicitly
+and use that exact listener as the caller's base URL. Supply the key through a secret manager or local environment. Compose maps
+`INTERNAL_API_KEY` to both sides. The Bruno request under `03.iam/Auth/check permission`
+reads the same process variable and the collection's bearer token.
+
+### Upgrade and rollback
+
+1. Pause grant changes and drain all legacy Core, IAM and standalone instances, including
+   in-flight requests and seed jobs. Mixed versions are unsupported. An older reader can
+   keep accepting a revoked grant from `role:{id}` or `role:v2:{id}`.
+2. Deploy IAM and its callers together. Check health, a known grant and a known denial.
+   Revoke a test grant and repeat with the same token before reopening traffic. The new
+   hosts ignore both old key formats. Existing keys may expire after every old host stops.
+3. For rollback, pause writes and drain every new instance. Remove both legacy role-key
+   formats for this deployment only. Preserve parameter keys, streams and other tenants'
+   data. If Redis is shared without a deployment prefix, use the deployment's role IDs.
+   Restore the compatible hosts together. Require fresh logins for login-populated caches,
+   verify revocation and organization isolation, then reopen traffic.
+
+See [membership and token lifetime](service-architecture.md#membership-and-token-lifetime).

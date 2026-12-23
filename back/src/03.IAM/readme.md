@@ -119,7 +119,6 @@ Login request
   -> verify password with Argon2
   -> check user and organization active
   -> update last successful login
-  -> hydrate role permission cache
   -> generate JWT
   -> publish audit log
 ```
@@ -150,7 +149,7 @@ Permissions are not stored in the JWT.
 
 Only role IDs are stored.
 
-Permissions are loaded and cached by role.
+IAM evaluates permissions when a request needs them.
 
 ---
 
@@ -191,17 +190,17 @@ Example:
 Authorization support comes from Shared:
 - `RequirePermissionAttribute`
 - `PermissionAuthorizationHandler`
-- `DistributedRolePermissionCache`
+- `IPermissionEvaluator`
 
 Authorization flow:
 
 ```text
 Request reaches endpoint
   -> RequirePermissionAttribute provides required permission
-  -> Authorization handler reads user claims
+  -> the shared evaluator validates the user and permission code
   -> system admin bypass check
   -> role IDs are read from JWT
-  -> role permissions are loaded from cache/database
+  -> IAM checks active roles and grants in PostgreSQL
   -> required permission is checked
 ```
 
@@ -209,30 +208,13 @@ System admin users bypass permission checks.
 
 ---
 
-## 6. Role Permission Cache
+## 6. Role permissions
 
-Role permissions are cached in Redis.
-
-Why:
-- Permissions are checked often.
-- Role permissions change less often.
-- Multiple API instances need the same permission data.
-
-Cache key:
-
-```text
-role:{roleId}
-```
-
-When role permissions change:
-- Cache for that role is invalidated.
-
-Example changes:
-- Permission assigned to role.
-- Permission unassigned from role.
-
-See also:
-- `docs/redis.cache.md`
+`RolePermissionResolver` asks the query repository whether any eligible role grants
+the requested code. A single database statement checks the organization, role and
+permission. Grant changes take effect after commit without another login.
+See [permission checks](../../../docs/service-architecture.md#permission-checks)
+for concurrency and membership expiry.
 
 ---
 
@@ -242,7 +224,7 @@ Main services:
 
 | Service | Responsibility |
 | :--- | :--- |
-| `AuthService` | Login, JWT generation, permission cache hydration. |
+| `AuthService` | Login and JWT generation. |
 | `UserService` | User lifecycle, password updates, failed login, last login, delete. |
 | `OrganizationService` | Organization lifecycle and code updates. |
 | `RoleService` | Role lifecycle and role assignment to users. |
