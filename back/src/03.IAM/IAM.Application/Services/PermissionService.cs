@@ -120,12 +120,16 @@ public class PermissionService(
    private async Task<Result> ChangeGrantsAsync(Guid roleId, IEnumerable<Guid>? permissionIds, object request,
       string action, Func<Role?, Guid[], CancellationToken, Task<Result>> change, CancellationToken cancellationToken)
    {
-      var ids = permissionIds?.Distinct().ToArray() ?? [];
-      var result = await _iamUnitOfWork.ExecuteGrantChangeAsync(roleId, ids, async ct =>
+      var snapshot = await _iamUnitOfWork.Roles.GetWithoutPermissionsAsync(roleId, cancellationToken);
+      var result = await ExecuteIfUserOwnsAsync(snapshot?.OrganizationId, async ct =>
       {
-         var role = await _iamUnitOfWork.Roles.GetByIdAsync(roleId, ct);
-         return await ExecuteIfUserOwnsAsync(role?.OrganizationId, async token =>
+         if (snapshot == null)
+            return Result.Failure(new NotFoundError(IamConst.Entity.Role));
+
+         var ids = permissionIds?.Distinct().ToArray() ?? [];
+         return await _iamUnitOfWork.ExecuteGrantChangeAsync(roleId, snapshot.OrganizationId, ids, async token =>
          {
+            var role = await _iamUnitOfWork.Roles.GetByIdAsync(roleId, token);
             var validation = await change(role, ids, token);
             if (validation.IsSuccess)
                await _iamUnitOfWork.SaveChangesAsync(token);

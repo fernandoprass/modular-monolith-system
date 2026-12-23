@@ -28,7 +28,7 @@ public class PermissionServiceTests
    public PermissionServiceTests()
    {
       _unitOfWorkMock = Substitute.For<IIamUnitOfWork>();
-      _unitOfWorkMock.ExecuteGrantChangeAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(),
+      _unitOfWorkMock.ExecuteGrantChangeAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<Guid[]>(),
          Arg.Any<Func<CancellationToken, Task<Result>>>(), Arg.Any<CancellationToken>())
          .Returns(call => call.Arg<Func<CancellationToken, Task<Result>>>()(call.Arg<CancellationToken>()));
       _userContextMock = Substitute.For<IUserContext>();
@@ -226,6 +226,7 @@ public class PermissionServiceTests
 
       _userContextMock.OrganizationId.Returns(organizationId);
       _userContextMock.IsSystemAdmin.Returns(false);
+      _unitOfWorkMock.Roles.GetWithoutPermissionsAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Roles.GetByIdAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Permissions.CountByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(2);
       _permissionValidatorMock.ValidateAssign(request, true, true).Returns(Result.Success());
@@ -259,6 +260,7 @@ public class PermissionServiceTests
 
       _userContextMock.OrganizationId.Returns(organizationId);
       _userContextMock.IsSystemAdmin.Returns(false);
+      _unitOfWorkMock.Roles.GetWithoutPermissionsAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Roles.GetByIdAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Permissions.CountByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(0);
       _permissionValidatorMock.ValidateAssign(request, true, false).Returns(Result.Failure(new PermissionNotFoundInAssignmentError()));
@@ -278,11 +280,13 @@ public class PermissionServiceTests
 
       _userContextMock.OrganizationId.Returns(Guid.NewGuid());
       _userContextMock.IsSystemAdmin.Returns(false);
+      _unitOfWorkMock.Roles.GetWithoutPermissionsAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Roles.GetByIdAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
 
       var result = await _permissionService.AssignToRoleAsync(request);
 
       Assert.False(result.IsSuccess);
+      await _unitOfWorkMock.DidNotReceiveWithAnyArgs().ExecuteGrantChangeAsync(default, null, null!, null!, default);
       await _unitOfWorkMock.Permissions.DidNotReceive().CountByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
       await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
    }
@@ -302,6 +306,7 @@ public class PermissionServiceTests
 
       _userContextMock.OrganizationId.Returns(organizationId);
       _userContextMock.IsSystemAdmin.Returns(false);
+      _unitOfWorkMock.Roles.GetWithoutPermissionsAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Roles.GetByIdAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _permissionValidatorMock.ValidateUnassign(request, true, true).Returns(Result.Success());
 
@@ -332,6 +337,7 @@ public class PermissionServiceTests
 
       _userContextMock.OrganizationId.Returns(organizationId);
       _userContextMock.IsSystemAdmin.Returns(false);
+      _unitOfWorkMock.Roles.GetWithoutPermissionsAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Roles.GetByIdAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _permissionValidatorMock.ValidateUnassign(request, true, false).Returns(Result.Failure(new PermissionsCannotBeUnassignedError()));
 
@@ -350,11 +356,13 @@ public class PermissionServiceTests
 
       _userContextMock.OrganizationId.Returns(Guid.NewGuid());
       _userContextMock.IsSystemAdmin.Returns(false);
+      _unitOfWorkMock.Roles.GetWithoutPermissionsAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
       _unitOfWorkMock.Roles.GetByIdAsync(request.RoleId, Arg.Any<CancellationToken>()).Returns(role);
 
       var result = await _permissionService.UnassignFromRoleAsync(request);
 
       Assert.False(result.IsSuccess);
+      await _unitOfWorkMock.DidNotReceiveWithAnyArgs().ExecuteGrantChangeAsync(default, null, null!, null!, default);
       await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
    }
 

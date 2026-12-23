@@ -209,8 +209,12 @@ roles in the caller's organization. A single PostgreSQL query evaluates every va
 distinct role ID from the token. An authorization check that begins after a committed
 grant change sees the new state. An overlapping check can finish with its older snapshot.
 
-Grant writers lock the referenced permissions in ID order, then lock the role before
-reading its links. Existing assignments are idempotent. Removal requires every requested
+IAM checks role ownership before opening a grant transaction. A denied request publishes
+its audit without holding database locks. Grant writers lock permissions in ID order,
+then lock the role only if it still belongs to the checked organization. They read the
+links after acquiring that lock. Deletion targets the owned role directly. PostgreSQL
+cascades its grants and prevents deletion while users are assigned to it.
+Existing assignments are idempotent. Removal requires every requested
 link to exist. Missing roles and permissions follow the existing ownership and validation
 rules. Editing links on an inactive role does not reactivate it. The seeder also saves
 tracked link changes without rewriting the role. Run seeding before opening traffic.

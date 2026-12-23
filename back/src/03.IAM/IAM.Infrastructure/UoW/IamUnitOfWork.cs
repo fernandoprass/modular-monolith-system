@@ -1,4 +1,6 @@
+using IAM.Domain;
 using Myce.Response;
+using Shared.Domain.Messages;
 using Microsoft.EntityFrameworkCore;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Repositories;
@@ -15,7 +17,7 @@ public class IamUnitOfWork(IamDbContext dbContext, IUserContext userContext) : U
 {
    private readonly IamDbContext _dbContext = dbContext;
 
-   public async Task<Result> ExecuteGrantChangeAsync(Guid roleId, Guid[] permissionIds,
+   public async Task<Result> ExecuteGrantChangeAsync(Guid roleId, Guid? organizationId, Guid[] permissionIds,
       Func<CancellationToken, Task<Result>> change, CancellationToken cancellationToken = default)
    {
       await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -23,8 +25,13 @@ public class IamUnitOfWork(IamDbContext dbContext, IUserContext userContext) : U
       // Deletes wait for these references. Writers for the same role serialize.
       await _dbContext.Database.ExecuteSqlInterpolatedAsync(
          $"SELECT id FROM iam.permissions WHERE id = ANY({permissionIds}) ORDER BY id FOR KEY SHARE", cancellationToken);
-      await _dbContext.Database.ExecuteSqlInterpolatedAsync(
-         $"SELECT id FROM iam.roles WHERE id = {roleId} FOR UPDATE", cancellationToken);
+      var locked = await _dbContext.Database.SqlQuery<Guid>($"""
+         SELECT id FROM iam.roles WHERE id = {roleId}
+           AND organization_id IS NOT DISTINCT FROM {organizationId}::uuid
+         FOR UPDATE
+         """).ToListAsync(cancellationToken);
+      if (locked.Count == 0)
+         return Result.Failure(new NotFoundError(IamConst.Entity.Role));
 
       var result = await change(cancellationToken);
       if (result.IsSuccess)

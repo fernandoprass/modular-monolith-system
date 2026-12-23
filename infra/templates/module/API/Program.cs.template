@@ -13,6 +13,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddSharedInfrastructure(builder.Configuration,
    builder.Configuration.GetConnectionString(SharedConst.Database.ConnectionString) ?? string.Empty);
+builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUserContext, AspNetUserContext>();
 builder.Services.Add{{Prefix}}Module(builder.Configuration);
