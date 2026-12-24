@@ -1,12 +1,14 @@
 using Core.API;
-using Core.API.Configure;
-using Core.API.Middlewares;
 using Courier.API.Configure;
 using Courier.API.Controllers;
 using IAM.API.Configure;
 using IAM.API.Controllers;
 using Sentinel.API.Configure;
 using Sentinel.API.Controllers;
+using Shared.Infrastructure;
+using Shared.Infrastructure.Configurations;
+using Shared.Infrastructure.ExceptionHandling;
+using Shared.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 const string FrontendCorsPolicy = "FrontendCorsPolicy";
@@ -20,8 +22,7 @@ builder.Services
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
+builder.Services.AddSharedExceptionHandling(CoreConst.ModuleName);
 builder.Services.AddCors(options =>
 {
    options.AddPolicy(FrontendCorsPolicy, policy =>
@@ -37,12 +38,13 @@ builder.Services.AddCors(options =>
    });
 });
 
+builder.Services.AddSharedInfrastructure(builder.Configuration);
 builder.Services.AddIamModule(builder.Configuration);
 builder.Services.AddSentinelModule(builder.Configuration);
 builder.Services.AddCourierModule(builder.Configuration);
 
-Core.API.Configure.ApiVersioning.Configure(builder);
-JwtAuthentication.Configure(builder);
+builder.Services.AddSharedApiVersioning();
+builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);
 
 var app = builder.Build();
 

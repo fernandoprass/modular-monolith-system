@@ -1,6 +1,9 @@
 using IAM.API.Configure;
-using IAM.API.Middlewares;
 using IAM.Domain;
+using Shared.Infrastructure;
+using Shared.Infrastructure.Configurations;
+using Shared.Infrastructure.ExceptionHandling;
+using Shared.Infrastructure.Security;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,15 +16,13 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 builder.Services.AddEndpointsApiExplorer();
 
-// Add Middlewares
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
-
+builder.Services.AddSharedExceptionHandling(IamConst.System.ModuleName);
+builder.Services.AddSharedInfrastructure(builder.Configuration,
+   builder.Configuration.GetConnectionString(IamConst.Database.ConnectionString));
 builder.Services.AddIamModule(builder.Configuration);
 
-ApiVersioning.Configure(builder);
-
-JWTAuthentication.Configure(builder);
+builder.Services.AddSharedApiVersioning();
+builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);
 
 var app = builder.Build();
 

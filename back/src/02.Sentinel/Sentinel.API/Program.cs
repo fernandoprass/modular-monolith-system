@@ -1,12 +1,11 @@
 using Shared.Infrastructure;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using Sentinel.API.Configure;
 using Sentinel.API.Middlewares;
 using Sentinel.Domain;
-using Shared.Domain;
-using Shared.Domain.Security;
-using System.Text;
+using Shared.Domain.Interfaces;
+using Shared.Infrastructure.Configurations;
+using Shared.Infrastructure.ExceptionHandling;
+using Shared.Infrastructure.Security;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,31 +17,13 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
+builder.Services.AddSharedExceptionHandling(SentinelConst.System.ModuleName);
+builder.Services.AddScoped<IExceptionSystemLogPublisher, SentinelExceptionSystemLogPublisher>();
 builder.Services.AddSentinelModule(builder.Configuration);
+builder.Services.AddSharedAuthorization();
 builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
-builder.Services.AddAuthorization();
-
-ApiVersioning.Configure(builder);
-
-var jwtSecret = JwtConfiguration.GetRequiredSecret(builder.Configuration["Jwt:Secret"]);
-var key = Encoding.UTF8.GetBytes(jwtSecret);
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-   .AddJwtBearer(options =>
-   {
-      options.TokenValidationParameters = new TokenValidationParameters
-      {
-         ValidateIssuer = true,
-         ValidateAudience = true,
-         ValidateLifetime = true,
-         ValidateIssuerSigningKey = true,
-         ValidIssuer = SharedConst.Security.Claim.Issuer,
-         ValidAudience = SharedConst.Security.Claim.Audience,
-         IssuerSigningKey = new SymmetricSecurityKey(key)
-      };
-   });
+builder.Services.AddSharedApiVersioning();
+builder.Services.AddSharedAuthentication(builder.Configuration);
 
 var app = builder.Build();
 

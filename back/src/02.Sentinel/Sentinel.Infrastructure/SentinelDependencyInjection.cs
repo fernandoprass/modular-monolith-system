@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sentinel.Application.Contracts;
 using Sentinel.Application.Services;
 using Sentinel.Domain.Interfaces;
@@ -61,7 +62,7 @@ public static class SentinelDependencyInjection
          throw new InvalidOperationException("Redis connection string is required for Sentinel consumers.");
       }
 
-      services.AddSingleton<IConnectionMultiplexer>(_ =>
+      services.TryAddSingleton<IConnectionMultiplexer>(_ =>
       {
          var options = ConfigurationOptions.Parse(redisConnectionString);
          return ConnectionMultiplexer.Connect(options);

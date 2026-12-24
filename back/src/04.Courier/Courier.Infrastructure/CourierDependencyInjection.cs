@@ -7,6 +7,7 @@ using Courier.Infrastructure.BackgroundServices;
 using Courier.Infrastructure.EmailSenders;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Courier.Infrastructure.Repositories;
 using Shared.Domain.Interfaces;
 using Shared.Infrastructure.ExceptionHandling;
@@ -39,8 +40,8 @@ public static class CourierDependencyInjection
       services.AddScoped<ICourierMessageService, CourierMessageService>();
       services.AddScoped<IEmailOutboxService, EmailOutboxService>();
       services.AddScoped<IEmailSender, NoopEmailSender>();
-      services.AddScoped<IEventPublisher, RedisEventPublisher>();
-      services.AddScoped<IExceptionSystemLogPublisher, ExceptionSystemLogPublisher>();
+      services.TryAddScoped<IEventPublisher, RedisEventPublisher>();
+      services.TryAddScoped<IExceptionSystemLogPublisher, ExceptionSystemLogPublisher>();
 
       if (IsHostedServicesEnabled(configuration))
       {
@@ -78,7 +79,7 @@ public static class CourierDependencyInjection
          throw new InvalidOperationException("Redis connection string is required for Courier.");
       }
 
-      services.AddSingleton<IConnectionMultiplexer>(_ =>
+      services.TryAddSingleton<IConnectionMultiplexer>(_ =>
       {
          var options = ConfigurationOptions.Parse(redisConnectionString);
          return ConnectionMultiplexer.Connect(options);

@@ -1,38 +1,17 @@
 using Shared.Infrastructure;
-using Asp.Versioning;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using Shared.API.Configure;
-using Shared.API.Middlewares;
 using Shared.Domain;
-using Shared.Domain.Security;
-using System.Text;
+using Shared.Infrastructure.Configurations;
+using Shared.Infrastructure.ExceptionHandling;
+using Shared.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
-builder.Services.AddSharedModule(builder.Configuration);
+builder.Services.AddSharedExceptionHandling(SharedConst.System.ModuleName);
+builder.Services.AddSharedInfrastructure(builder.Configuration);
 builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
-builder.Services.AddAuthorization();
-builder.Services.AddApiVersioning(options =>
-{
-   options.DefaultApiVersion = new ApiVersion(1);
-   options.ReportApiVersions = true;
-   options.AssumeDefaultVersionWhenUnspecified = true;
-   options.ApiVersionReader = new UrlSegmentApiVersionReader();
-});
-var secret = JwtConfiguration.GetRequiredSecret(builder.Configuration["Jwt:Secret"]);
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
-{
-   options.TokenValidationParameters = new TokenValidationParameters
-   {
-      ValidateIssuer = true, ValidateAudience = true, ValidateLifetime = true, ValidateIssuerSigningKey = true,
-      ValidIssuer = SharedConst.Security.Claim.Issuer, ValidAudience = SharedConst.Security.Claim.Audience,
-      IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
-   };
-});
+builder.Services.AddSharedApiVersioning(readVersionHeader: false);
+builder.Services.AddSharedAuthentication(builder.Configuration);
 var app = builder.Build();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();

@@ -15,6 +15,7 @@ using Shared.Infrastructure.ExceptionHandling;
 using Shared.Infrastructure.Messaging;
 using Shared.Infrastructure.QueryRepositories;
 using Shared.Infrastructure.Repositories;
+using Shared.Infrastructure.Security;
 using Shared.Infrastructure.UoW;
 using StackExchange.Redis;
 
@@ -25,7 +26,7 @@ public static class SharedDependencyInjection
    public static IServiceCollection AddSharedInfrastructure(
        this IServiceCollection services,
        IConfiguration configuration,
-       string connectionString)
+       string? connectionString = null)
    {
       ConfigureDbContext(services, configuration, connectionString);
 
@@ -58,6 +59,7 @@ public static class SharedDependencyInjection
    public static IServiceCollection AddSharedAuthorization(this IServiceCollection services)
    {
       services.AddHttpContextAccessor();
+      services.TryAddScoped<IUserContext, AspNetUserContext>();
       services.TryAddEnumerable(ServiceDescriptor.Singleton<IAuthorizationHandler, PermissionAuthorizationHandler>());
       return services;
    }
@@ -79,7 +81,7 @@ public static class SharedDependencyInjection
       return services;
    }
 
-   private static void ConfigureDbContext(IServiceCollection services, IConfiguration configuration, string connectionString)
+   private static void ConfigureDbContext(IServiceCollection services, IConfiguration configuration, string? connectionString)
    {
       var resolvedConnectionString = !string.IsNullOrEmpty(connectionString) ? connectionString : configuration.GetConnectionString(SharedConst.Database.ConnectionString);
 
@@ -112,7 +114,7 @@ public static class SharedDependencyInjection
          return;
       }
 
-      services.AddSingleton<IConnectionMultiplexer>(_ =>
+      services.TryAddSingleton<IConnectionMultiplexer>(_ =>
       {
          var options = ConfigurationOptions.Parse(redisConnectionString);
          return ConnectionMultiplexer.Connect(options);

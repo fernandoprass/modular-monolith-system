@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
@@ -18,13 +17,13 @@ public class ExceptionPrivacyTests
    private const string FailureRoute = "/failures/{kind}";
 
    // Scenario: Preserve the public error contract across API handlers
-   // Given an isolated HTTP pipeline with the module's actual exception handler
-   // And a recording publisher for hosts that publish exception events
+   // Given an isolated HTTP pipeline with the shared exception handler
+   // And a recording exception log destination
    // When an operation throws with private outer and inner messages
    // Then the response contains only the expected public fields
    // And the local error logs correlate without retaining exception data
-   // And each publishing host makes one attempt with its module and route template
-   // And a failed publication leaves the public response intact
+   // And the handler makes one logging attempt with its configured module and route template
+   // And a failed logging attempt leaves the public response intact
    [Theory]
    [InlineData("Core")]
    [InlineData("Shared")]
@@ -33,17 +32,14 @@ public class ExceptionPrivacyTests
    [InlineData("Courier")]
    public async Task Handler_ShouldProtectErrorDetailsAcrossHttpAndLogs(string module)
    {
-      // Core and Shared keep their handlers internal.
-      var handler = Type.GetType($"{module}.API.Middlewares.GlobalExceptionHandler, {module}.API", throwOnError: true)!;
       var logs = new ErrorLogs();
       var publisher = new RecordingPublisher();
       using var server = new TestServer(new WebHostBuilder()
          .ConfigureLogging(logging => logging.AddProvider(logs))
          .ConfigureServices(services =>
          {
-            services.AddSingleton(typeof(IExceptionHandler), handler);
+            services.AddSharedExceptionHandling(module);
             services.AddScoped<IExceptionSystemLogPublisher>(_ => publisher);
-            services.AddProblemDetails();
             services.AddRouting();
          })
          .Configure(app =>
@@ -82,18 +78,15 @@ public class ExceptionPrivacyTests
          Assert.True(ids.Add(id));
          Assert.DoesNotContain("private-", $"{response.Headers}{response.Content.Headers}{body}");
          Assert.Contains(logs.Messages, line => line.Contains(id) && line.Contains("Unhandled"));
-         if (module != "Sentinel")
-         {
-            var dispatched = Assert.Single(publisher.Attempts, attempt => attempt.RequestId == id);
-            Assert.Equal(module, dispatched.Module);
-            Assert.Equal(FailureRoute, dispatched.Route);
-            if (path == "unexpected")
-               Assert.Contains(logs.Messages, line => line.Contains(id) && line.Contains("Failed to publish"));
-         }
+         var dispatched = Assert.Single(publisher.Attempts, attempt => attempt.RequestId == id);
+         Assert.Equal(module, dispatched.Module);
+         Assert.Equal(FailureRoute, dispatched.Route);
+         if (path == "unexpected")
+            Assert.Contains(logs.Messages, line => line.Contains(id) && line.Contains("Failed to record"));
       }
 
       Assert.DoesNotContain(logs.Messages, line => line.Contains("private-"));
-      Assert.Equal(module == "Sentinel" ? 0 : ids.Count, publisher.Attempts.Count);
+      Assert.Equal(ids.Count, publisher.Attempts.Count);
    }
 
    private static Exception CreateException(string? path)

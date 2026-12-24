@@ -9,6 +9,7 @@ using IAM.Domain;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,8 +27,11 @@ using Shared.API.Controllers;
 using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain;
+using Shared.Domain.Interfaces;
 using Shared.Infrastructure;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.ExceptionHandling;
+using StackExchange.Redis;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
@@ -136,11 +140,16 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
 
          using var scope = factory.Services.CreateScope();
          var services = scope.ServiceProvider;
-         var user = services.GetRequiredService<IUserContext>();
+         var user = Assert.Single(services.GetServices<IUserContext>());
          Assert.Same(user, services.GetRequiredService<IUserContext>());
          using var secondScope = factory.Services.CreateScope();
          Assert.NotSame(user, secondScope.ServiceProvider.GetRequiredService<IUserContext>());
          Assert.Single(services.GetServices<IAuthorizationHandler>(), handler => handler is PermissionAuthorizationHandler);
+         Assert.IsType<SharedGlobalExceptionHandler>(Assert.Single(services.GetServices<IExceptionHandler>()));
+         var publisher = Assert.Single(services.GetServices<IExceptionSystemLogPublisher>());
+         Assert.Equal(host == "Sentinel" ? "SentinelExceptionSystemLogPublisher" : nameof(ExceptionSystemLogPublisher),
+            publisher.GetType().Name);
+         Assert.Single(services.GetServices<IConnectionMultiplexer>());
          var evaluator = services.GetRequiredService<IPermissionEvaluator>();
          Assert.Equal(localPermissions ? typeof(PermissionEvaluator).Name : "IamPermissionClient", evaluator.GetType().Name);
          if (host == "Sentinel")

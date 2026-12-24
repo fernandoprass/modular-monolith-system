@@ -445,19 +445,13 @@ var validation = _userValidator.ValidateCreate(request, organizationExists, emai
 - IAM and other modules should publish system log events.
 - Sentinel should persist its own exception logs directly through repository/unit of work.
 
-### GlobalExceptionHandler
+### SharedGlobalExceptionHandler
 
-- Follow the structure of `IAM.API/Middlewares/GlobalExceptionHandler.cs` and `Courier.API/Middlewares/GlobalExceptionHandler.cs` when adding or updating a module handler.
-- Implement `IExceptionHandler`. Keep the handler internal unless another assembly needs access.
-- Store the logger and service provider in explicit private readonly fields.
-- In `TryHandleAsync`, log the exception, call `ExceptionResponseWriter.WriteAsync`, then call a separate `PublishSystemLogAsync` method and return `true`.
-- Use the log template `An unhandled exception occurred: {Message}` with `exception.Message`.
-- In `PublishSystemLogAsync`, create a DI scope, resolve `IExceptionSystemLogPublisher`, and publish using the module-name constant.
-- Catch publishing failures and log them without replacing the original exception response.
-- Sentinel is the exception: use `SaveSystemLogAsync` and persist directly through its repository/unit of work.
-- Pass cancellation tokens through all calls.
-- Register `AddExceptionHandler<GlobalExceptionHandler>()` and `AddProblemDetails()` in the host. Call `UseExceptionHandler()` before endpoint execution.
-- Core uses its own handler when hosting module controllers. Standalone module hosts register their own handlers.
+- Register `AddSharedExceptionHandling` with the host's module-name constant. Call `UseExceptionHandler()` before endpoint execution.
+- Use the shared handler for safe local diagnostics, route capture and writing the response.
+- Resolve `IExceptionSystemLogPublisher` in a fresh scope and pass the cancellation token through to the log destination.
+- Keep logging failures from replacing the original response. Local exception diagnostics include the type and request ID.
+- Core attributes logs to Core. Sentinel standalone registers a scoped publisher that writes directly through its unit of work.
 
 ### BaseController
 

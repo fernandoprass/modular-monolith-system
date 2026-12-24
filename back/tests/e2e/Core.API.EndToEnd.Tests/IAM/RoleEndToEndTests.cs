@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Shared.Infrastructure;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Configurations;
+using Shared.Infrastructure.Security;
 using System.Net.Http.Headers;
 using Core.API.EndToEnd.Tests.Infrastructure;
 using IAM.Domain;
@@ -184,8 +186,10 @@ public class RoleEndToEndTests(IamFixture fixture)
       var configuration = fixture.Core.Services.GetRequiredService<IConfiguration>();
       var iamBuilder = CreateHost();
       iamBuilder.Services.AddControllers().AddApplicationPart(typeof(IAM.API.Controllers.AuthorizationController).Assembly);
+      iamBuilder.Services.AddSharedInfrastructure(iamBuilder.Configuration,
+         iamBuilder.Configuration.GetConnectionString(IamConst.Database.ConnectionString));
       iamBuilder.Services.AddIamModule(iamBuilder.Configuration);
-      ApiVersioning.Configure(iamBuilder);
+      iamBuilder.Services.AddSharedApiVersioning();
       await using var iam = iamBuilder.Build();
       iam.MapControllers();
       await iam.StartAsync(ct);
@@ -222,7 +226,7 @@ public class RoleEndToEndTests(IamFixture fixture)
          builder.WebHost.UseTestServer();
          foreach (var key in new[] { "ConnectionStrings:IamDb", "ConnectionStrings:Redis", "Jwt:Secret", "InternalApi:Key" })
             builder.Configuration[key] = configuration[key];
-         JWTAuthentication.Configure(builder);
+         builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);
          return builder;
       }
 

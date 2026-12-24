@@ -1,19 +1,10 @@
-using Asp.Versioning;
+using Shared.Infrastructure.Configurations;
 
 namespace Core.API.Configure;
 
+// The module generator copies this adapter until it registers shared startup directly.
 internal static class ApiVersioning
 {
-   public static void Configure(WebApplicationBuilder builder)
-   {
-      builder.Services.AddApiVersioning(options =>
-      {
-         options.DefaultApiVersion = new ApiVersion(1);
-         options.ReportApiVersions = true;
-         options.AssumeDefaultVersionWhenUnspecified = true;
-         options.ApiVersionReader = ApiVersionReader.Combine(
-            new UrlSegmentApiVersionReader(),
-            new HeaderApiVersionReader("X-Api-Version"));
-      });
-   }
+   public static void Configure(WebApplicationBuilder builder) =>
+      builder.Services.AddSharedApiVersioning();
 }

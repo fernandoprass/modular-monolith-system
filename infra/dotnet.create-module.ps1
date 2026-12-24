@@ -278,7 +278,7 @@ if ($INCLUDE_CORE) {
     Edit-Integration "$core/Program.cs" '(?m)^ +\.AddApplicationPart\(typeof\(Shared\.API\.' {
         param($match) "   .AddApplicationPart(typeof($MODULE_NAME.API.Configure.$($prefix)Module).Assembly)`n$match"
     }
-    Edit-Integration "$core/Program.cs" '(?m)^Core\.API\.Configure\.ApiVersioning\.Configure\(builder\);' {
+    Edit-Integration "$core/Program.cs" '(?m)^builder\.Services\.AddSharedApiVersioning\(\);' {
         param($match) "$MODULE_NAME.API.Configure.$($prefix)Module.Add$($prefix)Module(builder.Services, builder.Configuration);`n`n$match"
     }
     $controllerTests = 'back/tests/unit/00.Core/Core.API.Tests/ControllerApplicationPartTests.cs'

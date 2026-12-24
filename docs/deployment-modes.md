@@ -105,11 +105,13 @@ builder.Services.AddSentinelModule(builder.Configuration);
 builder.Services.AddCourierModule(builder.Configuration);
 ```
 
-Core API calls all module methods.
+Core API registers Shared infrastructure once using `SharedDb`, then composes
+the business modules. Each standalone host registers the infrastructure it
+needs before composing its own module. IAM standalone uses `IamDb` for its
+Shared infrastructure and falls back to `SharedDb` when no IAM connection
+string is set.
 
-Standalone APIs call only their own module method.
-
-### API host baseline
+### API host configuration
 
 | Host | Controllers | Permission evaluator | Configured API version readers | Exception log destination |
 | --- | --- | --- | --- | --- |
@@ -119,24 +121,22 @@ Standalone APIs call only their own module method.
 | Sentinel | Sentinel | Remote IAM evaluator | URL and `X-Api-Version` | Direct write through the Sentinel unit of work |
 | Courier | Courier | Remote IAM evaluator | URL and `X-Api-Version` | Redis, labeled Courier |
 
-All five hosts configure Bearer as the default authentication scheme and validate
+All five hosts call `AddSharedAuthentication` to configure Bearer as the default scheme and validate
 the issuer, audience, signature and lifetime against Shared's security configuration.
 They require a JWT secret, use the library's default clock skew, and configure no
 custom Bearer events. Core and IAM preserve raw claims and explicitly select
 `sub` as the name claim and `role` as the role claim. The other hosts use the
 library's default inbound mapping and name and role claim types.
 
-All hosts configure version 1 as the default and enable version reporting.
-The versioned controller routes still require the URL segment. The hosts omit
-`AddApiVersioning().AddMvc()`. In all five hosts, the Phase 1 MVC test route
-returns 200 for a declared v1 request, an undeclared v2 request, and a v1 request
-with a conflicting `X-Api-Version: 2` header. It returns 404 when the URL segment
-is missing and omits `api-supported-versions`. Phase 2 needs to decide whether to
-enforce the declared versions and version headers as part of centralizing
-configuration. Core enables Swagger in Development. Shared, Sentinel and Courier
-map OpenAPI there. IAM registers the endpoint explorer.
+All hosts call `AddSharedApiVersioning` with version 1 as the default and version
+reporting enabled. The controller routes still require the URL segment. The
+shared registration preserves the Phase 1 routing baseline. The MVC test route
+accepts v1, an undeclared v2, and v1 with a conflicting `X-Api-Version: 2` header.
+It returns 404 when the segment is missing and omits `api-supported-versions`.
+Core enables Swagger in Development. Shared, Sentinel and Courier map OpenAPI
+there. IAM registers the endpoint explorer.
 
-Each host registers its own exception handler and uses the Shared response writer.
+Each host calls `AddSharedExceptionHandling` with its module name.
 The response carries a server request ID and a generic message from the Shared
 exception response factory. Business response translation runs through the
 module's translation provider. The handler captures the original route template
@@ -151,11 +151,10 @@ feeding its own failures back into the stream it consumes.
 | Sentinel | Sentinel MongoDB and Redis | Audit and system log consumers |
 | Courier | Courier MongoDB, Shared PostgreSQL and Redis | Index initializer, message request consumer and email delivery worker |
 
-All hosts resolve `IUserContext` per request through `AspNetUserContext`.
-Core composes the IAM, Sentinel and Courier registration methods. IAM and Courier
-each call `AddSharedInfrastructure`, so Core receives overlapping Shared service
-registrations. Sentinel uses Shared authorization and user context and has no
-Shared PostgreSQL dependency.
+Shared authorization registers the scoped `IUserContext` and the permission
+handler. Sentinel standalone uses that registration without loading Shared
+PostgreSQL infrastructure. The Core host shares one Redis connection across
+its modules.
 
 ---
 

@@ -7,6 +7,8 @@ using Sentinel.Domain.Entities;
 using Sentinel.Domain.Interfaces;
 using Shared.Application.Contracts;
 using Shared.Domain.Enums;
+using Shared.Domain.Interfaces;
+using Shared.Infrastructure.ExceptionHandling;
 using System.Text.Json;
 
 namespace Sentinel.API.Tests.Middlewares;
@@ -28,8 +30,9 @@ public class GlobalExceptionHandlerTests
       var userId = Guid.CreateVersion7();
       var organizationId = Guid.CreateVersion7();
       var userContext = new FakeUserContext(userId, organizationId);
-      var serviceProvider = CreateServiceProvider(unitOfWork, userContext);
-      var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance, serviceProvider);
+      using var serviceProvider = CreateServiceProvider(unitOfWork, userContext);
+      var handler = new SharedGlobalExceptionHandler(SentinelConst.System.ModuleName, NullLogger.Instance,
+         serviceProvider.GetRequiredService<IServiceScopeFactory>());
       var httpContext = new DefaultHttpContext();
       httpContext.TraceIdentifier = "request-1";
       httpContext.Request.Path = "/api/v1/sentinel/logs";
@@ -70,10 +73,9 @@ public class GlobalExceptionHandlerTests
    {
       var repository = new FakeSystemLogRepository { ShouldThrow = true };
       var unitOfWork = new FakeSentinelUnitOfWork(repository);
-      var serviceProvider = CreateServiceProvider(unitOfWork, new FakeUserContext(Guid.Empty, Guid.Empty));
-      var handler = new GlobalExceptionHandler(
-         NullLogger<GlobalExceptionHandler>.Instance,
-         serviceProvider);
+      using var serviceProvider = CreateServiceProvider(unitOfWork, new FakeUserContext(Guid.Empty, Guid.Empty));
+      var handler = new SharedGlobalExceptionHandler(SentinelConst.System.ModuleName, NullLogger.Instance,
+         serviceProvider.GetRequiredService<IServiceScopeFactory>());
       var httpContext = new DefaultHttpContext();
       httpContext.Response.Body = new MemoryStream();
 
@@ -98,6 +100,7 @@ public class GlobalExceptionHandlerTests
       var services = new ServiceCollection();
       services.AddScoped(_ => unitOfWork);
       services.AddScoped(_ => userContext);
+      services.AddScoped<IExceptionSystemLogPublisher, SentinelExceptionSystemLogPublisher>();
       return services.BuildServiceProvider();
    }
 
