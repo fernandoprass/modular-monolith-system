@@ -69,6 +69,7 @@ Host projects:
 
 ```text
 back/src/03.IAM/IAM.API
+back/src/01.Shared/Shared.API
 back/src/02.Sentinel/Sentinel.API
 back/src/04.Courier/Courier.API
 ```
@@ -108,7 +109,53 @@ Core API calls all module methods.
 
 Standalone APIs call only their own module method.
 
-This keeps dependency registration consistent.
+### API host baseline
+
+| Host | Controllers | Permission evaluator | Configured API version readers | Exception log destination |
+| --- | --- | --- | --- | --- |
+| Core | Core, Shared, IAM, Sentinel, Courier | Local IAM evaluator | URL and `X-Api-Version` | Redis, labeled Core |
+| Shared | Shared | Remote IAM evaluator | URL | Redis, labeled Shared |
+| IAM | IAM | Local IAM evaluator | URL and `X-Api-Version` | Redis, labeled IAM |
+| Sentinel | Sentinel | Remote IAM evaluator | URL and `X-Api-Version` | Direct write through the Sentinel unit of work |
+| Courier | Courier | Remote IAM evaluator | URL and `X-Api-Version` | Redis, labeled Courier |
+
+All five hosts configure Bearer as the default authentication scheme and validate
+the issuer, audience, signature and lifetime against Shared's security configuration.
+They require a JWT secret, use the library's default clock skew, and configure no
+custom Bearer events. Core and IAM preserve raw claims and explicitly select
+`sub` as the name claim and `role` as the role claim. The other hosts use the
+library's default inbound mapping and name and role claim types.
+
+All hosts configure version 1 as the default and enable version reporting.
+The versioned controller routes still require the URL segment. The hosts omit
+`AddApiVersioning().AddMvc()`. In all five hosts, the Phase 1 MVC test route
+returns 200 for a declared v1 request, an undeclared v2 request, and a v1 request
+with a conflicting `X-Api-Version: 2` header. It returns 404 when the URL segment
+is missing and omits `api-supported-versions`. Phase 2 needs to decide whether to
+enforce the declared versions and version headers as part of centralizing
+configuration. Core enables Swagger in Development. Shared, Sentinel and Courier
+map OpenAPI there. IAM registers the endpoint explorer.
+
+Each host registers its own exception handler and uses the Shared response writer.
+The response carries a server request ID and a generic message from the Shared
+exception response factory. Business response translation runs through the
+module's translation provider. The handler captures the original route template
+before handing off to its log destination. Sentinel writes directly to avoid
+feeding its own failures back into the stream it consumes.
+
+| Host | Persistence configuration | Module workers enabled by default |
+| --- | --- | --- |
+| Core | IAM and Shared PostgreSQL, Sentinel and Courier MongoDB, Redis | Sentinel and Courier workers |
+| Shared | Shared PostgreSQL, Redis for event publication and parameter caching | None |
+| IAM | IAM PostgreSQL, also used by its Shared registrations, Redis for event publication and parameter caching | None |
+| Sentinel | Sentinel MongoDB and Redis | Audit and system log consumers |
+| Courier | Courier MongoDB, Shared PostgreSQL and Redis | Index initializer, message request consumer and email delivery worker |
+
+All hosts resolve `IUserContext` per request through `AspNetUserContext`.
+Core composes the IAM, Sentinel and Courier registration methods. IAM and Courier
+each call `AddSharedInfrastructure`, so Core receives overlapping Shared service
+registrations. Sentinel uses Shared authorization and user context and has no
+Shared PostgreSQL dependency.
 
 ---
 
