@@ -6,7 +6,7 @@ The existing merge checks are both CI jobs and Dependency Review. GitHub ruleset
 
 On pull requests and merge queue runs, two jobs run in parallel.
 
-- **Backend** checks [action pins](../.github/scripts/check-action-pins.rb) in every workflow, checks the .NET 10 shared frameworks, restores a temporary solution with application locks enforced, builds Release without restoring again and runs unit tests. The temporary solution includes only `back/src` and `back/tests/unit`.
+- **Backend** checks [action pins](../.github/scripts/check-action-pins.rb), verifies .NET 10 shared frameworks and builds a temporary Release solution with application locks enforced. Unit tests cover project references, event publishing and translation registrations. A separate step builds the E2E project and uses Docker to check API host composition, controller conventions, tenant isolation and lookup visibility. The job summary lists missing Bruno requests for review. Coverage gaps are informational.
 - **Frontend** runs `npm ci`, `npm test`, `npm run lint` and `npm run build` in order from `front/apps`. The build also validates translations.
 
 ## [security.yml](../.github/workflows/security.yml) — Review dependencies and scan code and images

@@ -3,7 +3,7 @@ using MongoDB.Driver;
 using Sentinel.Domain.DTOs.Requests;
 using Sentinel.Domain.DTOs.Responses;
 using Sentinel.Domain.Entities;
-using Sentinel.Domain.QueryRepositories;
+using Sentinel.Application.Contracts;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Responses;
 using System.Text.RegularExpressions;

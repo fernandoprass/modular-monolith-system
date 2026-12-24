@@ -168,13 +168,13 @@
         "type": "Project",
         "dependencies": {
           "Myce.Response": "[1.5.4, )",
-          "Sentinel.Domain": "[1.0.0, )"
+          "Sentinel.Domain": "[1.0.0, )",
+          "Shared.Application": "[1.0.0, )"
         }
       },
       "sentinel.domain": {
         "type": "Project",
         "dependencies": {
-          "Shared.Application": "[1.0.0, )",
           "Shared.Domain": "[0.0.1, )"
         }
       },

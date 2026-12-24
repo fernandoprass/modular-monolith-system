@@ -49,7 +49,7 @@ back/src/02.Sentinel/
 | Project | Responsibility |
 | :--- | :--- |
 | `Sentinel.API` | HTTP endpoints, middleware, startup, exception handling. |
-| `Sentinel.Application` | Log query services and validation. |
+| `Sentinel.Application` | Log query services, validation and the `ISentinelLogQueryRepository` contract that accepts `IUserContext`. |
 | `Sentinel.Domain` | Entities, DTOs, constants, permissions, repository contracts. |
 | `Sentinel.Infrastructure` | MongoDB, repositories, unit of work, Redis stream consumers. |
 

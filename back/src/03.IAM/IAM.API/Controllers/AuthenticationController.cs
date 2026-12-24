@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using IAM.Application.Contracts;
 using IAM.Domain.DTOs.Requests;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Application.Contracts;
 using Shared.Infrastructure.Controllers;
@@ -16,6 +17,7 @@ public class AuthenticationController(
    private readonly IAuthService _authService = authService;
 
    [HttpPost("login")]
+   [AllowAnonymous]
    public async Task<IActionResult> Login([FromBody] UserLoginRequest request, CancellationToken cancellationToken)
    {
       var response = await _authService.LoginAsync(request, cancellationToken);

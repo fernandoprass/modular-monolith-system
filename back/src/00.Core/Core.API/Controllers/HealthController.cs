@@ -1,12 +1,14 @@
 using Asp.Versioning;
 using Courier.Domain;
 using IAM.Domain;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sentinel.Domain;
 
 namespace Core.API.Controllers;
 
 [ApiVersion(1)]
+[AllowAnonymous]
 [Route("api/v{version:apiVersion}")]
 public class HealthController : ControllerBase
 {

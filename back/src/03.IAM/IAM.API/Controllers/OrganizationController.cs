@@ -49,6 +49,7 @@ public class OrganizationController(
    }
 
    [HttpPost]
+   [AllowAnonymous]
    public async Task<IActionResult> Create([FromBody] OrganizationCreateRequest organization, CancellationToken cancellationToken)
    {
       var result = await _registerOrchestrator.RegisterOrganizationAsync(organization, cancellationToken);

@@ -46,6 +46,16 @@ jobs:
           LC_ALL: en_GB.UTF-8
           LANG: en_GB.UTF-8
         run: dotnet test --solution "$RUNNER_TEMP/CI.slnx" --configuration Release --no-build
+      - name: Check host conventions and tenant isolation
+        shell: bash
+        run: |
+          project=back/tests/e2e/Core.API.EndToEnd.Tests/Core.API.EndToEnd.Tests.csproj
+          dotnet build "$project" --configuration Release -m:1 -p:EnforceApplicationLocks=true
+          dotnet test --project "$project" --configuration Release --no-build -- \
+            --filter-class '*ControllerConventionTests' \
+            --filter-class '*ApiHostCharacterizationTests' \
+            --filter-class '*TenantIsolationEndToEndTests' \
+            --filter-class '*LookupEndToEndTests'
 
   frontend:
     name: Frontend tests, lint and build

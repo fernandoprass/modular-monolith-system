@@ -1,13 +1,16 @@
 using Core.API.EndToEnd.Tests.Iam;
 using Core.API.EndToEnd.Tests.Infrastructure;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Domain;
+using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
 using Shared.Infrastructure;
 using System.Net;
+using System.Security.Claims;
 
 namespace Core.API.EndToEnd.Tests.Lookups;
 
@@ -16,6 +19,69 @@ public class LookupEndToEndTests(IamFixture fixture)
 {
    private const string Route = "/api/v1/shared/lookups";
    private const string Type = "e2e-colour";
+
+   // Scenario: Validate active lookup choices in the caller's organization
+   // Given global, local, inactive and foreign lookups created by a system administrator
+   // When an ordinary caller and a system administrator validate choices for the same organization
+   // Then both may use active global and local choices only
+   // And only the system administrator may read the other organization's record
+   [Fact]
+   public async Task Lookup_ShouldSeparateManagementAccessFromValidationScope()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var admin = await fixture.LoginSystemAdministratorAsync(ct);
+      var local = (await fixture.GetPrimaryAsync(ct)).Organization.Id;
+      var other = (await fixture.GetSecondaryAsync(ct)).Organization.Id;
+      using var scope = fixture.Core.Services.CreateScope();
+      var db = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
+      const string type = "e2e-scope";
+      await db.Database.ExecuteSqlInterpolatedAsync($"""
+         INSERT INTO shared.lookup_types
+            (type, allow_tenant_edit, code_format, code_max_length, code_generation_mode)
+         VALUES ({type}, true, {(short)LookupCodeFormat.Text}, 12, {(short)LookupCodeGenerationMode.Manual})
+         """, ct);
+
+      async Task<Guid> CreateAsync(string code, Guid? owner, bool active)
+      {
+         var label = new LookupTranslationRequest(LanguageOptions.English, code, code, null, true);
+         using var response = await admin.SendAsync(HttpMethod.Post, Route,
+            new LookupCreateRequest(type, null, owner, active, [label]), ct);
+         await response.EnsureSuccessStatusCodeAsync(ct);
+         return (await response.ReadResultDataAsync<LookupDto>(ct)).Id;
+      }
+
+      var global = await CreateAsync("GLOBAL", null, true);
+      var own = await CreateAsync("LOCAL", local, true);
+      var foreign = await CreateAsync("OTHER", other, true);
+      var inactive = await CreateAsync("INACTIVE", local, false);
+      var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+      var previous = accessor.HttpContext;
+      try
+      {
+         foreach (var systemAdmin in new[] { false, true })
+         {
+            accessor.HttpContext = new DefaultHttpContext
+            {
+               User = new ClaimsPrincipal(new ClaimsIdentity([
+                  new Claim(SharedConst.Security.Claim.OrganizationId, local.ToString()),
+                  new Claim(SharedConst.Security.Claim.IsSystemAdmin, systemAdmin.ToString())
+               ], "Bearer"))
+            };
+            using var requestScope = fixture.Core.Services.CreateScope();
+            var service = requestScope.ServiceProvider.GetRequiredService<ILookupService>();
+            Assert.True(await service.ExistsAsync(global, ct));
+            Assert.True(await service.ExistsAsync(own, ct));
+            Assert.False(await service.ExistsAsync(foreign, ct));
+            Assert.False(await service.ExistsAsync(inactive, ct));
+            Assert.True((await service.GetByIdAsync(global, ct)).IsSuccess);
+            Assert.Equal(systemAdmin, (await service.GetByIdAsync(foreign, ct)).IsSuccess);
+         }
+      }
+      finally
+      {
+         accessor.HttpContext = previous;
+      }
+   }
 
    // Scenario: Manage an editable lookup through the Core host
    // Given an editable lookup type and a system administrator

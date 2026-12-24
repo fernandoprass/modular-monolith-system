@@ -2,7 +2,6 @@ using Myce.Response;
 using Sentinel.Application.Contracts;
 using Sentinel.Domain.DTOs.Requests;
 using Sentinel.Domain.DTOs.Responses;
-using Sentinel.Domain.QueryRepositories;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Messages;

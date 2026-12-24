@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sentinel.Application.Contracts;
 using Sentinel.Application.Services;
 using Sentinel.Domain.Interfaces;
-using Sentinel.Domain.QueryRepositories;
 using Sentinel.Infrastructure.BackgroundServices;
 using Sentinel.Infrastructure.QueryRepositories;
 using Sentinel.Infrastructure.Repositories;
