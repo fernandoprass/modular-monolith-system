@@ -77,7 +77,8 @@ public class ExceptionPrivacyTests
          Assert.False(string.IsNullOrWhiteSpace(id));
          Assert.True(ids.Add(id));
          Assert.DoesNotContain("private-", $"{response.Headers}{response.Content.Headers}{body}");
-         Assert.Contains(logs.Messages, line => line.Contains(id) && line.Contains("Unhandled"));
+         Assert.Contains(logs.Messages, line => line.Contains(id) && line.Contains("Unhandled") && line.Contains(module));
+         Assert.Equal(module, logs.ModulesByRequest[id]);
          var dispatched = Assert.Single(publisher.Attempts, attempt => attempt.RequestId == id);
          Assert.Equal(module, dispatched.Module);
          Assert.Equal(FailureRoute, dispatched.Route);
@@ -118,6 +119,7 @@ public class ExceptionPrivacyTests
    private sealed class ErrorLogs : ILoggerProvider, ILogger
    {
       public ConcurrentQueue<string> Messages { get; } = new();
+      public ConcurrentDictionary<string, string> ModulesByRequest { get; } = new();
       public ILogger CreateLogger(string categoryName) => this;
       public void Dispose() { }
       public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -127,6 +129,14 @@ public class ExceptionPrivacyTests
          Exception? exception, Func<TState, Exception?, string> formatter)
       {
          Messages.Enqueue($"{formatter(state, exception)} {exception}");
+         if (state is IEnumerable<KeyValuePair<string, object?>> fields)
+         {
+            var properties = fields.ToDictionary();
+            if (properties.GetValueOrDefault("ExceptionType") is string &&
+                properties.GetValueOrDefault("RequestId") is string requestId &&
+                properties.GetValueOrDefault("Module") is string module)
+               ModulesByRequest[requestId] = module;
+         }
       }
    }
 }

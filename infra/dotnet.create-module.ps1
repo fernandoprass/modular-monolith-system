@@ -282,6 +282,10 @@ if ($INCLUDE_CORE) {
         param($match) "$MODULE_NAME.API.Configure.$($prefix)Module.Add$($prefix)Module(builder.Services, builder.Configuration);`n`n$match"
     }
     $controllerTests = 'back/tests/unit/00.Core/Core.API.Tests/ControllerApplicationPartTests.cs'
+    $hostTests = 'back/tests/e2e/Core.API.EndToEnd.Tests/CrossModule/ApiHostCharacterizationTests.cs'
+    Edit-Integration $hostTests '(?m)^ +\[InlineData\("Core", "Core,[^"]+' {
+        param($match) "$match,$MODULE_NAME"
+    }
     $controller = "typeof($MODULE_NAME.API.Controllers.$($prefix)HealthController)"
     Edit-Integration $controllerTests '(?m)^ +\.AddApplicationPart\(typeof\(LookupController\)\.Assembly\);' {
         param($match) "         .AddApplicationPart($controller.Assembly)`n$match"
@@ -377,6 +381,7 @@ try {
         Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/*.Tests.dll", '--root-directory', $tests)
         if ($INCLUDE_CORE) {
             Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/Core.API.Tests.dll", '--root-directory', 'back/tests/unit/00.Core')
+            Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/Core.API.EndToEnd.Tests.dll", '--root-directory', 'back/tests/e2e', '--', '--filter-class', '*ApiHostCharacterizationTests')
         }
         if ($INCLUDE_DOCKER) {
             $composeFiles = @('modules')

@@ -6,6 +6,7 @@ using Courier.API.Controllers;
 using Courier.Infrastructure.BackgroundServices;
 using IAM.API.Controllers;
 using IAM.Domain;
+using IAM.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -13,20 +14,25 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using MongoDB.Driver;
 using Sentinel.API.Controllers;
+using Sentinel.Infrastructure;
 using Sentinel.Infrastructure.BackgroundServices;
 using Shared.API.Controllers;
 using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain;
+using Shared.Domain.Events;
 using Shared.Domain.Interfaces;
 using Shared.Infrastructure;
 using Shared.Infrastructure.Authorization;
@@ -37,6 +43,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 
 namespace Core.API.EndToEnd.Tests.CrossModule;
 
@@ -56,6 +63,7 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
    // When anonymous, authorized and invalid requests reach the host
    // Then the host preserves its HTTP and claim behavior
    // And it registers the intended controllers, scoped services and workers
+   // And a failing request produces one correlated exception log attributed to the host
    [Theory]
    [InlineData("Core", "Core,IAM,Sentinel,Courier,Shared", true, true, true)]
    [InlineData("Shared", "Shared", false, false, false)]
@@ -80,12 +88,15 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
          var ct = TestContext.Current.CancellationToken;
          var settings = core.Services.GetRequiredService<IConfiguration>();
          var jwtSecret = settings["Jwt:Secret"]!;
+         var iamConnection = settings["ConnectionStrings:IamDb"]!;
+         var sharedConnection = settings["ConnectionStrings:SharedDb"] + ";Application Name=SharedHostTest";
          Type[] registeredWorkers = [];
          await using var factory = new WebApplicationFactory<TEntryPoint>().WithWebHostBuilder(builder =>
          {
             builder.UseEnvironment("EndToEnd");
-            builder.UseSetting("ConnectionStrings:IamDb", settings["ConnectionStrings:IamDb"]);
-            builder.UseSetting("ConnectionStrings:SharedDb", host == "Sentinel" ? "" : settings["ConnectionStrings:SharedDb"]);
+            builder.UseDefaultServiceProvider(options => options.ValidateScopes = true);
+            builder.UseSetting("ConnectionStrings:IamDb", iamConnection);
+            builder.UseSetting("ConnectionStrings:SharedDb", host == "Sentinel" ? "" : sharedConnection);
             builder.UseSetting("ConnectionStrings:Redis", settings["ConnectionStrings:Redis"]);
             builder.UseSetting("ConnectionStrings:SentinelDb", messaging.MongoUrl);
             builder.UseSetting("ConnectionStrings:CourierDb", messaging.MongoUrl);
@@ -96,7 +107,9 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
             builder.UseSetting("Courier:HostedServicesEnabled", "true");
             builder.ConfigureServices(services =>
             {
-               services.AddControllers().AddApplicationPart(typeof(ApiCharacterizationController).Assembly);
+               var manager = Assert.IsType<ApplicationPartManager>(
+                  Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ApplicationPartManager)).ImplementationInstance);
+               manager.ApplicationParts.Add(new AssemblyPart(typeof(ApiCharacterizationController).Assembly));
                if (!localPermissions)
                {
                   services.AddHttpClient("IamAuthorization")
@@ -106,9 +119,13 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
                var workers = services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
                   && descriptor.ImplementationType is { } type && WorkerTypes.Contains(type)).ToArray();
                registeredWorkers = workers.Select(descriptor => descriptor.ImplementationType!).ToArray();
-               // Isolate HTTP startup from the worker databases and consumers.
+               // Resolve the real singletons without starting competing stream consumers.
                foreach (var worker in workers)
+               {
+                  Assert.Equal(ServiceLifetime.Singleton, worker.Lifetime);
                   services.Remove(worker);
+                  services.AddSingleton(worker.ImplementationType!);
+               }
             });
          });
          using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -117,6 +134,8 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
          });
 
          Assert.Equal(expectedWorkers.Select(type => type.Name).Order(), registeredWorkers.Select(type => type.Name).Order());
+         foreach (var worker in expectedWorkers)
+            Assert.IsAssignableFrom<IHostedService>(factory.Services.GetRequiredService(worker));
          var controllers = factory.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
             .OfType<ControllerActionDescriptor>()
             .Select(action => action.ControllerTypeInfo.Assembly.GetName().Name!)
@@ -149,13 +168,18 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
          var publisher = Assert.Single(services.GetServices<IExceptionSystemLogPublisher>());
          Assert.Equal(host == "Sentinel" ? "SentinelExceptionSystemLogPublisher" : nameof(ExceptionSystemLogPublisher),
             publisher.GetType().Name);
-         Assert.Single(services.GetServices<IConnectionMultiplexer>());
+         var redis = Assert.Single(services.GetServices<IConnectionMultiplexer>());
          var evaluator = services.GetRequiredService<IPermissionEvaluator>();
          Assert.Equal(localPermissions ? typeof(PermissionEvaluator).Name : "IamPermissionClient", evaluator.GetType().Name);
          if (host == "Sentinel")
             Assert.Null(services.GetService<SharedDbContext>());
          else
-            Assert.NotNull(services.GetService<SharedDbContext>());
+            Assert.Equal(host == "IAM" ? iamConnection : sharedConnection,
+               services.GetRequiredService<SharedDbContext>().Database.GetConnectionString());
+         if (localPermissions)
+            Assert.Equal(iamConnection, services.GetRequiredService<IamDbContext>().Database.GetConnectionString());
+
+         await VerifyExceptionAsync(client, services, redis.GetDatabase(), host, ct);
 
          var versioning = factory.Services.GetRequiredService<IOptions<ApiVersioningOptions>>().Value;
          Assert.Equal(new ApiVersion(1), versioning.DefaultApiVersion);
@@ -227,6 +251,34 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
          }
       }
    }
+
+   private static async Task VerifyExceptionAsync(
+      HttpClient client, IServiceProvider services, IDatabase redis, string host, CancellationToken cancellationToken)
+   {
+      using var response = await client.GetAsync(VersionedPath + "/failure", cancellationToken);
+      Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+      var requestId = Assert.Single(response.Headers.GetValues("X-Request-ID"));
+      Assert.False(string.IsNullOrWhiteSpace(requestId));
+      var body = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+      Assert.Equal("An unexpected error occurred.", body.GetProperty("message").GetString());
+      Assert.Equal(string.Empty, body.GetProperty("details").GetString());
+
+      var entries = await redis.StreamRangeAsync(SharedConst.Redis.SystemLogEventsStream);
+      var published = entries.Select(entry => JsonSerializer.Deserialize<IntegrationEvent<SystemLogEvent>>(
+         entry[SharedConst.Redis.EventFieldName].ToString(), JsonSerializerOptions.Web)!.Payload)
+         .Where(log => log.RequestId == requestId);
+      if (host == "Sentinel")
+      {
+         Assert.Empty(published);
+         var logs = services.GetRequiredService<SentinelDbContext>().SystemLogs;
+         var persisted = await logs.Find(log => log.RequestId == requestId).ToListAsync(cancellationToken);
+         Assert.Equal(host, Assert.Single(persisted).Module);
+      }
+      else
+      {
+         Assert.Equal(host, Assert.Single(published).Module);
+      }
+   }
 }
 
 [ApiController]
@@ -237,6 +289,10 @@ public sealed class ApiCharacterizationController : ControllerBase
    [HttpGet]
    [AllowAnonymous]
    public IActionResult Version() => Ok();
+
+   [HttpGet("failure")]
+   [AllowAnonymous]
+   public IActionResult Failure() => throw new InvalidOperationException("private-test-error");
 
    [HttpGet("identity")]
    [Authorize]

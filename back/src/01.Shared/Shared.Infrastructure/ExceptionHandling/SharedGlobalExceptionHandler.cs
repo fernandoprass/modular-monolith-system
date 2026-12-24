@@ -17,7 +17,8 @@ public class SharedGlobalExceptionHandler(
       Exception exception,
       CancellationToken cancellationToken)
    {
-      logger.LogError("Unhandled {ExceptionType} for request {RequestId}", exception.GetType().Name, httpContext.TraceIdentifier);
+      logger.LogError("Unhandled {ExceptionType} in {Module} for request {RequestId}",
+         exception.GetType().Name, moduleName, httpContext.TraceIdentifier);
 
       if (httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint is RouteEndpoint endpoint &&
           endpoint.RoutePattern.RawText is { } template)
