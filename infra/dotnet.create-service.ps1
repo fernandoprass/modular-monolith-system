@@ -4,7 +4,7 @@ $CLASS_NAME        = "Person"     # "Person", "Address", "Type", ...
 $CLASS_NAME_PLURAL = "People"     # Optional override (e.g. "People"); leave blank to auto-pluralize.
 $CONTROLLER        = "Y"          # Y or N
 $REPOSITORY        = "Y"          # Y or N
-$WHAT_IF           = $false       # Print proposed files without writing.
+$WHAT_IF           = $true       # Print proposed files without writing.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -134,7 +134,6 @@ if ($createController) {
     Add-ServiceFile "$brunoBase/get.bru"    'Bruno/get.bru'
     Add-ServiceFile "$brunoBase/update.bru" 'Bruno/update.bru'
     Add-ServiceFile "$brunoBase/delete.bru" 'Bruno/delete.bru'
-    Add-ServiceFile "$brunoBase/exists.bru" 'Bruno/exists.bru'
 }
 
 Write-Host "Service scaffold for $moduleName.$CLASS_NAME ($classPlural) in $baseSource (Controller=$controllerFlag, Repository=$repositoryFlag)"

@@ -12,7 +12,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
    private readonly {{Prefix}}DbContext _dbContext = dbContext;
 
    public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-      await _dbContext.{{ClassName}}s
+      await _dbContext.{{ClassPluralLower}}
          .AsNoTracking()
          .Where(x => x.Id == id)
          .Select(x => x.To{{ClassName}}Dto())
@@ -22,7 +22,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
       {{ClassName}}SearchRequest request,
       CancellationToken cancellationToken = default)
    {
-      var query = _dbContext.{{ClassName}}s.AsNoTracking();
+      var query = _dbContext.{{ClassPluralLower}}.AsNoTracking();
 
       query = query.Where(x => x.OrganizationId == request.OrganizationId);
 
@@ -43,7 +43,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
    }
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-      _dbContext.{{ClassName}}s
+      _dbContext.{{ClassPluralLower}}
          .AsNoTracking()
          .AnyAsync(x => x.Id == id, cancellationToken);
 }
