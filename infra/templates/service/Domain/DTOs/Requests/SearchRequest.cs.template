@@ -1,0 +1,8 @@
+using Shared.Domain.DTOs.Requests;
+
+namespace {{Module}}.Domain.DTOs.Requests;
+
+public sealed class {{ClassName}}SearchRequest : PagedRequestDto
+{
+   public Guid? OrganizationId { get; init; }
+}

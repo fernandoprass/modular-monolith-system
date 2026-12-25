@@ -1,0 +1,12 @@
+using {{Module}}.Domain.DTOs.Requests;
+using {{Module}}.Domain.DTOs.Responses;
+using Shared.Domain.DTOs.Responses;
+
+namespace {{Module}}.Domain.QueryRepositories;
+
+public interface I{{ClassName}}QueryRepository
+{
+   Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+   Task<PagedResultDto<{{ClassName}}LiteDto>> GetAsync({{ClassName}}SearchRequest request, CancellationToken cancellationToken = default);
+   Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
+}

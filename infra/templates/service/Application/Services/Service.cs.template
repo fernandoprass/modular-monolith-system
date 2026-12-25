@@ -1,0 +1,111 @@
+using {{Module}}.Application.Contracts;
+using {{Module}}.Domain;
+using {{Module}}.Domain.DTOs.Requests;
+using {{Module}}.Domain.DTOs.Responses;
+using {{Module}}.Domain.Entities;
+using {{Module}}.Domain.Interfaces;
+using {{Module}}.Domain.Mappers;
+using {{Module}}.Domain.Messages;
+using {{Module}}.Domain.QueryRepositories;
+using Myce.Response;
+using Shared.Application.Contracts;
+using Shared.Application.Services;
+using Shared.Domain.DTOs.Responses;
+using Shared.Domain.Messages;
+
+namespace {{Module}}.Application.Services;
+
+public sealed class {{ClassName}}Service(
+   I{{Prefix}}UnitOfWork unitOfWork,
+   I{{ClassName}}QueryRepository queryRepository,
+   I{{ClassName}}Validator validator,
+   IUserContext userContext,
+   IEventLogger eventLogger) : BaseService(userContext, eventLogger), I{{ClassName}}Service
+{
+   private readonly I{{Prefix}}UnitOfWork _unitOfWork = unitOfWork;
+   private readonly I{{ClassName}}QueryRepository _queryRepository = queryRepository;
+   private readonly I{{ClassName}}Validator _validator = validator;
+
+   public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+   {
+      var item = await _queryRepository.GetByIdAsync(id, cancellationToken);
+      return await ExecuteIfUserOwnSingleObjectAsync(
+         item?.OrganizationId,
+         _ => Task.FromResult(item),
+         cancellationToken);
+   }
+
+   public async Task<PagedResultDto<{{ClassName}}LiteDto>> GetAsync(
+      {{ClassName}}SearchRequest request,
+      CancellationToken cancellationToken = default) =>
+      await _queryRepository.GetAsync(request, cancellationToken);
+
+   public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+      _queryRepository.ExistsAsync(id, cancellationToken);
+
+   public async Task<Result<{{ClassName}}Dto>> CreateAsync(
+      {{ClassName}}CreateRequest request,
+      CancellationToken cancellationToken = default) =>
+      await ExecuteIfUserOwnsAsync(request.OrganizationId, async ct =>
+      {
+         var validation = _validator.ValidateCreate(request);
+         if (validation.HasError)
+         {
+            return Result<{{ClassName}}Dto>.Failure(validation.Messages);
+         }
+
+         var entity = {{ClassName}}.Create(request.OrganizationId);
+
+         // Wire your repository on I{{Prefix}}UnitOfWork when $REPOSITORY = Y:
+         // await _unitOfWork.{{ClassPlural}}.CreateAsync(entity, ct);
+         await _unitOfWork.SaveChangesAsync(ct);
+
+         return new Result<{{ClassName}}Dto>(
+            entity.To{{ClassName}}Dto(),
+            [{{Prefix}}TranslatedMessagesProvider.Instance.CreatedSuccess({{Prefix}}Const.Message.Variable.{{ClassName}})]);
+      }, cancellationToken);
+
+   public async Task<Result> UpdateAsync(
+      Guid id,
+      {{ClassName}}UpdateRequest request,
+      CancellationToken cancellationToken = default)
+   {
+      // Load tracked entity via I{{Prefix}}UnitOfWork when $REPOSITORY = Y.
+      {{ClassName}}? entity = null;
+
+      return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
+      {
+         var validation = _validator.ValidateUpdate(entity, request);
+         if (validation.HasError)
+         {
+            return Result.Failure(validation.Messages);
+         }
+
+         entity!.Update();
+         await _unitOfWork.SaveChangesAsync(ct);
+
+         return Result.Success(
+            {{Prefix}}TranslatedMessagesProvider.Instance.UpdatedSuccess({{Prefix}}Const.Message.Variable.{{ClassName}}));
+      }, cancellationToken);
+   }
+
+   public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+   {
+      // Load tracked entity via I{{Prefix}}UnitOfWork when $REPOSITORY = Y.
+      {{ClassName}}? entity = null;
+
+      return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
+      {
+         if (entity is null)
+         {
+            return Result.Failure(new NotFoundError({{Prefix}}Const.Entity.{{ClassName}}));
+         }
+
+         // await _unitOfWork.{{ClassPlural}}.DeleteAsync(id, ct);
+         await _unitOfWork.SaveChangesAsync(ct);
+
+         return Result.Success(
+            {{Prefix}}TranslatedMessagesProvider.Instance.DeletedSuccess({{Prefix}}Const.Message.Variable.{{ClassName}}));
+      }, cancellationToken);
+   }
+}
