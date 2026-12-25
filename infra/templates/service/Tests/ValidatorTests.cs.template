@@ -1,0 +1,31 @@
+using FluentAssertions;
+using {{Module}}.Application.Validators;
+using {{Module}}.Domain.DTOs.Requests;
+
+namespace {{Module}}.Application.Tests.Validators;
+
+public sealed class {{ClassName}}ValidatorTests
+{
+   private readonly {{ClassName}}Validator _validator = new();
+
+   [Theory]
+   [InlineData(true, true)]
+   [InlineData(false, false)]
+   public void ValidateCreate_ChecksOrganizationId(bool hasOrganizationId, bool expectedSuccess)
+   {
+      var orgId = hasOrganizationId ? Guid.NewGuid() : Guid.Empty;
+      var request = new {{ClassName}}CreateRequest(orgId);
+
+      var result = _validator.ValidateCreate(request);
+
+      result.IsSuccess.Should().Be(expectedSuccess);
+   }
+
+   [Fact]
+   public void ValidateUpdate_WhenEntityIsNull_Fails()
+   {
+      var result = _validator.ValidateUpdate(null, new {{ClassName}}UpdateRequest());
+
+      result.IsSuccess.Should().BeFalse();
+   }
+}

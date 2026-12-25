@@ -1,9 +1,10 @@
 # Edit these values before running the script from any directory.
-$PROJECT_NAME = "03.IAM"    # "01.Shared", "02.Sentinel", "03.IAM", ...
-$CLASS_NAME   = "Person"     # "Person", "Address", "Type", ...
-$CONTROLLER   = "Y"          # Y or N
-$REPOSITORY   = "Y"          # Y or N
-$WHAT_IF      = $false       # Print proposed files without writing.
+$PROJECT_NAME      = "03.IAM"    # "01.Shared", "02.Sentinel", "03.IAM", ...
+$CLASS_NAME        = "Person"     # "Person", "Address", "Type", ...
+$CLASS_NAME_PLURAL = "People"     # Optional override (e.g. "People"); leave blank to auto-pluralize.
+$CONTROLLER        = "Y"          # Y or N
+$REPOSITORY        = "Y"          # Y or N
+$WHAT_IF           = $false       # Print proposed files without writing.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -13,46 +14,65 @@ $templateRoot = Join-Path $PSScriptRoot 'templates/service'
 $utf8         = [Text.UTF8Encoding]::new($false)
 $plan         = [ordered]@{}
 
+# Validate inputs
 if ($PROJECT_NAME -notmatch '^\d{2}\.[A-Za-z0-9]+$') {
     throw "Invalid PROJECT_NAME '$PROJECT_NAME'. Expected format like '03.IAM' or '01.Shared'."
 }
 if ($CLASS_NAME -cnotmatch '^[A-Z][A-Za-z0-9]*$') {
     throw "Invalid CLASS_NAME '$CLASS_NAME'. Expected PascalCase like 'Person'."
 }
-$createController = $CONTROLLER.Trim().ToUpperInvariant() -eq 'Y'
-$createRepository = $REPOSITORY.Trim().ToUpperInvariant() -eq 'Y'
-if ($CONTROLLER.Trim().ToUpperInvariant() -notin @('Y','N')) { throw "CONTROLLER must be Y or N." }
-if ($REPOSITORY.Trim().ToUpperInvariant() -notin @('Y','N')) { throw "REPOSITORY must be Y or N." }
 
+$controllerFlag = $CONTROLLER.Trim().ToUpperInvariant()
+$repositoryFlag = $REPOSITORY.Trim().ToUpperInvariant()
+if ($controllerFlag -notin @('Y', 'N')) { throw "CONTROLLER must be Y or N." }
+if ($repositoryFlag -notin @('Y', 'N')) { throw "REPOSITORY must be Y or N." }
+
+$createController = $controllerFlag -eq 'Y'
+$createRepository = $repositoryFlag -eq 'Y'
+
+# Resolve module & class naming tokens
 $moduleName = ($PROJECT_NAME -split '\.', 2)[1]
 $slug       = $moduleName.ToLowerInvariant()
 $prefix     = if ($moduleName -ceq $moduleName.ToUpperInvariant()) {
-    $moduleName.Substring(0,1) + $slug.Substring(1)
+    $moduleName.Substring(0, 1) + $slug.Substring(1)
 } else { $moduleName }
 
-$classCamel  = $CLASS_NAME.Substring(0,1).ToLowerInvariant() + $CLASS_NAME.Substring(1)
-$classPlural = if ($CLASS_NAME.EndsWith('y') -and $CLASS_NAME.Length -gt 1 -and $CLASS_NAME[-2] -notin @('a','e','i','o','u')) {
-    $CLASS_NAME.Substring(0, $CLASS_NAME.Length - 1) + 'ies'
-} elseif ($CLASS_NAME.EndsWith('s')) {
-    $CLASS_NAME + 'es'
+if ([string]::IsNullOrWhiteSpace($CLASS_NAME_PLURAL)) {
+    $classPlural = if ($CLASS_NAME.EndsWith('y') -and $CLASS_NAME.Length -gt 1 -and $CLASS_NAME[-2] -notin @('a','e','i','o','u')) {
+        $CLASS_NAME.Substring(0, $CLASS_NAME.Length - 1) + 'ies'
+    } elseif ($CLASS_NAME.EndsWith('s')) {
+        $CLASS_NAME + 'es'
+    } else {
+        $CLASS_NAME + 's'
+    }
 } else {
-    $CLASS_NAME + 's'
+    if ($CLASS_NAME_PLURAL -cnotmatch '^[A-Z][A-Za-z0-9]*$') {
+        throw "Invalid CLASS_NAME_PLURAL '$CLASS_NAME_PLURAL'. Expected PascalCase like 'People'."
+    }
+    $classPlural = $CLASS_NAME_PLURAL
 }
 
+$classCamel       = $CLASS_NAME.Substring(0, 1).ToLowerInvariant() + $CLASS_NAME.Substring(1)
+$classPluralLower = $classPlural.ToLowerInvariant()
+
 $baseSource = "back/src/$PROJECT_NAME"
+$testsBase  = "back/tests/unit/$PROJECT_NAME/$moduleName.Application.Tests"
+$brunoBase  = "back/tests/bruno/$($PROJECT_NAME.ToLowerInvariant())/$classPlural"
+
 if (!(Test-Path -LiteralPath (Join-Path $root "$baseSource/$moduleName.Domain") -PathType Container)) {
     throw "Module projects not found under $baseSource."
 }
 
 $values = @{
-    ProjectName  = $PROJECT_NAME
-    Module       = $moduleName
-    Prefix       = $prefix
-    Slug         = $slug
-    ClassName    = $CLASS_NAME
-    ClassCamel   = $classCamel
-    ClassPlural  = $classPlural
-    ClassLower   = $CLASS_NAME.ToLowerInvariant()
+    ProjectName      = $PROJECT_NAME
+    Module           = $moduleName
+    Prefix           = $prefix
+    Slug             = $slug
+    ClassName        = $CLASS_NAME
+    ClassCamel       = $classCamel
+    ClassLower       = $CLASS_NAME.ToLowerInvariant()
+    ClassPlural      = $classPlural
+    ClassPluralLower = $classPluralLower
 }
 
 function Expand-ServiceTemplate([string]$TemplateName) {
@@ -80,34 +100,44 @@ function Add-ServiceFile([string]$RelativePath, [string]$TemplateName) {
 }
 
 # Domain: Entity, DTOs, Mapper, QueryRepository interface
-Add-ServiceFile "$baseSource/$moduleName.Domain/Entities/$CLASS_NAME.cs"                      'Domain/Entities/Entity.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}CreateRequest.cs"  'Domain/DTOs/Requests/CreateRequest.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}UpdateRequest.cs"  'Domain/DTOs/Requests/UpdateRequest.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}SearchRequest.cs"  'Domain/DTOs/Requests/SearchRequest.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Responses/${CLASS_NAME}Dto.cs"           'Domain/DTOs/Responses/Dto.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Responses/${CLASS_NAME}LiteDto.cs"       'Domain/DTOs/Responses/LiteDto.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/Mappers/${CLASS_NAME}Mappers.cs"              'Domain/Mappers/Mappers.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/QueryRepositories/I${CLASS_NAME}QueryRepository.cs" 'Domain/QueryRepositories/IQueryRepository.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/Entities/$CLASS_NAME.cs"                              'Domain/Entities/Entity.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}CreateRequest.cs"          'Domain/DTOs/Requests/CreateRequest.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}UpdateRequest.cs"          'Domain/DTOs/Requests/UpdateRequest.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}SearchRequest.cs"          'Domain/DTOs/Requests/SearchRequest.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Responses/${CLASS_NAME}Dto.cs"                   'Domain/DTOs/Responses/Dto.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Responses/${CLASS_NAME}LiteDto.cs"               'Domain/DTOs/Responses/LiteDto.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/Mappers/${CLASS_NAME}Mappers.cs"                      'Domain/Mappers/Mappers.cs'
+Add-ServiceFile "$baseSource/$moduleName.Domain/QueryRepositories/I${CLASS_NAME}QueryRepository.cs"   'Domain/QueryRepositories/IQueryRepository.cs'
 
 # Application: Contracts, Validator, Service
-Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Service.cs"    'Application/Contracts/IService.cs'
-Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Validator.cs"  'Application/Contracts/IValidator.cs'
-Add-ServiceFile "$baseSource/$moduleName.Application/Validators/${CLASS_NAME}Validator.cs"    'Application/Validators/Validator.cs'
-Add-ServiceFile "$baseSource/$moduleName.Application/Services/${CLASS_NAME}Service.cs"        'Application/Services/Service.cs'
+Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Service.cs"            'Application/Contracts/IService.cs'
+Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Validator.cs"          'Application/Contracts/IValidator.cs'
+Add-ServiceFile "$baseSource/$moduleName.Application/Validators/${CLASS_NAME}Validator.cs"            'Application/Validators/Validator.cs'
+Add-ServiceFile "$baseSource/$moduleName.Application/Services/${CLASS_NAME}Service.cs"                'Application/Services/Service.cs'
 
 # Infrastructure: QueryRepository (always), Repository (optional)
 Add-ServiceFile "$baseSource/$moduleName.Infrastructure/QueryRepositories/${CLASS_NAME}QueryRepository.cs" 'Infrastructure/QueryRepositories/QueryRepository.cs'
 
 if ($createRepository) {
-    Add-ServiceFile "$baseSource/$moduleName.Domain/Repositories/I${CLASS_NAME}Repository.cs"     'Domain/Repositories/IRepository.cs'
+    Add-ServiceFile "$baseSource/$moduleName.Domain/Repositories/I${CLASS_NAME}Repository.cs"         'Domain/Repositories/IRepository.cs'
     Add-ServiceFile "$baseSource/$moduleName.Infrastructure/Repositories/${CLASS_NAME}Repository.cs" 'Infrastructure/Repositories/Repository.cs'
 }
 
+# Unit tests: Service & Validator
+Add-ServiceFile "$testsBase/Services/${CLASS_NAME}ServiceTests.cs"     'Tests/ServiceTests.cs'
+Add-ServiceFile "$testsBase/Validators/${CLASS_NAME}ValidatorTests.cs" 'Tests/ValidatorTests.cs'
+
+# Controller & Bruno files (Bruno only created when CONTROLLER = Y)
 if ($createController) {
     Add-ServiceFile "$baseSource/$moduleName.API/Controllers/${CLASS_NAME}Controller.cs" 'API/Controllers/Controller.cs'
+    Add-ServiceFile "$brunoBase/create.bru" 'Bruno/create.bru'
+    Add-ServiceFile "$brunoBase/get.bru"    'Bruno/get.bru'
+    Add-ServiceFile "$brunoBase/update.bru" 'Bruno/update.bru'
+    Add-ServiceFile "$brunoBase/delete.bru" 'Bruno/delete.bru'
+    Add-ServiceFile "$brunoBase/exists.bru" 'Bruno/exists.bru'
 }
 
-Write-Host "Service scaffold for $moduleName.$CLASS_NAME in $baseSource (Controller=$CONTROLLER, Repository=$REPOSITORY)"
+Write-Host "Service scaffold for $moduleName.$CLASS_NAME ($classPlural) in $baseSource (Controller=$controllerFlag, Repository=$repositoryFlag)"
 foreach ($path in $plan.Keys) { Write-Host "  $path" }
 
 if ($WHAT_IF) {
@@ -123,10 +153,10 @@ foreach ($entry in $plan.GetEnumerator()) {
 
 Write-Host ""
 Write-Host "Created $($plan.Count) files. Manual steps remaining:"
-Write-Host "  1. Wire I${CLASS_NAME}QueryRepository / ${CLASS_NAME}QueryRepository, I${CLASS_NAME}Validator / ${CLASS_NAME}Validator, and I${CLASS_NAME}Service / ${CLASS_NAME}Service in DI."
+Write-Host "  1. Register I${CLASS_NAME}QueryRepository, I${CLASS_NAME}Validator, and I${CLASS_NAME}Service in DI."
 if ($createRepository) {
     Write-Host "  2. Expose I${CLASS_NAME}Repository on I${Prefix}UnitOfWork and ${Prefix}UnitOfWork."
 }
 if ($createController) {
-    Write-Host "  3. Add permission constants/seeding and a Bruno (.bru) request for ${CLASS_NAME}Controller."
+    Write-Host "  3. Add permission constants/seeding for ${CLASS_NAME}Controller and review $brunoBase/*.bru."
 }
