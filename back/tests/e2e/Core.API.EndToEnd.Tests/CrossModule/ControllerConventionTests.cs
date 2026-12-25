@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Infrastructure.Authorization;
 using Shared.Infrastructure.Controllers;
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
@@ -39,8 +40,7 @@ public class ControllerConventionTests(CoreApiTestFixture core, ITestOutputHelpe
          var route = endpoint.RoutePattern.RawText!.Trim('/');
          var method = Assert.Single(endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods);
          Assert.StartsWith(Prefix, route);
-         Assert.Contains(controller.GetCustomAttributes<ApiVersionAttribute>().SelectMany(attribute => attribute.Versions),
-            version => version == new ApiVersion(1));
+         Assert.NotEmpty(controller.GetCustomAttributes<ApiVersionAttribute>().SelectMany(attribute => attribute.Versions));
          var path = route[Prefix.Length..];
          var coreHealth = controller.AsType() == typeof(CoreApi::Core.API.Controllers.HealthController);
          if (!coreHealth)
@@ -90,10 +90,11 @@ public class ControllerConventionTests(CoreApiTestFixture core, ITestOutputHelpe
       {
          var anonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() != null;
          var methods = endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods;
-         var route = endpoint.RoutePattern.RawText!.Trim('/').Replace("{version:apiVersion}", "1");
-         var controller = endpoint.Metadata.GetRequiredMetadata<ControllerActionDescriptor>().ControllerTypeInfo;
-         var module = controller.Assembly.GetName().Name!.Split('.')[0].ToLowerInvariant();
-         if (module == "core") module = route.Split('/')[2];
+         var template = endpoint.RoutePattern.RawText!.Trim('/');
+         var action = endpoint.Metadata.GetRequiredMetadata<ControllerActionDescriptor>();
+         var module = action.ControllerTypeInfo.Assembly.GetName().Name!.Split('.')[0].ToLowerInvariant();
+         if (module == "core") module = template.Split('/')[2];
+         foreach (var route in VersionedPaths(template, action.ControllerTypeInfo, action.MethodInfo))
          foreach (var method in methods)
          {
             if (!requests.Any(request => request.Module == module && request.Method == method && request.Anonymous == anonymous &&
@@ -108,6 +109,41 @@ public class ControllerConventionTests(CoreApiTestFixture core, ITestOutputHelpe
       var summary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
       if (!string.IsNullOrWhiteSpace(summary))
          File.AppendAllText(summary, "### " + report + "\n");
+   }
+
+   // Scenario: Report the versions exposed by each action
+   // Given a controller declaring two API versions
+   // When Bruno paths are expanded
+   // Then an unmapped action covers both versions
+   // And a mapped action covers only its specified version
+   [Fact]
+   public void BrunoPaths_ShouldRespectActionVersionMappings()
+   {
+      var controller = typeof(VersionProbe);
+      const string template = Prefix + "iam/example";
+      Assert.Equal(new[] { "api/v1/iam/example", "api/v2/iam/example" },
+         VersionedPaths(template, controller, controller.GetMethod(nameof(VersionProbe.All))!).Order());
+      Assert.Equal("api/v2/iam/example",
+         Assert.Single(VersionedPaths(template, controller, controller.GetMethod(nameof(VersionProbe.Second))!)));
+   }
+
+   [ApiVersion(1)]
+   [ApiVersion(2)]
+   private sealed class VersionProbe
+   {
+      public void All() { }
+
+      [MapToApiVersion(2)]
+      public void Second() { }
+   }
+
+   private static IEnumerable<string> VersionedPaths(string template, Type controller, MethodInfo action)
+   {
+      var mapped = action.GetCustomAttributes<MapToApiVersionAttribute>().SelectMany(attribute => attribute.Versions).ToArray();
+      var versions = mapped.Length > 0 ? mapped :
+         controller.GetCustomAttributes<ApiVersionAttribute>().SelectMany(attribute => attribute.Versions);
+      return versions.Distinct().Select(version =>
+         template.Replace("{version:apiVersion}", version.ToString("VVV", CultureInfo.InvariantCulture)));
    }
 
    private static BrunoRequest? ParseRequest(string text, string version)
