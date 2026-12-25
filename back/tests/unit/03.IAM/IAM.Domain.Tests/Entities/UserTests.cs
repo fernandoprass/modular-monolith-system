@@ -6,6 +6,8 @@ namespace IAM.Domain.Tests.Entities;
 
 public class UserTests
 {
+   private static readonly DateTime UtcNow = new(2030, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
    [Fact]
    public void Create_ShouldNormalizeEmailAndSetOrganizationAdminFalse()
    {
@@ -41,13 +43,13 @@ public class UserTests
    public void RegisterLastSuccessfullyLogin_ShouldResetFailedAttemptsAndLockout()
    {
       var user = CreateUser();
-      user.RegisterFailedLoginAttempt(maxFailedAttempts: 1, lockoutMinutes: 10);
+      user.RegisterFailedLoginAttempt(maxFailedAttempts: 1, lockoutMinutes: 10, UtcNow);
 
-      user.RegisterLastSuccessfullyLogin();
+      user.RegisterLastSuccessfullyLogin(UtcNow.AddMinutes(10));
 
       user.NumFailedLoginAttempts.Should().Be(0);
       user.LockedOutUntil.Should().BeNull();
-      user.LastLoginAt.Should().NotBeNull();
+      user.LastLoginAt.Should().Be(UtcNow.AddMinutes(10));
    }
 
    [Fact]
@@ -55,7 +57,7 @@ public class UserTests
    {
       var user = CreateUser();
 
-      user.RegisterFailedLoginAttempt(maxFailedAttempts: 3, lockoutMinutes: 10);
+      user.RegisterFailedLoginAttempt(maxFailedAttempts: 3, lockoutMinutes: 10, UtcNow);
 
       user.NumFailedLoginAttempts.Should().Be(1);
       user.LockedOutUntil.Should().BeNull();
@@ -66,11 +68,10 @@ public class UserTests
    {
       var user = CreateUser();
 
-      user.RegisterFailedLoginAttempt(maxFailedAttempts: 1, lockoutMinutes: 10);
+      user.RegisterFailedLoginAttempt(maxFailedAttempts: 1, lockoutMinutes: 10, UtcNow);
 
       user.NumFailedLoginAttempts.Should().Be(1);
-      user.LockedOutUntil.Should().NotBeNull();
-      user.LockedOutUntil.Should().BeAfter(DateTime.UtcNow);
+      user.LockedOutUntil.Should().Be(UtcNow.AddMinutes(10));
    }
 
    [Fact]

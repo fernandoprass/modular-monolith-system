@@ -470,18 +470,14 @@ var validation = _userValidator.ValidateCreate(request, organizationExists, emai
 
 ### Use DateTime with UTC
 
-**Rule**: Always use `DateTime.UtcNow` for server-side timestamps. **Do not use `DateTimeOffset`** for business logic.
+Use UTC `DateTime` values for business timestamps. For time-sensitive rules such as lockout and expiration, inject `TimeProvider` into the application service. Shared infrastructure registers `TimeProvider.System`. Read the clock once for related calculations and pass the UTC value to the entity. Keep domain entities free of clock dependencies.
 
 ```csharp
-// OK
-public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-public DateTime? LockedOutUntil { get; set; }
-
-// Wrong
-public DateTime CreatedAt { get; set; } = DateTime.Now; // Local time - ambiguous
+var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+user.RegisterFailedLoginAttempt(maxFailedAttempts, lockoutMinutes, utcNow);
 ```
 
-**PostgreSQL**: Stores `timestamp without time zone` as UTC when using `DateTime.UtcNow`.
+Use a controllable provider in tests to check exact expiration boundaries without sleeping. Existing incidental timestamps may still use `DateTime.UtcNow`. Avoid local time.
 
 **When to use `DateTimeOffset`**: User-facing events with explicit timezones (e.g., "Meeting at 3 PM Paris time"). Not needed for IAM, audit trails, or server timestamps.
 

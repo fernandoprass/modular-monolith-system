@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Shared.Domain;
@@ -18,6 +19,7 @@ public static class AuthenticationExtensions
       var secret = JwtConfiguration.GetRequiredSecret(configuration["Jwt:Secret"]);
       var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
 
+      services.TryAddSingleton(TimeProvider.System);
       services.AddAuthorization();
       services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
       {
@@ -35,6 +37,20 @@ public static class AuthenticationExtensions
             RoleClaimType = useRawClaims ? SharedConst.Security.Claim.Role : ClaimsIdentity.DefaultRoleClaimType
          };
       });
+
+      services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+         .Configure<TimeProvider>((options, clock) =>
+         {
+            // IdentityModel uses the system clock internally. Keep its default validator on that path.
+            if (clock == TimeProvider.System) return;
+
+            options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
+            {
+               var now = clock.GetUtcNow().UtcDateTime;
+               return expires.HasValue && now - expires.Value <= parameters.ClockSkew &&
+                  (!notBefore.HasValue || (notBefore.Value <= expires.Value && notBefore.Value - now <= parameters.ClockSkew));
+            };
+         });
 
       return services;
    }

@@ -28,6 +28,7 @@ public static class SharedDependencyInjection
        IConfiguration configuration,
        string? connectionString = null)
    {
+      services.TryAddSingleton(TimeProvider.System);
       ConfigureDbContext(services, configuration, connectionString);
 
       services.AddScoped<ISharedUnitOfWork, SharedUnitOfWork>();

@@ -29,6 +29,7 @@ public class UserServiceTests
    private readonly IUserQueryRepository _userQueryRepositoryMock;
    private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
    private readonly IIamEventPublisher _eventPublisherMock;
+   private readonly TestTimeProvider _clock = new();
    private readonly UserService _userService;
 
    public UserServiceTests()
@@ -52,7 +53,7 @@ public class UserServiceTests
           _userContextMock,
           _userValidatorMock,
           _userQueryRepositoryMock,
-          _eventPublisherMock, _eventLogger);
+          _eventPublisherMock, _eventLogger, _clock);
    }
 
    [Fact]
@@ -211,7 +212,7 @@ public class UserServiceTests
       var result = await _userService.UpdatePasswordAsync(request, TestContext.Current.CancellationToken);
 
       result.IsSuccess.Should().BeTrue();
-      user.PasswordExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddDays(90), TimeSpan.FromSeconds(10));
+      user.PasswordExpiresAt.Should().Be(_clock.UtcNow.AddDays(90));
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
       await _eventLogger.Received(1).LogAuditAsync(
          IamConst.System.ModuleName,
@@ -409,18 +410,31 @@ public class UserServiceTests
    }
 
    [Fact]
+   public async Task UpdateFailedLoginAsync_ShouldLockFromCurrentTime_WhenThresholdIsReached()
+   {
+      var user = User.Create("Name", "test@test.com", "hash", _clock.UtcNow.AddDays(30), LanguageOptions.English, _userContextMock.OrganizationId);
+      _userRepositoryMock.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+      _parameterServiceMock.GetIntAsync(IamParam.Security.MaxFailedLoginAttempts, Arg.Any<CancellationToken>()).Returns(1);
+      _parameterServiceMock.GetIntAsync(IamParam.Security.LockoutDurationInMins, Arg.Any<CancellationToken>()).Returns(15);
+
+      var result = await _userService.UpdateFailedLoginAsync(user.Id, TestContext.Current.CancellationToken);
+
+      result.IsSuccess.Should().BeTrue();
+      user.LockedOutUntil.Should().Be(_clock.UtcNow.AddMinutes(15));
+      await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+   }
+
+   [Fact]
    public async Task UpdateLastLoginAsync_ShouldUpdateTimestampAndSave()
    {
       var userId = Guid.NewGuid();
       var user = User.Create("Name", "test@test.com", "hash", DateTime.UtcNow, LanguageOptions.English, _userContextMock.OrganizationId);
-      var initialLastLogin = user.LastLoginAt;
-
       _userRepositoryMock.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
       var result = await _userService.UpdateLastLoginAsync(userId, TestContext.Current.CancellationToken);
 
       result.IsSuccess.Should().BeTrue();
-      user.LastLoginAt.Should().BeAfter(initialLastLogin ?? DateTime.MinValue);
+      user.LastLoginAt.Should().Be(_clock.UtcNow);
       await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
    }
 

@@ -23,7 +23,8 @@ public class AuthService(
    IUserService userService,
    IParameterService parameterService,
    IEventLogger eventLogger,
-   IConfiguration configuration) : IAuthService
+   IConfiguration configuration,
+   TimeProvider timeProvider) : IAuthService
 {
    private readonly IUserService _userService = userService;
    private readonly IParameterService _parameterService = parameterService;
@@ -86,9 +87,10 @@ public class AuthService(
    private async Task<Result> Validate(UserPasswordDto? user, string password, CancellationToken cancellationToken)
    {
       // 1. Check lockout FIRST (before password verification)
-      if (user?.LockedOutUntil.HasValue == true && DateTime.UtcNow < user.LockedOutUntil.Value)
+      var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+      if (user?.LockedOutUntil is DateTime lockedUntil && utcNow < lockedUntil)
       {
-         int minutesRemaining = (int)Math.Ceiling((user.LockedOutUntil.Value - DateTime.UtcNow).TotalMinutes);
+         int minutesRemaining = (int)Math.Ceiling((lockedUntil - utcNow).TotalMinutes);
          return Result.Failure(new AccountLockedError(minutesRemaining));
       }
 
@@ -160,7 +162,7 @@ public class AuthService(
    private async Task<DateTime> GetJwtExpireTime()
    {
       int _jwtExpirationHours = await _parameterService.GetIntAsync(IamParam.Security.JwtExpirationInHours);
-      var expiresAt = DateTime.UtcNow.AddHours(_jwtExpirationHours);
+      var expiresAt = timeProvider.GetUtcNow().UtcDateTime.AddHours(_jwtExpirationHours);
       return expiresAt;
    }
 

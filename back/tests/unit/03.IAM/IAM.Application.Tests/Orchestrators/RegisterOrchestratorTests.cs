@@ -30,6 +30,7 @@ public class RegisterOrchestratorTests
    private readonly IUserService _userService;
    private readonly IIamUnitOfWork _unitOfWork;
    private readonly IOrganizationRepository _organizationRepository;
+   private readonly TestTimeProvider _clock = new();
    private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
    private readonly IIamEventPublisher _eventPublisher;
    private readonly RegisterOrchestrator _orchestrator;
@@ -57,7 +58,7 @@ public class RegisterOrchestratorTests
          _userRepository,
          _userService,
          _unitOfWork,
-         _eventPublisher, _eventLogger);
+         _eventPublisher, _eventLogger, _clock);
    }
 
    [Fact]
@@ -187,6 +188,7 @@ public class RegisterOrchestratorTests
          Arg.Is<User>(u =>
             u.Email == request.User.Email.ToLowerInvariant().Trim() &&
             u.OrganizationId == result.Data.Id &&
+            u.PasswordExpiresAt == _clock.UtcNow.AddDays(30) &&
             u.UserRoles.Any(r => r.RoleId == roleId)),
          Arg.Any<CancellationToken>());
       await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());

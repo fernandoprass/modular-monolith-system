@@ -252,6 +252,51 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
       }
    }
 
+   // Scenario: Use the same clock for JWT issuance and validation
+   // Given a Core host with its clock set in the past
+   // When a user logs in and calls a protected endpoint
+   // Then the token is accepted through the configured clock skew
+   // And the same token is rejected immediately afterwards
+   [Fact]
+   public async Task LoginToken_ShouldRemainValidThroughClockSkew()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var clock = new LoginClock();
+      await using var factory = core.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+      {
+         services.AddSingleton<TimeProvider>(clock);
+         var manager = Assert.IsType<ApplicationPartManager>(
+            Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ApplicationPartManager)).ImplementationInstance);
+         manager.ApplicationParts.Add(new AssemblyPart(typeof(ApiCharacterizationController).Assembly));
+      }));
+      using var client = factory.CreateClient();
+      var api = new CoreApiClient(client);
+      var registration = ScenarioDataFactory.CreateOrganization();
+      await api.CreateOrganizationAsync(registration, ct);
+      using var login = await api.RequestLoginAsync(registration.User.Email, registration.User.Password, cancellationToken: ct);
+      await login.EnsureSuccessStatusCodeAsync(ct);
+      var token = (await login.ReadResultDataAsync<LoginData>(ct)).Token;
+      var expiry = new JwtSecurityTokenHandler().ReadJwtToken(token).ValidTo;
+      Assert.Equal(clock.GetUtcNow().UtcDateTime.AddHours(24), expiry);
+      client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(JwtBearerDefaults.AuthenticationScheme, token);
+
+      const string path = VersionedPath + "/identity";
+      using var fresh = await client.GetAsync(path, ct);
+      Assert.Equal(HttpStatusCode.OK, fresh.StatusCode);
+      clock.Now = new DateTimeOffset(expiry) + TokenValidationParameters.DefaultClockSkew;
+      using var boundary = await client.GetAsync(path, ct);
+      Assert.Equal(HttpStatusCode.OK, boundary.StatusCode);
+      clock.Now = clock.Now.AddTicks(1);
+      using var expired = await client.GetAsync(path, ct);
+      Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
+   }
+
+   private sealed class LoginClock : TimeProvider
+   {
+      public DateTimeOffset Now { get; set; } = new(2020, 1, 1, 12, 0, 0, TimeSpan.Zero);
+      public override DateTimeOffset GetUtcNow() => Now;
+   }
+
    private static async Task VerifyExceptionAsync(
       HttpClient client, IServiceProvider services, IDatabase redis, string host, CancellationToken cancellationToken)
    {

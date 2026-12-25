@@ -29,7 +29,8 @@ public class RegisterOrchestrator(
    IUserService userService,
    IIamUnitOfWork iamUnitOfWork,
    IIamEventPublisher eventPublisher,
-   IEventLogger eventLogger) : BaseService(userContext, eventLogger), IRegisterOrchestrator
+   IEventLogger eventLogger,
+   TimeProvider timeProvider) : BaseService(userContext, eventLogger), IRegisterOrchestrator
 {
    private readonly IOrganizationService _organizationService = organizationService;
    private readonly IOrganizationQueryRepository _organizationQueryRepository = organizationQueryRepository;
@@ -97,7 +98,7 @@ public class RegisterOrchestrator(
        request.User.Name,
        request.User.Email,
        Argon2.Hash(request.User.Password),
-       DateTime.UtcNow.AddDays(30),
+       timeProvider.GetUtcNow().UtcDateTime.AddDays(30),
        isOrganizationAdmin: true,
        organization.DefaultLanguage,
        organization.Id
