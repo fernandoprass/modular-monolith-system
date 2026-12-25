@@ -10,7 +10,10 @@ For standalone authorization, set `Iam__BaseUrl` to IAM's direct listener (local
 `https://localhost:4055/`) and `Iam__InternalApiKey` to the same secret as IAM's
 `InternalApi__Key`. Both are required at startup. Compose uses `http://iam-api:8080/`
 and maps `INTERNAL_API_KEY` to both services. Core uses its local IAM evaluator.
-Keep the remote registration in the standalone Program.cs.
+Keep the remote registration in the standalone `Program.cs`. This host calls
+`AddSharedAuthentication` with raw claims, `AddSharedApiVersioning` and
+`AddSharedExceptionHandling` with the {{Module}} module name. Core configures
+these services once for its own host. Keep `Add{{Prefix}}Module` limited to module services.
 
 {{DatabaseNotes}}
 
@@ -21,7 +24,7 @@ From the repository root, run `dotnet run --project back/src/{{Folder}}/{{Module
 ## Design
 
 - `{{Module}}.API` owns controllers and `Add{{Prefix}}Module`. Inherit `Shared.Infrastructure.Controllers.BaseController` and pass the current `IUserContext`.
-- `{{Module}}.Application` coordinates services and validators. Enforce organization ownership and use `IEventLogger` for audit and system events.
+- `{{Module}}.Application` coordinates services and validators. Enforce organization ownership and use `IEventLogger` for audit and system events. Inject `TimeProvider` for time-sensitive rules and pass UTC timestamps to entities.
 - `{{Module}}.Domain` owns entities, repository contracts and translated messages. Use `LanguageOptions` and the shared message helpers.
 - `{{Module}}.Infrastructure` implements persistence and external integrations.
 

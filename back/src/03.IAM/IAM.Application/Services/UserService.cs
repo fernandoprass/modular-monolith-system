@@ -27,7 +27,8 @@ public class UserService(
     IUserValidator userValidator,
     IUserQueryRepository userQueryRepository,
     IIamEventPublisher eventPublisher,
-    IEventLogger eventLogger) : BaseService(userContext, eventLogger), IUserService
+    IEventLogger eventLogger,
+    TimeProvider timeProvider) : BaseService(userContext, eventLogger), IUserService
 {
    private readonly IIamUnitOfWork _iamUnitOfWork = iamUnitOfWork;
    private readonly IParameterService _parameterService = parameterService;
@@ -245,8 +246,7 @@ public class UserService(
    {
       short numberOfDay = await _parameterService.GetShortIntAsync(IamParam.Security.MaxPasswordAgeInDays, cancellationToken);
 
-      var passwordExpiresAt = DateTime.UtcNow.AddDays(numberOfDay);
-      return passwordExpiresAt;
+      return timeProvider.GetUtcNow().UtcDateTime.AddDays(numberOfDay);
    }
 
    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -292,7 +292,7 @@ public class UserService(
 
       if (user == null) return Result.Failure(new NotFoundError(IamConst.Entity.User));
 
-      user.RegisterLastSuccessfullyLogin();
+      user.RegisterLastSuccessfullyLogin(timeProvider.GetUtcNow().UtcDateTime);
 
       return await CommitUpdateAsync(user, string.Empty, cancellationToken);
    }
@@ -309,7 +309,7 @@ public class UserService(
      
       int lockedOutMinutes = await _parameterService.GetIntAsync(IamParam.Security.LockoutDurationInMins, cancellationToken);
       
-      user.RegisterFailedLoginAttempt(maxFailedAttempts, lockedOutMinutes);
+      user.RegisterFailedLoginAttempt(maxFailedAttempts, lockedOutMinutes, timeProvider.GetUtcNow().UtcDateTime);
 
       var result = await CommitUpdateAsync(user, string.Empty, cancellationToken);
 

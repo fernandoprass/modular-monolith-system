@@ -86,9 +86,10 @@ back/src/02.Sentinel/
 │   │   └── Repositories/
 │   │       ├── IAuditLogRepository.cs
 │   │       └── ISystemLogRepository.cs
-│   ├── QueryRepositories/
-│   │   └── ISentinelLogQueryRepository.cs
 │   └── SentinelConst.cs
+├── Sentinel.Application/
+│   └── Contracts/
+│       └── ISentinelLogQueryRepository.cs
 ├── Sentinel.Infrastructure/
 │   ├── BackgroundServices/
 │   │   ├── RedisStreamConsumer.cs

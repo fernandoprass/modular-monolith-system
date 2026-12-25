@@ -3,7 +3,7 @@ using Sentinel.Domain.DTOs.Responses;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Responses;
 
-namespace Sentinel.Domain.QueryRepositories;
+namespace Sentinel.Application.Contracts;
 
 public interface ISentinelLogQueryRepository
 {

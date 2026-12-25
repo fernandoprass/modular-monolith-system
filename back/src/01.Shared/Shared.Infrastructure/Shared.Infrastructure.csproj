@@ -9,7 +9,10 @@
     </ItemGroup>
 
     <ItemGroup>
+		<PackageReference Include="Asp.Versioning.Http" />
 		<PackageReference Include="EFCore.NamingConventions" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+		<PackageReference Include="Microsoft.Bcl.Cryptography" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Design">

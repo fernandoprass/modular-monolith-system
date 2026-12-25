@@ -1,10 +1,10 @@
-﻿using IAM.API.Middlewares;
-using IAM.Domain;
+﻿using IAM.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shared.Domain.Interfaces;
+using Shared.Infrastructure.ExceptionHandling;
 using System.Text.Json;
 
 namespace IAM.API.Tests.Middlewares;
@@ -82,16 +82,13 @@ public class GlobalExceptionHandlerTests
       Assert.Equal("Unauthorized access.", json.RootElement.GetProperty("message").GetString());
    }
 
-   private static GlobalExceptionHandler CreateHandler(
-      IExceptionSystemLogPublisher systemLogPublisher,
-      ILogger<GlobalExceptionHandler>? logger = null)
+   private static SharedGlobalExceptionHandler CreateHandler(IExceptionSystemLogPublisher systemLogPublisher)
    {
       var services = new ServiceCollection();
       services.AddScoped(_ => systemLogPublisher);
 
-      return new GlobalExceptionHandler(
-         logger ?? Substitute.For<ILogger<GlobalExceptionHandler>>(),
-         services.BuildServiceProvider());
+      return new SharedGlobalExceptionHandler(IamConst.System.ModuleName, NullLogger.Instance,
+         services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>());
    }
 
    private static HttpContext CreateHttpContext()

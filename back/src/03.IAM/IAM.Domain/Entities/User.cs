@@ -62,7 +62,6 @@ public class User : EntityAudited
    public void UpdatePassword(string newPasswordHash, DateTime expiresAt)
    {
       PasswordHash = newPasswordHash;
-      UpdatedAt = DateTime.UtcNow;
       PasswordExpiresAt = expiresAt;
    }
 
@@ -76,20 +75,20 @@ public class User : EntityAudited
       IsSupportUser = isSupportUser;
    }
 
-   public void RegisterLastSuccessfullyLogin()
+   public void RegisterLastSuccessfullyLogin(DateTime utcNow)
    {
-      LastLoginAt = DateTime.UtcNow;
+      LastLoginAt = utcNow;
       NumFailedLoginAttempts = 0;
       LockedOutUntil = null;
    }
 
-   public void RegisterFailedLoginAttempt(int maxFailedAttempts, int lockoutMinutes)
+   public void RegisterFailedLoginAttempt(int maxFailedAttempts, int lockoutMinutes, DateTime utcNow)
    {
       NumFailedLoginAttempts++;
 
       if (NumFailedLoginAttempts >= maxFailedAttempts)
       {
-         LockedOutUntil = DateTime.UtcNow.AddMinutes(lockoutMinutes);
+         LockedOutUntil = utcNow.AddMinutes(lockoutMinutes);
       }
    }
 

@@ -2,7 +2,7 @@ using NSubstitute;
 using Sentinel.Application.Services;
 using Sentinel.Domain.DTOs.Requests;
 using Sentinel.Domain.DTOs.Responses;
-using Sentinel.Domain.QueryRepositories;
+using Sentinel.Application.Contracts;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;

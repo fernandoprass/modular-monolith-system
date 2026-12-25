@@ -1,3 +1,5 @@
+using FluentAssertions;
+using System.IdentityModel.Tokens.Jwt;
 using IAM.Application.Contracts;
 using IAM.Application.Services;
 using IAM.Domain;
@@ -19,6 +21,7 @@ public class AuthServiceTests
    private readonly IParameterService _parameterServiceMock;
    private readonly IEventLogger _eventLogger;
    private readonly IConfiguration _configurationMock;
+   private readonly TestTimeProvider _clock = new();
    private readonly AuthService _authService;
 
    public AuthServiceTests()
@@ -29,13 +32,14 @@ public class AuthServiceTests
       _eventLogger = Substitute.For<IEventLogger>();
 
       _configurationMock["Jwt:Secret"].Returns("dummy-secret-key-with-at-least-32-characters-used-only-for-test");
-      _configurationMock["Jwt:ExpirationHours"].Returns("24");
+      _parameterServiceMock.GetIntAsync(IamParam.Security.JwtExpirationInHours).Returns(4);
 
       _authService = new AuthService(
          _userServiceMock,
          _parameterServiceMock,
          _eventLogger,
-         _configurationMock);
+         _configurationMock,
+         _clock);
    }
 
    [Fact]
@@ -52,6 +56,8 @@ public class AuthServiceTests
       Assert.True(result.IsSuccess);
       Assert.NotNull(result.Data?.Token);
       Assert.Equal(user.Email, result.Data.User.Email);
+      result.Data.ExpiresAt.Should().Be(_clock.UtcNow.AddHours(4));
+      new JwtSecurityTokenHandler().ReadJwtToken(result.Data.Token).ValidTo.Should().Be(result.Data.ExpiresAt);
       await _userServiceMock.Received(1).UpdateLastLoginAsync(user.Id, Arg.Any<CancellationToken>());
       await _eventLogger.Received(1).LogAuditAsync(
          IamConst.System.ModuleName,
@@ -145,6 +151,23 @@ public class AuthServiceTests
     }
 
     [Fact]
+   public async Task LoginAsync_ShouldAllowLoginExactlyWhenLockoutEnds()
+   {
+      const string password = "Password123!";
+      var user = CreateValidUser(password, isUserAtive: true, isCustumerActive: true, isLockedUser: true);
+      _userServiceMock.GetByEmailWithPasswordAsync(user.Email, Arg.Any<CancellationToken>()).Returns(user);
+      var request = new UserLoginRequest(user.Email, password);
+
+      _clock.UtcNow = user.LockedOutUntil!.Value.AddTicks(-1);
+      var blocked = await _authService.LoginAsync(request, TestContext.Current.CancellationToken);
+      blocked.Messages.Should().ContainSingle(message => message is AccountLockedError);
+
+      _clock.UtcNow = user.LockedOutUntil.Value;
+      var allowed = await _authService.LoginAsync(request, TestContext.Current.CancellationToken);
+      allowed.IsSuccess.Should().BeTrue();
+   }
+
+   [Fact]
    public async Task LoginAsync_InactiveOrganization_ShouldReturnUnauthorized()
    {
       var password = "Password123!";
@@ -171,7 +194,7 @@ public class AuthServiceTests
          OrganizationIsActive = isCustumerActive,
          OrganizationId = Guid.NewGuid(),
          IsSystemAdmin = false,
-         LockedOutUntil = isLockedUser ? DateTime.UtcNow.AddMinutes(50) : null
+         LockedOutUntil = isLockedUser ? _clock.UtcNow.AddMinutes(50) : null
       };
    }
 }

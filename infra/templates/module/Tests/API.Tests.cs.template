@@ -1,12 +1,17 @@
 using FluentAssertions;
 using {{Module}}.API.Controllers;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Shared.Domain;
 using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.ExceptionHandling;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -31,6 +36,18 @@ public class HealthTests
             builder.UseSetting("ConnectionStrings:Redis", "localhost:6379,abortConnect=false");
 {{TestSettings}}
          });
+
+   [Fact]
+   public async Task HostUsesSharedExceptionHandlingAndRawJwtClaims()
+   {
+      await using var factory = CreateHost();
+      factory.Services.GetServices<IExceptionHandler>().Should().ContainSingle()
+         .Which.Should().BeOfType<SharedGlobalExceptionHandler>();
+      var bearer = factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+         .Get(JwtBearerDefaults.AuthenticationScheme);
+      bearer.MapInboundClaims.Should().BeFalse();
+      bearer.TokenValidationParameters.ValidateLifetime.Should().BeTrue();
+   }
 
    [Fact]
    public async Task HealthIsAvailableWithoutCredentials()
@@ -59,10 +76,14 @@ public class HealthTests
       var iam = new IamHandler(allowed, token);
       await using var factory = CreateHost().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
       {
-         services.AddControllers().AddApplicationPart(typeof(ProbeController).Assembly);
+         var manager = (ApplicationPartManager)services.Single(service =>
+            service.ServiceType == typeof(ApplicationPartManager)).ImplementationInstance!;
+         manager.ApplicationParts.Add(new AssemblyPart(typeof(ProbeController).Assembly));
          services.AddHttpClient("IamAuthorization").ConfigurePrimaryHttpMessageHandler(() => iam);
       }));
       using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+      using var anonymous = await client.GetAsync("/permission-probe", ct);
+      anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
       client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
       using var response = await client.GetAsync("/permission-probe", ct);
 

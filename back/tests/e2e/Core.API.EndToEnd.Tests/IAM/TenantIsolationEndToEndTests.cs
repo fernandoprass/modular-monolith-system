@@ -66,7 +66,7 @@ public class TenantIsolationEndToEndTests(IamFixture fixture)
 
    // Scenario: Another organization's role and its permissions remain private
    // Given a role owned by the second organization
-   // When the primary administrator searches, reads, renames and assigns a permission to it
+   // When the primary administrator searches, reads, renames, assigns a permission and tries to delete it
    // Then the role is absent from search and all direct operations are rejected
    // And PostgreSQL preserves its name, owner and empty permission set
    [Fact]
@@ -93,6 +93,9 @@ public class TenantIsolationEndToEndTests(IamFixture fixture)
             new RolePermissionAssignRequest(role.Id, [grant.Id]), ct);
          Assert.Equal(HttpStatusCode.BadRequest, assign.StatusCode);
          Assert.Contains(SharedTranslatedMessagesProvider.UnauthorizedAccessError, await assign.Content.ReadAsStringAsync(ct));
+         using var delete = await admin.SendAsync(HttpMethod.Delete, path, cancellationToken: ct);
+         Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
+         Assert.Contains(SharedTranslatedMessagesProvider.UnauthorizedAccessError, await delete.Content.ReadAsStringAsync(ct));
          using var scope = fixture.Core.Services.CreateScope();
          var db = scope.ServiceProvider.GetRequiredService<IamDbContext>();
          var stored = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == role.Id, ct);

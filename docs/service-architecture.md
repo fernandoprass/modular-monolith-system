@@ -2,6 +2,10 @@
 
 Use the IAM User feature as a model for a new HTTP service. Start with one operation. Define its request, response, permission and organization scope before choosing repositories.
 
+## Starting a module
+
+Use the [module generator](../infra/templates/module/README.md) to create the projects, health endpoint and tests. The [standalone startup template](../infra/templates/module/API/Program.cs.template) registers shared JWT authentication, API versioning and exception handling. Keep module services in the module registration extension. Core calls that extension and discovers the module's controllers while retaining its own authentication, permission evaluator and exception handler.
+
 ## Which components do I need?
 
 | Component | When to use it | IAM example |
@@ -136,6 +140,22 @@ Delete uses the loaded user for ownership, audit information and notification va
 - **HTTP responses.** The shared [BaseController](../back/src/01.Shared/Shared.Infrastructure/Controllers/BaseController.cs) maps null to 404, a non-null `Result` with errors to 400, and success to 200. A `NotFoundError` inside a failed result defaults to 400. Keep endpoint-specific mappings in the owning controller. For example, [LookupController.Update](../back/src/01.Shared/Shared.API/Controllers/LookupController.cs) returns 409 for a stale revision.
 - **Persistence.** [IamUnitOfWork](../back/src/03.IAM/IAM.Infrastructure/UoW/IamUnitOfWork.cs) exposes repositories that share one `IamDbContext`. Reuse inherited repository methods for ordinary operations. Add a custom method when the operation needs a specific load shape, such as a user with roles.
 - **Events.** These writes save before publishing. A later publishing failure does not undo the database commit. See [Redis messaging](redis.messaging-system.md#streams) for the current Courier delivery limitation.
+
+## Automated architecture checks
+
+Core unit tests inspect production project references, including unused references.
+Business Domain projects can reference Shared.Domain. Application and Infrastructure
+can use their own lower layers and the corresponding Shared layers. Core composes
+API projects. The database seeder has an explicit list of permitted dependencies.
+Business Application assemblies can publish integration events directly. Use
+`IEventLogger` for audit and system logs.
+
+The Core host tests check registered controller routes and authorization metadata.
+Health, login and organization registration allow anonymous access. The IAM
+authorization check uses authentication and its internal key. Courier retains
+its existing resource paths. Other business endpoints require a module permission.
+The Bruno report compares method, route and access mode. Review missing requests
+in the CI summary when adding endpoints.
 
 ## Translation rules
 

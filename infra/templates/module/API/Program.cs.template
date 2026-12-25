@@ -1,24 +1,22 @@
 using {{Module}}.API.Configure;
-using {{Module}}.API.Middlewares;
-using Shared.Application.Contracts;
+using {{Module}}.Domain;
 using Shared.Domain;
 using Shared.Infrastructure;
+using Shared.Infrastructure.Configurations;
+using Shared.Infrastructure.ExceptionHandling;
 using Shared.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddSharedExceptionHandling({{Prefix}}Const.System.ModuleName);
 builder.Services.AddSharedInfrastructure(builder.Configuration,
    builder.Configuration.GetConnectionString(SharedConst.Database.ConnectionString) ?? string.Empty);
 builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IUserContext, AspNetUserContext>();
 builder.Services.Add{{Prefix}}Module(builder.Configuration);
-ApiVersioning.Configure(builder);
-JwtAuthentication.Configure(builder);
+builder.Services.AddSharedApiVersioning();
+builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);
 
 var app = builder.Build();
 app.UseExceptionHandler();

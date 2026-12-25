@@ -14,7 +14,6 @@ using IAM.Infrastructure.UoW;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
 using Shared.Infrastructure;
-using Shared.Infrastructure.Security;
 
 namespace IAM.API.Configure;
 
@@ -27,10 +26,6 @@ public static class IamModule
       var connectionString = configuration.GetConnectionString(IamConst.Database.ConnectionString);
 
       services.AddDbContext<IamDbContext>(options => options.ConfigureApiDatabase(connectionString));
-      services.AddSharedInfrastructure(configuration, connectionString ?? string.Empty);
-
-      services.AddHttpContextAccessor();
-      services.AddScoped<IUserContext, AspNetUserContext>();
 
       services.AddScoped<IIamUnitOfWork, IamUnitOfWork>();
       services.AddScoped<IOrganizationRepository, OrganizationRepository>();
