@@ -2,6 +2,10 @@
 
 Use the IAM User feature as a model for a new HTTP service. Start with one operation. Define its request, response, permission and organization scope before choosing repositories.
 
+## Starting a module
+
+Use the [module generator](../infra/templates/module/README.md) to create the projects, health endpoint and tests. The [standalone startup template](../infra/templates/module/API/Program.cs.template) registers shared JWT authentication, API versioning and exception handling. Keep module services in the module registration extension. Core calls that extension and discovers the module's controllers while retaining its own authentication, permission evaluator and exception handler.
+
 ## Which components do I need?
 
 | Component | When to use it | IAM example |

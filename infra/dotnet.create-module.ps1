@@ -183,13 +183,13 @@ $projectRefs = @{
     Domain = @('Shared.Domain')
     Application = @("$MODULE_NAME.Domain",'Shared.Application')
     Infrastructure = @("$MODULE_NAME.Domain","$MODULE_NAME.Application",'Shared.Infrastructure')
-    API = @("$MODULE_NAME.Domain","$MODULE_NAME.Application","$MODULE_NAME.Infrastructure",'Shared.Infrastructure')
+    API = @("$MODULE_NAME.Domain","$MODULE_NAME.Application","$MODULE_NAME.Infrastructure",'Shared.Domain','Shared.Application','Shared.Infrastructure')
 }
 $packages = @{
     Domain = @('Myce.Response')
     Application = @('Myce.FluentValidator','Myce.Response')
     Infrastructure = $dbPackages
-    API = @('Asp.Versioning.Mvc','Microsoft.AspNetCore.Authentication.JwtBearer','Microsoft.AspNetCore.OpenApi','Microsoft.Bcl.Cryptography','Myce.Response','System.IdentityModel.Tokens.Jwt')
+    API = @('Asp.Versioning.Mvc','Microsoft.AspNetCore.OpenApi','Microsoft.Bcl.Cryptography','Myce.Response')
 }
 $srcProjects = @()
 $testProjects = @()
@@ -216,18 +216,20 @@ foreach ($layer in $layers) {
     <Content Update="appsettings*.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 '@
-        $values.TestExtras = '    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />'
+        $values.TestExtras = @'
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
+'@
     }
     $values.References = $refs -join "`n"
     $srcProjects += "    <Project Path=`"src/$FOLDER_NAME/$assembly/$assembly.csproj`" />"
     $testProjects += "    <Project Path=`"tests/unit/$FOLDER_NAME/$assembly.Tests/$assembly.Tests.csproj`" />"
     Add-OutputFile "$source/$assembly/$assembly.csproj" (Expand-ModuleTemplate 'Project.csproj')
     $testPath = "$tests/$assembly.Tests"
-    if ($layer -in 'Domain','Application') {
-        $values.TestExtras = "    <None Include=`"../../../../src/$FOLDER_NAME/$assembly/$assembly.csproj`" Link=`"Layer.csproj.xml`" CopyToOutputDirectory=`"PreserveNewest`" />"
-        $values.AllowedReferences = ($projectRefs[$layer] | ForEach-Object { "`"$_`"" }) -join ', '
-        Add-OutputFile "$testPath/LayerTests.cs" (Expand-ModuleTemplate 'Tests/LayerTests.cs')
-    } else {
+    $values.TestExtras += "`n    <None Include=`"../../../../src/$FOLDER_NAME/$assembly/$assembly.csproj`" Link=`"Layer.csproj.xml`" CopyToOutputDirectory=`"PreserveNewest`" />"
+    $values.AllowedReferences = ($projectRefs[$layer] | ForEach-Object { "`"$_`"" }) -join ', '
+    Add-OutputFile "$testPath/LayerTests.cs" (Expand-ModuleTemplate 'Tests/LayerTests.cs')
+    if ($layer -in 'Infrastructure','API') {
         $test = Expand-ModuleTemplate "Tests/$layer.Tests.cs"
         if ($layer -eq 'Infrastructure' -and $DATABASE -eq 'PostgreSQL') {
             $test = "using Microsoft.EntityFrameworkCore;`n" + $test
@@ -246,13 +248,6 @@ Add-OutputFile "$api/Controllers/$($prefix)HealthController.cs" (Expand-ModuleTe
 foreach ($file in 'Program.cs','appsettings.json','Properties/launchSettings.json') {
     Add-OutputFile "$api/$file" (Expand-ModuleTemplate "API/$file")
 }
-# Use the repository's current JWT, versioning, exception and pinned image settings.
-foreach ($file in 'JwtAuthentication.cs','ApiVersioning.cs') {
-    $settings = Read-InputFile "$core/Configure/$file"
-    Add-OutputFile "$api/Configure/$file" ($settings.Replace('namespace Core.API.Configure;', "namespace $MODULE_NAME.API.Configure;"))
-}
-$handler = Read-InputFile 'back/src/04.Courier/Courier.API/Middlewares/GlobalExceptionHandler.cs'
-Add-OutputFile "$api/Middlewares/GlobalExceptionHandler.cs" ($handler.Replace('CourierConst', "$($prefix)Const").Replace('Courier', $MODULE_NAME))
 Add-OutputFile "$bruno/Health.bru" (Expand-ModuleTemplate 'Health.bru')
 
 $solutionFolders = @"
@@ -379,8 +374,9 @@ try {
         # The disposable copy has no Git root for the Fluent Assertions skill installer.
         Invoke-Checked dotnet @('build', $solution, '--no-restore', '-m:1', '-p:FluentAssertionsSkill=false', '-clp:ErrorsOnly')
         Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/*.Tests.dll", '--root-directory', $tests)
+        # Core's architecture guard evaluates all production projects, including standalone modules.
+        Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/Core.API.Tests.dll", '--root-directory', 'back/tests/unit/00.Core')
         if ($INCLUDE_CORE) {
-            Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/Core.API.Tests.dll", '--root-directory', 'back/tests/unit/00.Core')
             Invoke-Checked dotnet @('test', '--test-modules', "**/bin/Debug/$DOTNET_VERSION/Core.API.EndToEnd.Tests.dll", '--root-directory', 'back/tests/e2e', '--', '--filter-class', '*ApiHostCharacterizationTests')
         }
         if ($INCLUDE_DOCKER) {
