@@ -12,7 +12,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
    private readonly {{Prefix}}DbContext _dbContext = dbContext;
 
    public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-      await _dbContext.Set<Domain.Entities.{{ClassName}}>()
+      await _dbContext.{{ClassName}}s
          .AsNoTracking()
          .Where(x => x.Id == id)
          .Select(x => x.To{{ClassName}}Dto())
@@ -22,26 +22,28 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
       {{ClassName}}SearchRequest request,
       CancellationToken cancellationToken = default)
    {
-      var query = _dbContext.Set<Domain.Entities.{{ClassName}}>().AsNoTracking();
+      var query = _dbContext.{{ClassName}}s.AsNoTracking();
 
-      if (request.OrganizationId.HasValue)
-      {
-         query = query.Where(x => x.OrganizationId == request.OrganizationId.Value);
-      }
+      query = query.Where(x => x.OrganizationId == request.OrganizationId);
 
-      var totalCount = await query.CountAsync(cancellationToken);
+      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
+      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
+      var totalCount = await query.LongCountAsync(cancellationToken);
+
       var items = await query
          .OrderByDescending(x => x.CreatedAt)
-         .Skip((request.Page - 1) * request.PageSize)
-         .Take(request.PageSize)
+         .Skip((pageNumber - 1) * pageSize)
+         .Take(pageSize)
          .Select(x => x.To{{ClassName}}LiteDto())
          .ToListAsync(cancellationToken);
 
-      return new PagedResultDto<{{ClassName}}LiteDto>(items, totalCount, request.Page, request.PageSize);
+      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+      return new PagedResultDto<{{ClassName}}LiteDto>(items, pageNumber, pageSize, totalCount, totalPages);
    }
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-      _dbContext.Set<Domain.Entities.{{ClassName}}>()
+      _dbContext.{{ClassName}}s
          .AsNoTracking()
          .AnyAsync(x => x.Id == id, cancellationToken);
 }

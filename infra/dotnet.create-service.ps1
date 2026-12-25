@@ -3,7 +3,7 @@ $PROJECT_NAME = "03.IAM"    # "01.Shared", "02.Sentinel", "03.IAM", ...
 $CLASS_NAME   = "Person"     # "Person", "Address", "Type", ...
 $CONTROLLER   = "Y"          # Y or N
 $REPOSITORY   = "Y"          # Y or N
-$WHAT_IF      = $true       # Print proposed files without writing.
+$WHAT_IF      = $false       # Print proposed files without writing.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'

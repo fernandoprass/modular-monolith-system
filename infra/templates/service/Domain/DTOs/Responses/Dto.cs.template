@@ -1,3 +1,6 @@
 namespace {{Module}}.Domain.DTOs.Responses;
 
-public sealed record {{ClassName}}Dto(Guid Id, Guid OrganizationId);
+public sealed record {{ClassName}}Dto(
+    Guid Id, 
+    Guid OrganizationId
+);

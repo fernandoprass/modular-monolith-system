@@ -1,9 +1,8 @@
 using {{Module}}.Domain.Entities;
-using Shared.Domain.Repositories;
 
 namespace {{Module}}.Domain.Repositories;
 
-public interface I{{ClassName}}Repository : IRepository<{{ClassName}}, Guid>
+public interface I{{ClassName}}Repository
 {
    Task<{{ClassName}}?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
    Task CreateAsync({{ClassName}} entity, CancellationToken cancellationToken = default);

@@ -1,3 +1,5 @@
 namespace {{Module}}.Domain.DTOs.Requests;
 
-public sealed record {{ClassName}}CreateRequest(Guid OrganizationId);
+public sealed record {{ClassName}}CreateRequest(
+    Guid OrganizationId
+);
