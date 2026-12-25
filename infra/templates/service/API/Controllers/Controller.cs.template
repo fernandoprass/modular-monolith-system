@@ -37,7 +37,7 @@ public sealed class {{ClassName}}Controller(
 
    [HttpPost]
    [RequirePermission("TODO:WritePermission")]
-   public async Task<IActionResult>> Create([FromBody] {{ClassName}}CreateRequest request, CancellationToken cancellationToken)
+   public async Task<IActionResult> Create([FromBody] {{ClassName}}CreateRequest request, CancellationToken cancellationToken)
    {
       var result = await _service.CreateAsync(request, cancellationToken);
       return result.HasError ? OkOrNotFound(result) : Created(string.Empty, Translate(result));
