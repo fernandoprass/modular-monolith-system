@@ -1,0 +1,10 @@
+using {{Module}}.Domain.Entities;
+
+namespace {{Module}}.Domain.Repositories;
+
+public interface I{{ClassName}}Repository
+{
+   Task<{{ClassName}}?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+   Task CreateAsync({{ClassName}} entity, CancellationToken cancellationToken = default);
+   Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+}

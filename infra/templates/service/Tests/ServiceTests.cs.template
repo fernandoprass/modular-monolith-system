@@ -1,0 +1,48 @@
+using FluentAssertions;
+using {{Module}}.Application.Contracts;
+using {{Module}}.Application.Services;
+using {{Module}}.Domain.DTOs.Requests;
+using {{Module}}.Domain.Interfaces;
+using {{Module}}.Domain.QueryRepositories;
+using NSubstitute;
+using Shared.Application.Contracts;
+
+namespace {{Module}}.Application.Tests.Services;
+
+public sealed class {{ClassName}}ServiceTests
+{
+   private readonly I{{Prefix}}UnitOfWork _unitOfWork = Substitute.For<I{{Prefix}}UnitOfWork>();
+   private readonly I{{ClassName}}QueryRepository _queryRepository = Substitute.For<I{{ClassName}}QueryRepository>();
+   private readonly I{{ClassName}}Validator _validator = Substitute.For<I{{ClassName}}Validator>();
+   private readonly IUserContext _userContext = Substitute.For<IUserContext>();
+   private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
+
+   private {{ClassName}}Service CreateSut() =>
+      new(_unitOfWork, _queryRepository, _validator, _userContext, _eventLogger);
+
+   [Fact]
+   public async Task ExistsAsync_DelegatesToQueryRepository()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var id = Guid.NewGuid();
+      _queryRepository.ExistsAsync(id, ct).Returns(true);
+
+      var sut = CreateSut();
+      var result = await sut.ExistsAsync(id, ct);
+
+      result.Should().BeTrue();
+      await _queryRepository.Received(1).ExistsAsync(id, ct);
+   }
+
+   [Fact]
+   public async Task GetAsync_DelegatesToQueryRepository()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var request = new {{ClassName}}SearchRequest();
+      var sut = CreateSut();
+
+      await sut.GetAsync(request, ct);
+
+      await _queryRepository.Received(1).GetAsync(request, ct);
+   }
+}

@@ -1,0 +1,25 @@
+using {{Module}}.Domain.Entities;
+using {{Module}}.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Shared.Infrastructure.Repositories;
+
+namespace {{Module}}.Infrastructure.Repositories;
+
+public sealed class {{ClassName}}Repository({{Prefix}}DbContext dbContext)
+   : BaseRepository<{{ClassName}}>(dbContext), I{{ClassName}}Repository
+{
+   public Task<{{ClassName}}?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+      _dbSet.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+   public async Task CreateAsync({{ClassName}} entity, CancellationToken cancellationToken = default) =>
+      await _dbSet.AddAsync(entity, cancellationToken);
+
+   public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+   {
+      var entity = await GetByIdAsync(id, cancellationToken);
+      if (entity is not null)
+      {
+         _dbSet.Remove(entity);
+      }
+   }
+}

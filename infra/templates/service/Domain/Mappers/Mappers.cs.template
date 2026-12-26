@@ -1,0 +1,13 @@
+using {{Module}}.Domain.DTOs.Responses;
+using {{Module}}.Domain.Entities;
+
+namespace {{Module}}.Domain.Mappers;
+
+public static class {{ClassName}}Mappers
+{
+   public static {{ClassName}}Dto To{{ClassName}}Dto(this {{ClassName}} entity) =>
+      new(entity.Id, entity.OrganizationId);
+
+   public static {{ClassName}}LiteDto To{{ClassName}}LiteDto(this {{ClassName}} entity) =>
+      new(entity.Id, entity.OrganizationId);
+}

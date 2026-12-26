@@ -1,0 +1,15 @@
+meta {
+  name: exists
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}/{{{ClassCamel}}Id}/exists
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

@@ -1,0 +1,20 @@
+meta {
+  name: update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}/{{{ClassCamel}}Id}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+  }
+}

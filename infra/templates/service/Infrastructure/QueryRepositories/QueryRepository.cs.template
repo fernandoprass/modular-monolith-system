@@ -1,0 +1,50 @@
+using {{Module}}.Domain.DTOs.Requests;
+using {{Module}}.Domain.DTOs.Responses;
+using {{Module}}.Domain.Mappers;
+using {{Module}}.Domain.QueryRepositories;
+using Microsoft.EntityFrameworkCore;
+using Shared.Domain;
+using Shared.Domain.DTOs.Responses;
+
+namespace {{Module}}.Infrastructure.QueryRepositories;
+
+public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) : I{{ClassName}}QueryRepository
+{
+   private readonly {{Prefix}}DbContext _dbContext = dbContext;
+
+   public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+      await _dbContext.{{ClassPluralLower}}
+         .AsNoTracking()
+         .Where(x => x.Id == id)
+         .Select(x => x.To{{ClassName}}Dto())
+         .FirstOrDefaultAsync(cancellationToken);
+
+   public async Task<PagedResultDto<{{ClassName}}LiteDto>> GetAsync(
+      {{ClassName}}SearchRequest request,
+      CancellationToken cancellationToken = default)
+   {
+      var query = _dbContext.{{ClassPluralLower}}.AsNoTracking();
+
+      query = query.Where(x => x.OrganizationId == request.OrganizationId);
+
+      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
+      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
+      var totalCount = await query.LongCountAsync(cancellationToken);
+
+      var items = await query
+         .OrderByDescending(x => x.CreatedAt)
+         .Skip((pageNumber - 1) * pageSize)
+         .Take(pageSize)
+         .Select(x => x.To{{ClassName}}LiteDto())
+         .ToListAsync(cancellationToken);
+
+      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+      return new PagedResultDto<{{ClassName}}LiteDto>(items, pageNumber, pageSize, totalCount, totalPages);
+   }
+
+   public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+      _dbContext.{{ClassPluralLower}}
+         .AsNoTracking()
+         .AnyAsync(x => x.Id == id, cancellationToken);
+}

@@ -1,0 +1,11 @@
+using {{Module}}.Domain.DTOs.Requests;
+using {{Module}}.Domain.Entities;
+using Myce.Response;
+
+namespace {{Module}}.Application.Contracts;
+
+public interface I{{ClassName}}Validator
+{
+   Result ValidateCreate({{ClassName}}CreateRequest request);
+   Result ValidateUpdate({{ClassName}}? entity, {{ClassName}}UpdateRequest request);
+}

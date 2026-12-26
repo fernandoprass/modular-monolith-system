@@ -1,0 +1,7 @@
+namespace {{Module}}.Domain.DTOs.Requests;
+
+public sealed record {{ClassName}}SearchRequest(
+   Guid OrganizationId,
+   int PageNumber = 1,
+   int PageSize = 25
+);

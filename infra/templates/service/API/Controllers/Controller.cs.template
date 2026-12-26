@@ -1,0 +1,58 @@
+using {{Module}}.Application.Contracts;
+using {{Module}}.Domain.DTOs.Requests;
+using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Shared.Application.Contracts;
+using Shared.Infrastructure.Authorization;
+using Shared.Infrastructure.Controllers;
+
+namespace {{Module}}.API.Controllers;
+
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/{{Slug}}/{{ClassPluralLower}}")]
+[Authorize]
+public sealed class {{ClassName}}Controller(
+   I{{ClassName}}Service service,
+   IUserContext userContext) : BaseController(userContext)
+{
+   private readonly I{{ClassName}}Service _service = service;
+
+   [HttpGet("{id:guid}")]
+   [RequirePermission("TODO:ReadPermission")]
+   public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>
+      OkOrNotFound(await _service.GetByIdAsync(id, cancellationToken));
+
+   [HttpGet]
+   [RequirePermission("TODO:ReadPermission")]
+   public async Task<IActionResult> Get([FromQuery] {{ClassName}}SearchRequest request,
+      CancellationToken cancellationToken) =>
+      Ok(await _service.GetAsync(request, cancellationToken));
+
+   [HttpGet("{id:guid}/exists")]
+   [RequirePermission("TODO:ReadPermission")]
+   public async Task<IActionResult> Exists(Guid id, CancellationToken cancellationToken) =>
+      Ok(await _service.ExistsAsync(id, cancellationToken));
+
+   [HttpPost]
+   [RequirePermission("TODO:WritePermission")]
+   public async Task<IActionResult> Create([FromBody] {{ClassName}}CreateRequest request, CancellationToken cancellationToken)
+   {
+      var result = await _service.CreateAsync(request, cancellationToken);
+      return result.HasError ? OkOrNotFound(result) : Created(string.Empty, Translate(result));
+   }
+
+   [HttpPut("{id:guid}")]
+   [RequirePermission("TODO:WritePermission")]
+   public async Task<IActionResult> Update(
+      Guid id,
+      [FromBody] {{ClassName}}UpdateRequest request,
+      CancellationToken cancellationToken) =>
+      OkOrNotFound(await _service.UpdateAsync(id, request, cancellationToken));
+
+   [HttpDelete("{id:guid}")]
+   [RequirePermission("TODO:WritePermission")]
+   public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+      OkOrNotFound(await _service.DeleteAsync(id, cancellationToken));
+}

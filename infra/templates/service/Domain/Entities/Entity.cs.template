@@ -1,0 +1,22 @@
+using Shared.Domain.Entities;
+
+namespace {{Module}}.Domain.Entities;
+
+public class {{ClassName}} : EntityAudited
+{
+   public Guid OrganizationId { get; private set; }
+
+   private {{ClassName}}() { }
+
+   public static {{ClassName}} Create(Guid organizationId) =>
+      new()
+      {
+         Id = Guid.NewGuid(),
+         OrganizationId = organizationId
+      };
+
+   public void Update()
+   {
+      // Apply domain state changes here.
+   }
+}

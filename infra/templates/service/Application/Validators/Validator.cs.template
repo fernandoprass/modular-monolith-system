@@ -1,0 +1,32 @@
+using {{Module}}.Application.Contracts;
+using {{Module}}.Domain;
+using {{Module}}.Domain.DTOs.Requests;
+using {{Module}}.Domain.Entities;
+using Myce.FluentValidator;
+using Myce.Response;
+using Shared.Domain.Messages;
+
+namespace {{Module}}.Application.Validators;
+
+public sealed class {{ClassName}}Validator : I{{ClassName}}Validator
+{
+   public Result ValidateCreate({{ClassName}}CreateRequest request)
+   {
+      var validator = new FluentValidator<{{ClassName}}CreateRequest>()
+         .RuleFor(x => x.OrganizationId).IsRequired();
+
+      return validator.Validate(request)
+         ? Result.Success()
+         : Result.Failure(validator.Messages);
+   }
+
+   public Result ValidateUpdate({{ClassName}}? entity, {{ClassName}}UpdateRequest request)
+   {
+      var validator = new FluentValidator<{{ClassName}}UpdateRequest>()
+         .RuleForValue(entity).IsNotNull(new NotFoundError({{Prefix}}Const.Entity.{{ClassName}}));
+
+      return validator.Validate(request)
+         ? Result.Success()
+         : Result.Failure(validator.Messages);
+   }
+}
