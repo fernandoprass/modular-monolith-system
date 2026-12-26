@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [00.Core/Core.API, 02.Sentinel/Sentinel.API, 03.IAM/IAM.API, 04.Courier/Courier.API]
+        module: [00.Core/Core.API, 02.Sentinel/Sentinel.API, 03.IAM/IAM.API, 04.Courier/Courier.API, 10.CRM/CRM.API]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,31 @@
+# CRM module
+
+This module starts with an anonymous liveness endpoint. Add business features following the [service guide](../../../docs/service-architecture.md).
+
+## Run locally
+
+Set `Jwt__Secret`, `ConnectionStrings__SharedDb` and `ConnectionStrings__Redis` in your environment. Use the same JWT secret as IAM. Keep secrets out of source control.
+
+For standalone authorization, set `Iam__BaseUrl` to IAM's direct listener (locally
+`https://localhost:4055/`) and `Iam__InternalApiKey` to the same secret as IAM's
+`InternalApi__Key`. Both are required at startup. Compose uses `http://iam-api:8080/`
+and maps `INTERNAL_API_KEY` to both services. Core uses its local IAM evaluator.
+Keep the remote registration in the standalone `Program.cs`. This host calls
+`AddSharedAuthentication` with raw claims, `AddSharedApiVersioning` and
+`AddSharedExceptionHandling` with the CRM module name. Core configures
+these services once for its own host. Keep `AddCrmModule` limited to module services.
+
+The module uses PostgreSQL schema crm in SharedDb. Set ConnectionStrings__CrmDb to select another database. Add a migration after defining the first entity.
+
+From the repository root, run `dotnet run --project back/src/10.CRM/CRM.API`. Open [the health endpoint](https://localhost:4058/api/v1/crm/health). This checks HTTP availability only.
+
+Core exposes the same controller at /api/v1/crm/health. Docker Compose maps port 5058 to the standalone API.
+
+## Design
+
+- `CRM.API` owns controllers and `AddCrmModule`. Inherit `Shared.Infrastructure.Controllers.BaseController` and pass the current `IUserContext`.
+- `CRM.Application` coordinates services and validators. Enforce organization ownership and use `IEventLogger` for audit and system events. Inject `TimeProvider` for time-sensitive rules and pass UTC timestamps to entities.
+- `CRM.Domain` owns entities, repository contracts and translated messages. Use `LanguageOptions` and the shared message helpers.
+- `CRM.Infrastructure` implements persistence and external integrations.
+
+When adding a feature, document its entities, services and request flow here. Register permissions in the seeder and add a Bruno request for each endpoint. Unit tests live under `back/tests/unit/10.CRM`. Use the existing Core end-to-end project for cross-module scenarios.

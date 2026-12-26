@@ -32,6 +32,7 @@
     <File Path="../infra/docker-compose.redis.yaml" />
     <File Path="../infra/dotnet.create-module-shared.ps1" />
     <File Path="../infra/dotnet.create-module.ps1" />
+    <File Path="../infra/dotnet.create-service.ps1" />
     <File Path="../infra/iam.db-backup.ps1" />
     <File Path="../infra/servers.json" />
     <File Path="../infra/start-modules.ps1" />
@@ -109,5 +110,18 @@
     <Project Path="tests/unit/04.Courier/Courier.Application.Tests/Courier.Application.Tests.csproj" />
     <Project Path="tests/unit/04.Courier/Courier.Domain.Tests/Courier.Domain.Tests.csproj" />
     <Project Path="tests/unit/04.Courier/Courier.Infrastructure.Tests/Courier.Infrastructure.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/10.CRM/">
+    <File Path="src/10.CRM/readme.md" />
+    <Project Path="src/10.CRM/CRM.Domain/CRM.Domain.csproj" />
+    <Project Path="src/10.CRM/CRM.Application/CRM.Application.csproj" />
+    <Project Path="src/10.CRM/CRM.Infrastructure/CRM.Infrastructure.csproj" />
+    <Project Path="src/10.CRM/CRM.API/CRM.API.csproj" />
+  </Folder>
+  <Folder Name="/tests/unit/10.CRM/">
+    <Project Path="tests/unit/10.CRM/CRM.Domain.Tests/CRM.Domain.Tests.csproj" />
+    <Project Path="tests/unit/10.CRM/CRM.Application.Tests/CRM.Application.Tests.csproj" />
+    <Project Path="tests/unit/10.CRM/CRM.Infrastructure.Tests/CRM.Infrastructure.Tests.csproj" />
+    <Project Path="tests/unit/10.CRM/CRM.API.Tests/CRM.API.Tests.csproj" />
   </Folder>
 </Solution>

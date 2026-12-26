@@ -88,6 +88,31 @@ services:
     networks:
       - modular-network
 
+  crm-api:
+    build:
+      context: ..
+      dockerfile: back/src/10.CRM/CRM.API/Dockerfile
+    restart: on-failure
+    ports:
+      - "${CRM_API_PORT:-5058}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__SharedDb: "Host=${POSTGRES_SERVICE_NAME};Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Redis: "${REDIS_SERVICE_NAME}:6379,abortConnect=false"
+      Iam__BaseUrl: "http://iam-api:8080/"
+      Iam__InternalApiKey: ${INTERNAL_API_KEY}
+      Jwt__Secret: ${JWT_SECRET}
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/v1/crm/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - modular-network
+
 networks:
   modular-network:
     external: true

@@ -65,7 +65,7 @@ public class ApiHostCharacterizationTests(CoreApiTestFixture core, MessagingFixt
    // And it registers the intended controllers, scoped services and workers
    // And a failing request produces one correlated exception log attributed to the host
    [Theory]
-   [InlineData("Core", "Core,IAM,Sentinel,Courier,Shared", true, true, true)]
+   [InlineData("Core", "Core,IAM,Sentinel,Courier,Shared,CRM", true, true, true)]
    [InlineData("Shared", "Shared", false, false, false)]
    [InlineData("IAM", "IAM", true, true, true)]
    [InlineData("Sentinel", "Sentinel", false, true, false)]

@@ -18,6 +18,7 @@ builder.Services
    .AddApplicationPart(typeof(UserController).Assembly)
    .AddApplicationPart(typeof(LogController).Assembly)
    .AddApplicationPart(typeof(EmailController).Assembly)
+   .AddApplicationPart(typeof(CRM.API.Configure.CrmModule).Assembly)
    .AddApplicationPart(typeof(Shared.API.Controllers.LookupController).Assembly);
 
 builder.Services.AddEndpointsApiExplorer();
@@ -42,6 +43,8 @@ builder.Services.AddSharedInfrastructure(builder.Configuration);
 builder.Services.AddIamModule(builder.Configuration);
 builder.Services.AddSentinelModule(builder.Configuration);
 builder.Services.AddCourierModule(builder.Configuration);
+
+CRM.API.Configure.CrmModule.AddCrmModule(builder.Services, builder.Configuration);
 
 builder.Services.AddSharedApiVersioning();
 builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);

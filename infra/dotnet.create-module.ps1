@@ -1,6 +1,6 @@
 # Edit these values before running the script from any directory.
 $DOTNET_VERSION    = "net10.0"
-$FOLDER_NAME       = "05.CRM"
+$FOLDER_NAME       = "10.CRM"
 $MODULE_NAME       = "CRM"
 $EXISTING_SLN_NAME = "CoreModularSystem.slnx"
 $DATABASE          = "PostgreSQL" # PostgreSQL, MongoDB or None

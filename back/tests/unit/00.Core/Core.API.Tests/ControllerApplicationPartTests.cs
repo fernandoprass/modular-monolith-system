@@ -21,6 +21,7 @@ public class ControllerApplicationPartTests
          .AddApplicationPart(typeof(UserController).Assembly)
          .AddApplicationPart(typeof(LogController).Assembly)
          .AddApplicationPart(typeof(EmailController).Assembly)
+         .AddApplicationPart(typeof(CRM.API.Controllers.CrmHealthController).Assembly)
          .AddApplicationPart(typeof(LookupController).Assembly);
 
       var feature = new ControllerFeature();
@@ -30,6 +31,7 @@ public class ControllerApplicationPartTests
 
       controllerTypes.Should().Contain([typeof(UserController), typeof(LogController), typeof(EmailController),
          typeof(TemplateController), typeof(LookupController), typeof(ParameterController)]);
+      controllerTypes.Should().Contain(typeof(CRM.API.Controllers.CrmHealthController));
       controllerTypes.Should().OnlyContain(type => type.BaseType == typeof(BaseController));
       controllerTypes.Should().NotContain(type => type.Namespace == "Core.API.Controllers");
    }
@@ -38,6 +40,7 @@ public class ControllerApplicationPartTests
    [InlineData(typeof(UserController))]
    [InlineData(typeof(LogController))]
    [InlineData(typeof(EmailController))]
+   [InlineData(typeof(CRM.API.Controllers.CrmHealthController))]
    [InlineData(typeof(LookupController))]
    public void StandaloneModuleWithSharedInfrastructureExposesOnlyItsOwnControllers(Type controller)
    {
