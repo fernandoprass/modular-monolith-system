@@ -1,0 +1,25 @@
+using CRM.Domain.DTOs.Responses;
+using CRM.Domain.Entities;
+
+namespace CRM.Domain.Mappers;
+
+public static class PersonMappers
+{
+   public static PersonDto ToPersonDto(this Person entity) =>
+      new(entity.Id, 
+          entity.Type, 
+          entity.Name, 
+          entity.DocumentTypeId, 
+          entity.DocumentNumber, 
+          entity.Phone, 
+          entity.Email,
+          entity.OrganizationId
+      );
+
+   public static PersonLiteDto ToPersonLiteDto(this Person entity) =>
+      new(entity.Id, 
+          entity.Type, 
+          entity.Name, 
+          entity.Phone
+      );
+}

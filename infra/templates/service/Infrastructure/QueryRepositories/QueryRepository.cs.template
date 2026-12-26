@@ -8,9 +8,10 @@ using Shared.Domain.DTOs.Responses;
 
 namespace {{Module}}.Infrastructure.QueryRepositories;
 
-public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) : I{{ClassName}}QueryRepository
+public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext, IUserContext userContext) : I{{ClassName}}QueryRepository
 {
    private readonly {{Prefix}}DbContext _dbContext = dbContext;
+   private readonly IUserContext _userContext = userContext;
 
    public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
       await _dbContext.{{ClassPluralLower}}
@@ -25,7 +26,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
    {
       var query = _dbContext.{{ClassPluralLower}}.AsNoTracking();
 
-      query = query.Where(x => x.OrganizationId == request.OrganizationId);
+      query = query.Where(x => x.OrganizationId == _userContext.OrganizationId);
 
       var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
       var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
@@ -46,5 +47,6 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext) 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
       _dbContext.{{ClassPluralLower}}
          .AsNoTracking()
-         .AnyAsync(x => x.Id == id, cancellationToken);
+         .AnyAsync(x => x.Id == id && 
+                   x.OrganizationId == _userContext.OrganizationId, cancellationToken);
 }

@@ -1,0 +1,86 @@
+using CRM.Domain.DTOs.Requests;
+using CRM.Domain.DTOs.Responses;
+using CRM.Domain.Mappers;
+using CRM.Domain.QueryRepositories;
+using Microsoft.EntityFrameworkCore;
+using Shared.Application.Contracts;
+using Shared.Domain;
+using Shared.Domain.DTOs.Responses;
+using System.Reflection.Metadata;
+
+namespace CRM.Infrastructure.QueryRepositories;
+
+public sealed class PersonQueryRepository(CrmDbContext dbContext, IUserContext userContext) : IPersonQueryRepository
+{
+   private readonly CrmDbContext _dbContext = dbContext;
+   private readonly IUserContext _userContext = userContext;
+
+   public async Task<PersonDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+      await _dbContext.People
+         .AsNoTracking()
+         .Where(x => x.Id == id)
+         .Select(x => x.ToPersonDto())
+         .FirstOrDefaultAsync(cancellationToken);
+
+   public async Task<PagedResultDto<PersonLiteDto>> GetAsync(
+      PersonSearchRequest request,
+      CancellationToken cancellationToken = default)
+   {
+      var query = _dbContext.People.AsNoTracking();
+
+      query = query.Where(x => x.OrganizationId == _userContext.OrganizationId);
+
+      if (request.Type.HasValue)
+      {
+         query = query.Where(p => p.Type == request.Type);
+      }
+
+      if (!string.IsNullOrWhiteSpace(request.Name))
+      {
+         query = query.Where(u => EF.Functions.ILike(u.Name, $"%{request.Name}%"));
+      }
+
+      if (!string.IsNullOrWhiteSpace(request.Email))
+      {
+         query = query.Where(u => EF.Functions.ILike(u.Email, $"{request.Email}%"));
+      }
+
+      if (request.DocumentTypeId.HasValue)
+      {
+         query = query.Where(p => p.DocumentTypeId == request.DocumentTypeId);
+      }
+
+      if (!string.IsNullOrWhiteSpace(request.DocumentNumber))
+      {
+         query = query.Where(u => EF.Functions.ILike(u.DocumentNumber, $"%{request.DocumentNumber}%"));
+      }
+
+      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
+      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
+      var totalCount = await query.LongCountAsync(cancellationToken);
+
+      var items = await query
+         .OrderBy(x => x.Name)
+         .Skip((pageNumber - 1) * pageSize)
+         .Take(pageSize)
+         .Select(x => x.ToPersonLiteDto())
+         .ToListAsync(cancellationToken);
+
+      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+      return new PagedResultDto<PersonLiteDto>(items, pageNumber, pageSize, totalCount, totalPages);
+   }
+
+   public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+      _dbContext.People
+         .AsNoTracking()
+         .AnyAsync(x => x.Id == id && 
+                   x.OrganizationId == _userContext.OrganizationId, cancellationToken);
+
+   public Task<bool> ExistsAsync(Guid documentTypeId, string documentNumber, CancellationToken cancellationToken = default) =>
+      _dbContext.People
+         .AsNoTracking()
+         .AnyAsync(x => x.DocumentTypeId == documentTypeId && 
+                   x.DocumentNumber == documentNumber && 
+                   x.OrganizationId == _userContext.OrganizationId, cancellationToken);
+}

@@ -70,8 +70,7 @@ public sealed class {{ClassName}}Service(
       {{ClassName}}UpdateRequest request,
       CancellationToken cancellationToken = default)
    {
-      // Load tracked entity via I{{Prefix}}UnitOfWork when $REPOSITORY = Y.
-      {{ClassName}}? entity = null;
+      var entity = await _unitOfWork.{{classPlural}}.GetByIdAsync(id, cancellationToken);
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {
@@ -101,7 +100,7 @@ public sealed class {{ClassName}}Service(
             return Result.Failure(new NotFoundError({{Prefix}}Const.Entity.{{ClassName}}));
          }
 
-         // await _unitOfWork.{{ClassPlural}}.DeleteAsync(id, ct);
+         await _unitOfWork.{{ClassPlural}}.DeleteAsync(id, ct);
          await _unitOfWork.SaveChangesAsync(ct);
 
          return Result.Success(
