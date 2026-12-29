@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}/{{{ClassCamel}}Id}/exists
+  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}/{{{{ClassCamel}}Id}}/exists
   body: none
   auth: bearer
 }

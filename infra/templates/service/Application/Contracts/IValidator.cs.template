@@ -6,6 +6,6 @@ namespace {{Module}}.Application.Contracts;
 
 public interface I{{ClassName}}Validator
 {
-   Result ValidateCreate({{ClassName}}CreateRequest request);
+   Result ValidateCreate({{ClassName}}CreateRequest request, Guid organizationId);
    Result ValidateUpdate({{ClassName}}? entity, {{ClassName}}UpdateRequest request);
 }

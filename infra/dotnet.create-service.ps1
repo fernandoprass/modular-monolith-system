@@ -4,6 +4,10 @@ $CLASS_NAME        = "Person"     # "Person", "Address", "Type", ...
 $CLASS_NAME_PLURAL = "People"     # Optional override (e.g. "People"); leave blank to auto-pluralize.
 $CONTROLLER        = "Y"          # Y or N
 $REPOSITORY        = "Y"          # Y or N
+$PERMISSIONS       = "Y"          # N reuses existing permission constants for controllers.
+$AUDIT_LOG         = "Y"          # Successful writes only. Review these policies per feature.
+$AUDIT_PRIVACY     = "High"
+$AUDIT_RETENTION   = "Standard"
 $WHAT_IF           = $false       # Print proposed files without writing.
 
 Set-StrictMode -Version Latest
@@ -13,6 +17,7 @@ $root         = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $templateRoot = Join-Path $PSScriptRoot 'templates/service'
 $utf8         = [Text.UTF8Encoding]::new($false)
 $plan         = [ordered]@{}
+$originals    = @{}
 
 # Validate inputs
 if ($PROJECT_NAME -notmatch '^\d{2}\.[A-Za-z0-9]+$') {
@@ -29,6 +34,13 @@ if ($repositoryFlag -notin @('Y', 'N')) { throw "REPOSITORY must be Y or N." }
 
 $createController = $controllerFlag -eq 'Y'
 $createRepository = $repositoryFlag -eq 'Y'
+
+if ($PERMISSIONS -notin 'Y','N' -or $AUDIT_LOG -notin 'Y','N') { throw 'PERMISSIONS and AUDIT_LOG must be Y or N.' }
+$audit = $createRepository -and $AUDIT_LOG -eq 'Y'
+if ($audit -and ($AUDIT_PRIVACY -cnotin 'Low','Medium','High','Confidential' -or
+                 $AUDIT_RETENTION -cnotin 'Operational','Standard','Extended','Compliance','LongTerm')) {
+    throw 'Check AUDIT_PRIVACY and AUDIT_RETENTION against Shared.Domain.Enums.'
+}
 
 # Resolve module & class naming tokens
 $moduleName = ($PROJECT_NAME -split '\.', 2)[1]
@@ -64,6 +76,8 @@ if (!(Test-Path -LiteralPath (Join-Path $root "$baseSource/$moduleName.Domain") 
 }
 
 $values = @{
+    Privacy          = $AUDIT_PRIVACY
+    Retention        = $AUDIT_RETENTION
     ProjectName      = $PROJECT_NAME
     Module           = $moduleName
     Prefix           = $prefix
@@ -81,10 +95,18 @@ function Expand-ServiceTemplate([string]$TemplateName) {
         throw "Missing template: $templatePath"
     }
     $content = [IO.File]::ReadAllText($templatePath)
+    # Resolve optional C# sections, innermost first.
+    $sections = [ordered]@{ Audit = $audit; Write = $createRepository }
+    foreach ($section in $sections.Keys) {
+        $pattern = "(?ms)^// <$section>\r?\n(.*?)^// </$section>\r?\n?"
+        $replacement = if ($sections[$section]) { '$1' } else { '' }
+        $content = [regex]::Replace($content, $pattern, $replacement)
+    }
     foreach ($key in $values.Keys) {
         $content = $content.Replace("{{$key}}", [string]$values[$key])
     }
-    if ($content -cmatch '\{\{[A-Z]\w*\}\}') {
+    # Bruno also uses double braces for runtime variables such as {{token}}.
+    if ($content -cmatch '\{\{[A-Z]\w*\}\}' -or ($TemplateName.EndsWith('.cs') -and $content -match '\{\{\w+\}\}')) {
         throw "Unresolved placeholder $($Matches[0]) in $TemplateName"
     }
     return $content.TrimEnd() + "`n"
@@ -101,8 +123,10 @@ function Add-ServiceFile([string]$RelativePath, [string]$TemplateName) {
 
 # Domain: Entity, DTOs, Mapper, QueryRepository interface
 Add-ServiceFile "$baseSource/$moduleName.Domain/Entities/$CLASS_NAME.cs"                              'Domain/Entities/Entity.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}CreateRequest.cs"          'Domain/DTOs/Requests/CreateRequest.cs'
-Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}UpdateRequest.cs"          'Domain/DTOs/Requests/UpdateRequest.cs'
+if ($createRepository) {
+    Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}CreateRequest.cs"          'Domain/DTOs/Requests/CreateRequest.cs'
+    Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}UpdateRequest.cs"          'Domain/DTOs/Requests/UpdateRequest.cs'
+}
 Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Requests/${CLASS_NAME}SearchRequest.cs"          'Domain/DTOs/Requests/SearchRequest.cs'
 Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Responses/${CLASS_NAME}Dto.cs"                   'Domain/DTOs/Responses/Dto.cs'
 Add-ServiceFile "$baseSource/$moduleName.Domain/DTOs/Responses/${CLASS_NAME}LiteDto.cs"               'Domain/DTOs/Responses/LiteDto.cs'
@@ -111,8 +135,10 @@ Add-ServiceFile "$baseSource/$moduleName.Domain/QueryRepositories/I${CLASS_NAME}
 
 # Application: Contracts, Validator, Service
 Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Service.cs"            'Application/Contracts/IService.cs'
-Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Validator.cs"          'Application/Contracts/IValidator.cs'
-Add-ServiceFile "$baseSource/$moduleName.Application/Validators/${CLASS_NAME}Validator.cs"            'Application/Validators/Validator.cs'
+if ($createRepository) {
+    Add-ServiceFile "$baseSource/$moduleName.Application/Contracts/I${CLASS_NAME}Validator.cs"          'Application/Contracts/IValidator.cs'
+    Add-ServiceFile "$baseSource/$moduleName.Application/Validators/${CLASS_NAME}Validator.cs"            'Application/Validators/Validator.cs'
+}
 Add-ServiceFile "$baseSource/$moduleName.Application/Services/${CLASS_NAME}Service.cs"                'Application/Services/Service.cs'
 
 # Infrastructure: QueryRepository (always), Repository (optional)
@@ -125,16 +151,67 @@ if ($createRepository) {
 
 # Unit tests: Service & Validator
 Add-ServiceFile "$testsBase/Services/${CLASS_NAME}ServiceTests.cs"     'Tests/ServiceTests.cs'
-Add-ServiceFile "$testsBase/Validators/${CLASS_NAME}ValidatorTests.cs" 'Tests/ValidatorTests.cs'
+if ($createRepository) { Add-ServiceFile "$testsBase/Validators/${CLASS_NAME}ValidatorTests.cs" 'Tests/ValidatorTests.cs' }
 
 # Controller & Bruno files (Bruno only created when CONTROLLER = Y)
 if ($createController) {
     Add-ServiceFile "$baseSource/$moduleName.API/Controllers/${CLASS_NAME}Controller.cs" 'API/Controllers/Controller.cs'
-    Add-ServiceFile "$brunoBase/create.bru" 'Bruno/create.bru'
-    Add-ServiceFile "$brunoBase/get.bru"    'Bruno/get.bru'
-    Add-ServiceFile "$brunoBase/update.bru" 'Bruno/update.bru'
-    Add-ServiceFile "$brunoBase/delete.bru" 'Bruno/delete.bru'
-    Add-ServiceFile "$brunoBase/exists.bru" 'Bruno/exists.bru'
+    $requests = @('list','get','exists')
+    if ($createRepository) { $requests += 'create','update','delete' }
+    foreach ($request in $requests) {
+        Add-ServiceFile "$brunoBase/$request.bru" "Bruno/$request.bru"
+    }
+}
+
+# Register only the types emitted for this service.
+$diPath = "$baseSource/$moduleName.API/Configure/DependencyInjection.cs"
+$diFile = Join-Path $root $diPath
+if (!(Test-Path -LiteralPath $diFile -PathType Leaf)) { throw "Missing $diPath. This generator requires the module DI registration methods." }
+$di = [IO.File]::ReadAllText($diFile)
+$originals[$diPath] = $di
+$newline = if ($di.Contains("`r`n")) { "`r`n" } else { "`n" }
+$registrations = [ordered]@{
+    Service = @('Services','Application.Contracts','Application.Services')
+    QueryRepository = @('Repositories','Domain.QueryRepositories','Infrastructure.QueryRepositories')
+}
+if ($createRepository) {
+    $registrations.Validator = @('Validators','Application.Contracts','Application.Validators')
+    $registrations.Repository = @('Repositories','Domain.Repositories','Infrastructure.Repositories')
+}
+foreach ($suffix in $registrations.Keys) {
+    $group, $contract, $implementation = $registrations[$suffix]
+    $type = "$CLASS_NAME$suffix"
+    if ($di -cmatch "\bAdd(?:Scoped|Singleton|Transient)\s*<\s*(?:[\w.]+\.)?I$type\s*[,>]") {
+        throw "I$type is already registered in $diPath."
+    }
+    foreach ($namespace in $contract, $implementation) {
+        $import = "using $moduleName.$namespace;"
+        if (!$di.Contains($import)) {
+            if ($di.StartsWith('namespace ')) { $di = "$newline$di" }
+            $di = "$import$newline$di"
+        }
+    }
+    $methods = [regex]::Matches($di, "private\s+static\s+void\s+Register$group\(\s*WebApplicationBuilder\s+builder\s*\)\s*\{")
+    if ($methods.Count -ne 1) { throw "Expected one Register$group method in $diPath." }
+    $di = $di.Insert($methods[0].Index + $methods[0].Length, "$newline      builder.Services.AddScoped<I$type, $type>();")
+}
+$plan[$diPath] = $di
+
+. (Join-Path $templateRoot 'Integrate-Service.ps1')
+
+# Core's host test lists only modules that expose MVC actions.
+if ($createController) {
+    $core = [IO.File]::ReadAllText((Join-Path $root 'back/src/00.Core/Core.API/Program.cs'))
+    if ($core.Contains("typeof($moduleName.API.Configure.$($prefix)Module).Assembly")) {
+        $hostPath = 'back/tests/e2e/Core.API.EndToEnd.Tests/CrossModule/ApiHostCharacterizationTests.cs'
+        $tests = [IO.File]::ReadAllText((Join-Path $root $hostPath))
+        $modules = [regex]::Match($tests, '\[InlineData\("Core", "(Core,[^"]+)"').Groups[1]
+        if (!$modules.Success) { throw "Missing Core controller list in $hostPath." }
+        if ($moduleName -notin $modules.Value.Split(',')) {
+            $originals[$hostPath] = $tests
+            $plan[$hostPath] = $tests.Insert($modules.Index + $modules.Length, ",$moduleName")
+        }
+    }
 }
 
 Write-Host "Service scaffold for $moduleName.$CLASS_NAME ($classPlural) in $baseSource (Controller=$controllerFlag, Repository=$repositoryFlag)"
@@ -145,6 +222,18 @@ if ($WHAT_IF) {
     return
 }
 
+. (Join-Path $templateRoot 'Test-ServicePlan.ps1')
+
+foreach ($path in $plan.Keys) {
+    if (!$originals.ContainsKey($path) -and (Test-Path -LiteralPath (Join-Path $root $path))) {
+        throw "New file conflict: $path"
+    }
+}
+foreach ($path in $originals.Keys) {
+    if ([IO.File]::ReadAllText((Join-Path $root $path)) -cne $originals[$path]) {
+        throw "File changed during generation: $path"
+    }
+}
 foreach ($entry in $plan.GetEnumerator()) {
     $fullPath = Join-Path $root $entry.Key
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($fullPath)) | Out-Null
@@ -152,11 +241,7 @@ foreach ($entry in $plan.GetEnumerator()) {
 }
 
 Write-Host ""
-Write-Host "Created $($plan.Count) files. Manual steps remaining:"
-Write-Host "  1. Register I${CLASS_NAME}QueryRepository, I${CLASS_NAME}Validator, and I${CLASS_NAME}Service in DI."
-if ($createRepository) {
-    Write-Host "  2. Expose I${CLASS_NAME}Repository on I${Prefix}UnitOfWork and ${Prefix}UnitOfWork."
-}
-if ($createController) {
-    Write-Host "  3. Add permission constants/seeding for ${CLASS_NAME}Controller and review $brunoBase/*.bru."
-}
+Write-Host "Created $($plan.Count - $originals.Count) files and updated $($originals.Count). Manual steps remaining:"
+Write-Host "  Review domain fields, validation, translations and EF mapping. Generate a migration when ready."
+if ($audit) { Write-Host "  Review audit policies ($AUDIT_PRIVACY, $AUDIT_RETENTION)." }
+if ($createController) { Write-Host "  Review role grants and $brunoBase/*.bru." }

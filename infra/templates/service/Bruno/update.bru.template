@@ -5,7 +5,7 @@ meta {
 }
 
 put {
-  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}/{{{ClassCamel}}Id}
+  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}/{{{{ClassCamel}}Id}}
   body: json
   auth: bearer
 }

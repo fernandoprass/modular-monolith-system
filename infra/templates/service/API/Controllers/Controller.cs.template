@@ -1,3 +1,4 @@
+using {{Module}}.Domain;
 using {{Module}}.Application.Contracts;
 using {{Module}}.Domain.DTOs.Requests;
 using Asp.Versioning;
@@ -20,23 +21,24 @@ public sealed class {{ClassName}}Controller(
    private readonly I{{ClassName}}Service _service = service;
 
    [HttpGet("{id:guid}")]
-   [RequirePermission("TODO:ReadPermission")]
+   [RequirePermission({{Prefix}}Permission.{{ClassPlural}}.Read)]
    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>
       OkOrNotFound(await _service.GetByIdAsync(id, cancellationToken));
 
    [HttpGet]
-   [RequirePermission("TODO:ReadPermission")]
+   [RequirePermission({{Prefix}}Permission.{{ClassPlural}}.Read)]
    public async Task<IActionResult> Get([FromQuery] {{ClassName}}SearchRequest request,
       CancellationToken cancellationToken) =>
       Ok(await _service.GetAsync(request, cancellationToken));
 
    [HttpGet("{id:guid}/exists")]
-   [RequirePermission("TODO:ReadPermission")]
+   [RequirePermission({{Prefix}}Permission.{{ClassPlural}}.Read)]
    public async Task<IActionResult> Exists(Guid id, CancellationToken cancellationToken) =>
       Ok(await _service.ExistsAsync(id, cancellationToken));
 
+// <Write>
    [HttpPost]
-   [RequirePermission("TODO:WritePermission")]
+   [RequirePermission({{Prefix}}Permission.{{ClassPlural}}.Write)]
    public async Task<IActionResult> Create([FromBody] {{ClassName}}CreateRequest request, CancellationToken cancellationToken)
    {
       var result = await _service.CreateAsync(request, cancellationToken);
@@ -44,7 +46,7 @@ public sealed class {{ClassName}}Controller(
    }
 
    [HttpPut("{id:guid}")]
-   [RequirePermission("TODO:WritePermission")]
+   [RequirePermission({{Prefix}}Permission.{{ClassPlural}}.Write)]
    public async Task<IActionResult> Update(
       Guid id,
       [FromBody] {{ClassName}}UpdateRequest request,
@@ -52,7 +54,8 @@ public sealed class {{ClassName}}Controller(
       OkOrNotFound(await _service.UpdateAsync(id, request, cancellationToken));
 
    [HttpDelete("{id:guid}")]
-   [RequirePermission("TODO:WritePermission")]
+   [RequirePermission({{Prefix}}Permission.{{ClassPlural}}.Write)]
    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
       OkOrNotFound(await _service.DeleteAsync(id, cancellationToken));
+// </Write>
 }

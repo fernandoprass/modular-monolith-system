@@ -1,0 +1,20 @@
+namespace DatabaseSeeder.Authorization.Permissions;
+
+internal static class {{Prefix}}RolePermissions
+{
+   internal static IEnumerable<string> GetSystemAdminPermissions()
+   {
+      List<string> permissions = [];
+      permissions.AddRange(GetOrganizationAdminPermissions());
+      return permissions;
+   }
+
+   internal static IEnumerable<string> GetOrganizationAdminPermissions()
+   {
+      List<string> permissions = [];
+      permissions.AddRange(GetUserPermissions());
+      return permissions;
+   }
+
+   internal static IEnumerable<string> GetUserPermissions() => [];
+}

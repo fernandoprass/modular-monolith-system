@@ -3,7 +3,9 @@ using {{Module}}.Domain;
 using {{Module}}.Domain.DTOs.Requests;
 using {{Module}}.Domain.DTOs.Responses;
 using {{Module}}.Domain.Entities;
+// <Write>
 using {{Module}}.Domain.Interfaces;
+// </Write>
 using {{Module}}.Domain.Mappers;
 using {{Module}}.Domain.Messages;
 using {{Module}}.Domain.QueryRepositories;
@@ -13,18 +15,26 @@ using Shared.Application.Services;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Messages;
 
+// <Audit>
+using Shared.Domain;
+using Shared.Domain.Enums;
+// </Audit>
 namespace {{Module}}.Application.Services;
 
 public sealed class {{ClassName}}Service(
+// <Write>
    I{{Prefix}}UnitOfWork unitOfWork,
-   I{{ClassName}}QueryRepository queryRepository,
    I{{ClassName}}Validator validator,
+// </Write>
+   I{{ClassName}}QueryRepository queryRepository,
    IUserContext userContext,
    IEventLogger eventLogger) : BaseService(userContext, eventLogger), I{{ClassName}}Service
 {
+// <Write>
    private readonly I{{Prefix}}UnitOfWork _unitOfWork = unitOfWork;
-   private readonly I{{ClassName}}QueryRepository _queryRepository = queryRepository;
    private readonly I{{ClassName}}Validator _validator = validator;
+// </Write>
+   private readonly I{{ClassName}}QueryRepository _queryRepository = queryRepository;
 
    public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
@@ -43,21 +53,25 @@ public sealed class {{ClassName}}Service(
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
       _queryRepository.ExistsAsync(id, cancellationToken);
 
+// <Write>
    public async Task<Result<{{ClassName}}Dto>> CreateAsync(
       {{ClassName}}CreateRequest request,
       CancellationToken cancellationToken = default) =>
-      await ExecuteIfUserOwnsAsync(request.OrganizationId, async ct =>
+      await ExecuteIfUserOwnsAsync(_userContext.OrganizationId, async ct =>
       {
-         var validation = _validator.ValidateCreate(request);
+         var validation = _validator.ValidateCreate(request, _userContext.OrganizationId);
          if (validation.HasError)
          {
             return Result<{{ClassName}}Dto>.Failure(validation.Messages);
          }
 
-         var entity = {{ClassName}}.Create(request.OrganizationId);
+         var entity = {{ClassName}}.Create(_userContext.OrganizationId);
 
          await _unitOfWork.{{ClassPlural}}.AddAsync(entity, ct);
          await _unitOfWork.SaveChangesAsync(ct);
+// <Audit>
+         await Publish{{ClassName}}AuditLogAsync(SharedConst.Logger.Action.Create, entity, ct);
+// </Audit>
 
          return new Result<{{ClassName}}Dto>(
             entity.To{{ClassName}}Dto(),
@@ -69,7 +83,7 @@ public sealed class {{ClassName}}Service(
       {{ClassName}}UpdateRequest request,
       CancellationToken cancellationToken = default)
    {
-      var entity = await _unitOfWork.{{classPlural}}.GetByIdAsync(id, cancellationToken);
+      var entity = await _unitOfWork.{{ClassPlural}}.GetByIdAsync(id, cancellationToken);
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {
@@ -79,8 +93,12 @@ public sealed class {{ClassName}}Service(
             return Result.Failure(validation.Messages);
          }
 
-         _unitOfWork.People.Update(entity);
+         entity!.Update();
+         _unitOfWork.{{ClassPlural}}.Update(entity);
          await _unitOfWork.SaveChangesAsync(ct);
+// <Audit>
+         await Publish{{ClassName}}AuditLogAsync(SharedConst.Logger.Action.Update, entity, ct);
+// </Audit>
 
          return Result.Success(
             {{Prefix}}TranslatedMessagesProvider.Instance.UpdatedSuccess({{Prefix}}Const.Message.Variable.{{ClassName}}));
@@ -89,7 +107,7 @@ public sealed class {{ClassName}}Service(
 
    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      var entity = await _unitOfWork.{{classPlural}}.GetByIdAsync(id, cancellationToken);
+      var entity = await _unitOfWork.{{ClassPlural}}.GetByIdAsync(id, cancellationToken);
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {
@@ -100,9 +118,21 @@ public sealed class {{ClassName}}Service(
 
          await _unitOfWork.{{ClassPlural}}.DeleteAsync(id, ct);
          await _unitOfWork.SaveChangesAsync(ct);
+// <Audit>
+         await Publish{{ClassName}}AuditLogAsync(SharedConst.Logger.Action.Delete, entity, ct);
+// </Audit>
 
          return Result.Success(
             {{Prefix}}TranslatedMessagesProvider.Instance.DeletedSuccess({{Prefix}}Const.Message.Variable.{{ClassName}}));
       }, cancellationToken);
    }
+// <Audit>
+   private Task Publish{{ClassName}}AuditLogAsync(string action, {{ClassName}} entity, CancellationToken cancellationToken) =>
+      _eventLogger.LogAuditAsync(
+         {{Prefix}}Const.System.ModuleName, {{Prefix}}Const.Logger.Feature.{{ClassPlural}}, action,
+         AuditPrivacyLevel.{{Privacy}}, RetentionPolicy.{{Retention}},
+         $"{{ClassName}} {action}", targetId: entity.Id, organizationId: entity.OrganizationId,
+         cancellationToken: cancellationToken);
+// </Audit>
+// </Write>
 }
