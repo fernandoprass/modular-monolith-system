@@ -1,7 +1,7 @@
 # Edit these values before running the script from any directory.
 $DOTNET_VERSION    = "net10.0"
-$FOLDER_NAME       = "05.CRM"
-$MODULE_NAME       = "CRM"
+$FOLDER_NAME       = "10.Contacts"
+$MODULE_NAME       = "Contacts"
 $EXISTING_SLN_NAME = "CoreModularSystem.slnx"
 $DATABASE          = "PostgreSQL" # PostgreSQL, MongoDB or None
 $LOCAL_PORT        = 4058
@@ -73,7 +73,7 @@ function Invoke-Checked([string]$Command, [string[]]$Arguments) {
 # Check every destination before creating even the temporary build.
 if ($MODULE_NAME -cnotmatch '^[A-Z][A-Za-z0-9]*$' -or
     $FOLDER_NAME -cnotmatch ('^\d{2}\.' + [regex]::Escape($MODULE_NAME) + '$')) {
-    throw 'Use an identifier such as CRM or SalesOrder and a matching folder such as 05.CRM.'
+    throw 'Use an identifier such as Contacts or SalesOrder and a matching folder such as 05.Contacts.'
 }
 if ($DOTNET_VERSION -cnotmatch '^net\d+\.\d+$' -or $EXISTING_SLN_NAME -notmatch '^[\w.-]+\.slnx$') {
     throw 'Check the target framework and solution filename.'

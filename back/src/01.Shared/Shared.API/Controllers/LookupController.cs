@@ -36,7 +36,7 @@ public class LookupController(ILookupService service, IUserContext userContext) 
       OkOrNotFound(await service.GetByIdAsync(id, cancellationToken));
 
    [HttpPost]
-   [RequirePermission(SharedPermission.Lookups.Create)]
+   [RequirePermission(SharedPermission.Lookups.Write)]
    public async Task<IActionResult> Create([FromBody] LookupCreateRequest request, CancellationToken cancellationToken = default)
    {
       var result = await service.CreateAsync(request, cancellationToken);
@@ -45,7 +45,7 @@ public class LookupController(ILookupService service, IUserContext userContext) 
    }
 
    [HttpPut("{id:guid}")]
-   [RequirePermission(SharedPermission.Lookups.Update)]
+   [RequirePermission(SharedPermission.Lookups.Write)]
    public async Task<IActionResult> Update(Guid id, [FromBody] LookupUpdateRequest request, CancellationToken cancellationToken = default)
    {
       var result = await service.UpdateAsync(id, request, cancellationToken);
@@ -56,7 +56,7 @@ public class LookupController(ILookupService service, IUserContext userContext) 
    }
 
    [HttpDelete("{id:guid}")]
-   [RequirePermission(SharedPermission.Lookups.Delete)]
+   [RequirePermission(SharedPermission.Lookups.Write)]
    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken = default) =>
       OkOrNotFound(await service.DeleteAsync(id, cancellationToken));
 }

@@ -1,0 +1,18 @@
+meta {
+  name: Health
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{host.contacts}}/api/{{version}}/contacts/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("Module is running", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().module).to.equal("Contacts");
+  });
+}

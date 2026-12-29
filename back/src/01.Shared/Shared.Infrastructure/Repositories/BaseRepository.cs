@@ -45,7 +45,7 @@ public class BaseRepository<T, TId>(DbContext context) : IBaseRepository<T, TId>
 
    public virtual async Task<bool> ExistsAsync(TId id, CancellationToken cancellationToken = default)
    {
-      return await _dbSet.AnyAsync(e => e.Id.Equals(id), cancellationToken);
+      return await _dbSet.AsNoTracking().AnyAsync(e => e.Id.Equals(id), cancellationToken);
    }
 }
 

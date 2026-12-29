@@ -44,9 +44,9 @@ public static partial class SharedConst
          public const string Language = "language";
          public const string Module = "module";
          public const string Name = "name";
+         public const string Number = "number";
          public const string TypeName = "typeName";
          public const string Parameter = "parameter";
-
       }
    }
 

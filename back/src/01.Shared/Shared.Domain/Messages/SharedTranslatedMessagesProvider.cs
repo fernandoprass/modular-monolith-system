@@ -120,6 +120,10 @@ public sealed class SharedTranslatedMessagesProvider : BaseTranslatedMessagesPro
 
    private void AddVariableTranslations()
    {
+      AddVariableTranslation(SharedConst.Message.Variable.Number, LanguageOptions.English, "Number");
+      AddVariableTranslation(SharedConst.Message.Variable.Number, LanguageOptions.Spanish, "Número");
+      AddVariableTranslation(SharedConst.Message.Variable.Number, LanguageOptions.PortugueseBrazil, "Número");
+
       AddVariableTranslation(SharedConst.Message.Variable.Parameter, LanguageOptions.English, "Parameter");
       AddVariableTranslation(SharedConst.Message.Variable.Parameter, LanguageOptions.Spanish, "Parámetro");
       AddVariableTranslation(SharedConst.Message.Variable.Parameter, LanguageOptions.PortugueseBrazil, "Parâmetro");

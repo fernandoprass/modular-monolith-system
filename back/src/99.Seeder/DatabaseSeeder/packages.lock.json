@@ -258,6 +258,13 @@
         "resolved": "0.7.3",
         "contentHash": "U9Ix4l4cl58Kzz1rJzj5hoVTjmbx1qGMwzAcbv1j/d3NzrFaESIurQyg+ow4mivCgkE3S413y+U9k4WdnEIkRA=="
       },
+      "contacts.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Myce.Response": "[1.5.4, )",
+          "Shared.Domain": "[0.0.1, )"
+        }
+      },
       "courier.application": {
         "type": "Project",
         "dependencies": {
@@ -325,7 +332,6 @@
       "sentinel.domain": {
         "type": "Project",
         "dependencies": {
-          "Shared.Application": "[1.0.0, )",
           "Shared.Domain": "[0.0.1, )"
         }
       },

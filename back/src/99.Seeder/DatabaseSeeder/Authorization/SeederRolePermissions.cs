@@ -1,10 +1,7 @@
-using Courier.Domain;
+using DatabaseSeeder.Authorization.Permissions;
 using DatabaseSeeder.Interfaces;
-using IAM.Domain;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Repositories;
-using Sentinel.Domain;
-using Shared.Domain;
 
 namespace DatabaseSeeder.Authorization;
 
@@ -52,12 +49,12 @@ public class SeederRolePermissions(
    private static List<string> SystemAdminPermissions()
    {
       Console.WriteLine("Adding System Admin permissions...");
-      var sysAdminPermissions = GetIamSystemAdminPermissions();
-      sysAdminPermissions.AddRange(GetSentinelSystemAdminPermissions());
-      sysAdminPermissions.AddRange(GetCourierSystemAdminPermissions());
-      sysAdminPermissions.AddRange(GetSharedAdminPermissions());
+      var sysAdminPermissions = SharedRolePermissions.GetSystemAdminPermissions();
 
-      sysAdminPermissions.Add(SharedPermission.Parameters.Write);
+      sysAdminPermissions.AddRange(SentinelRolePermissions.GetSystemAdminPermissions());
+      sysAdminPermissions.AddRange(CourierRolePermissions.GetSystemAdminPermissions());
+      sysAdminPermissions.AddRange(IamRolePermissions.GetSystemAdminPermissions());
+      sysAdminPermissions.AddRange(ContactsRolePermissions.GetSystemAdminPermissions());
 
       return sysAdminPermissions.Distinct().ToList();
    }
@@ -65,10 +62,12 @@ public class SeederRolePermissions(
    private static List<string> OrganizationAdminPermissions()
    {
       Console.WriteLine("Adding Organization Admin permissions...");
-      var orgAdminPermissions = GetIamOrganizationAdminPermissions();
-      orgAdminPermissions.AddRange(GetSentinelOrganizationAdminPermissions());
-      orgAdminPermissions.AddRange(GetCourierOrganizationAdminPermissions());
-      orgAdminPermissions.AddRange(GetSharedAdminPermissions());
+      var orgAdminPermissions = SharedRolePermissions.GetOrganizationAdminPermissions();
+
+      orgAdminPermissions.AddRange(SentinelRolePermissions.GetOrganizationAdminPermissions());
+      orgAdminPermissions.AddRange(CourierRolePermissions.GetOrganizationAdminPermissions());
+      orgAdminPermissions.AddRange(IamRolePermissions.GetOrganizationAdminPermissions());
+      orgAdminPermissions.AddRange(ContactsRolePermissions.GetOrganizationAdminPermissions());
 
       return orgAdminPermissions.Distinct().ToList();
    }
@@ -76,140 +75,12 @@ public class SeederRolePermissions(
    private static List<string> UserPermissions()
    { 
       Console.WriteLine("Adding User permissions...");
-      var userPermissions = GetIamUserPermissions().ToList();
-      userPermissions.AddRange(GetSentinelUserPermissions());
-      userPermissions.AddRange(GetCourierUserPermissions());
-      userPermissions.Add(SharedPermission.Lookups.Read);
-      userPermissions.Add(SharedPermission.Parameters.Me);
+      var userPermissions = SharedRolePermissions.GetUserPermissions().ToList();
+      userPermissions.AddRange(SentinelRolePermissions.GetUserPermissions());
+      userPermissions.AddRange(CourierRolePermissions.GetUserPermissions());
+      userPermissions.AddRange(IamRolePermissions.GetUserPermissions());
+      userPermissions.AddRange(ContactsRolePermissions.GetUserPermissions());
 
       return userPermissions.Distinct().ToList();
    }
-
-   private static List<string> GetSharedAdminPermissions() =>
-      [SharedPermission.Lookups.Read, SharedPermission.Lookups.Create, SharedPermission.Lookups.Update, SharedPermission.Lookups.Delete,
-       SharedPermission.Parameters.Read, SharedPermission.Parameters.Override, SharedPermission.Parameters.Me,
-       SharedPermission.Parameters.MyOrganization];
-
-   #region Sentinel Permissions
-   private static List<string> GetSentinelSystemAdminPermissions()
-   {
-      var sentinelSytemAdminPermissions = new List<string>
-      {
-         SentinelPermission.AuditLogs.Read,
-         SentinelPermission.SystemLogs.Read
-      };
-
-      sentinelSytemAdminPermissions.AddRange(GetSentinelOrganizationAdminPermissions());
-
-      return sentinelSytemAdminPermissions;
-   }
-
-   private static List<string> GetSentinelOrganizationAdminPermissions()
-   {
-      List<string> sentinelOrgPermissions = [ ];
-
-      sentinelOrgPermissions.AddRange(GetSentinelUserPermissions());
-
-      return sentinelOrgPermissions;
-   }
-
-   private static List<string> GetSentinelUserPermissions()
-   {
-      return [];
-   }
-   #endregion
-
-   #region Iam Permissions
-   private static List<string> GetIamSystemAdminPermissions()
-   {
-      List<string> sysAdminPermissions = [
-         IamPermission.Organizations.Read,
-         IamPermission.Organizations.Write,
-
-         IamPermission.Permissions.Write,
-
-         IamPermission.Users.UpdateSupportUser,
-      ];
-
-      sysAdminPermissions.AddRange(GetIamOrganizationAdminPermissions());
-      sysAdminPermissions.AddRange(GetIamUserPermissions());
-
-      return sysAdminPermissions;
-   }
-
-   private static List<string> GetIamOrganizationAdminPermissions()
-   {
-      List<string> organizationPermissions =
-      [
-         IamPermission.OrganizationProfile.Read,
-         IamPermission.OrganizationProfile.Write,
-         IamPermission.OrganizationProfile.Delete,
-
-         IamPermission.Roles.Read,
-         IamPermission.Roles.Write,
-         IamPermission.Roles.Assign,
-
-         IamPermission.Permissions.Read,
-         IamPermission.Permissions.Assign,
-
-         IamPermission.Users.Read,
-         IamPermission.Users.Write,
-         IamPermission.Users.UpdateOrganizationAdmin
-      ];
-
-      organizationPermissions.AddRange(GetIamUserPermissions());
-
-      return organizationPermissions;
-   }
-
-   private static IEnumerable<string> GetIamUserPermissions()
-   {
-      return
-      [
-         IamPermission.UserProfile.Read,
-         IamPermission.UserProfile.Write,
-         IamPermission.UserProfile.Delete,
-         IamPermission.UserProfile.ViewAccess,
-      ];
-   }
-   #endregion
-
-   #region Courier Permissions
-   private static List<string> GetCourierSystemAdminPermissions()
-   {
-      var courierSystemAdminPermissions = new List<string>
-      {
-         CourierPermission.Emails.Read,
-         CourierPermission.Emails.Write,
-         CourierPermission.Notifications.Read,
-         CourierPermission.Notifications.Write,
-         CourierPermission.Templates.Read,
-         CourierPermission.Templates.Write,
-         CourierPermission.UserPreferences.Read,
-         CourierPermission.UserPreferences.Write
-      };
-
-      courierSystemAdminPermissions.AddRange(GetCourierOrganizationAdminPermissions());
-
-      return courierSystemAdminPermissions;
-   }
-
-   private static List<string> GetCourierOrganizationAdminPermissions()
-   {
-      List<string> courierOrgPermissions =[];
-
-      courierOrgPermissions.AddRange(GetCourierUserPermissions());
-
-      return courierOrgPermissions;
-   }
-
-   private static List<string> GetCourierUserPermissions()
-   {
-      return
-      [
-         CourierPermission.UserPreferences.Read,
-         CourierPermission.UserPreferences.Write
-      ];
-   }
-   #endregion
 }
