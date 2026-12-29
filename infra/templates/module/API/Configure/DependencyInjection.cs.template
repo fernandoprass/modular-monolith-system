@@ -1,0 +1,33 @@
+namespace {{Module}}.API.Configure;
+
+public static class DependencyInjection
+{
+   public static void Configure(WebApplicationBuilder builder)
+   {
+      RegisterOrchestrators(builder);
+      RegisterServices(builder);
+      RegisterRepositories(builder);
+      RegisterValidators(builder);
+      RegisterUserContext(builder);
+   }
+
+   private static void RegisterOrchestrators(WebApplicationBuilder builder)
+   {
+   }
+
+   private static void RegisterServices(WebApplicationBuilder builder)
+   {
+   }
+
+   private static void RegisterRepositories(WebApplicationBuilder builder)
+   {
+   }
+
+   private static void RegisterValidators(WebApplicationBuilder builder)
+   {
+   }
+
+   private static void RegisterUserContext(WebApplicationBuilder builder)
+   {
+   }
+}

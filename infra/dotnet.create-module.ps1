@@ -118,6 +118,7 @@ foreach ($port in $ports) {
 }
 
 $values = @{
+    HealthEndpoint = "app.MapGet(`"api/v{version:apiVersion}/$slug/health`", () => Results.Ok(new { Status = `"Ok`", Module = $MODULE_NAME.Domain.$($prefix)Const.System.ModuleName }));"
     Module = $MODULE_NAME; Folder = $FOLDER_NAME; Prefix = $prefix; Slug = $slug
     Upper = $MODULE_NAME.ToUpperInvariant(); Framework = $DOTNET_VERSION
     LocalPort = $LOCAL_PORT; DockerPort = $DOCKER_PORT
@@ -244,11 +245,33 @@ foreach ($file in 'Const','Param','Permission','Messages/TranslatedMessagesProvi
 }
 Add-OutputFile "$source/$MODULE_NAME.Infrastructure/$($prefix)DependencyInjection.cs" (Expand-ModuleTemplate 'Infrastructure/DependencyInjection.cs')
 Add-OutputFile "$api/Configure/$($prefix)Module.cs" (Expand-ModuleTemplate 'API/Configure/Module.cs')
-Add-OutputFile "$api/Controllers/$($prefix)HealthController.cs" (Expand-ModuleTemplate 'API/Controllers/HealthController.cs')
+Add-OutputFile "$api/Configure/DependencyInjection.cs" (Expand-ModuleTemplate 'API/Configure/DependencyInjection.cs')
 foreach ($file in 'Program.cs','appsettings.json','Properties/launchSettings.json') {
     Add-OutputFile "$api/$file" (Expand-ModuleTemplate "API/$file")
 }
 Add-OutputFile "$bruno/Health.bru" (Expand-ModuleTemplate 'Health.bru')
+
+$seeder = 'back/src/99.Seeder/DatabaseSeeder'
+$seederLock = "$seeder/packages.lock.json"
+$originals[$seederLock] = Read-InputFile $seederLock
+foreach ($kind in 'Permissions','RolePermissions') {
+    Add-OutputFile "$seeder/Authorization/Permissions/$prefix$kind.cs" (Expand-ModuleTemplate "Seeder/$kind.cs")
+}
+Edit-Integration "$seeder/DatabaseSeeder.csproj" '(?m)^ +<ProjectReference [^\r\n]*Shared\.Infrastructure\.csproj[^\r\n]*' {
+    param($match)
+    "$match`n    <ProjectReference Include=`"..\..\$FOLDER_NAME\$MODULE_NAME.Domain\$MODULE_NAME.Domain.csproj`" />"
+}
+Edit-Integration "$seeder/Authorization/SeederPermissions.cs" '(?m)^ +List<PermissionDefinition> permissionsToAdd = SharedPermissions\.Get\(\);' {
+    param($match) "$match`n      permissionsToAdd.AddRange($($prefix)Permissions.Get());"
+}
+foreach ($role in 'SystemAdmin','OrganizationAdmin','User') {
+    $pattern = "(?m)^ +var (\w+) = SharedRolePermissions\.Get$($role)Permissions\(\)(?:\.ToList\(\))?;"
+    Edit-Integration "$seeder/Authorization/SeederRolePermissions.cs" $pattern {
+        param($match)
+        $list = [regex]::Match($match, $pattern).Groups[1].Value
+        "$match`n      $list.AddRange($($prefix)RolePermissions.Get$($role)Permissions());"
+    }
+}
 
 $solutionFolders = @"
   <Folder Name="/src/$FOLDER_NAME/">
@@ -267,29 +290,30 @@ $notes = @()
 if ($INCLUDE_CORE) {
     $hosts['local-core'] = 'https://localhost:4050'
     if ($INCLUDE_DOCKER) { $hosts['docker-core'] = 'http://localhost:5050' }
-    $notes += "Core exposes the same controller at /api/v1/$slug/health."
+    $notes += "Core exposes the same endpoint at /api/v1/$slug/health."
     $reference = "    <ProjectReference Include=`"../../$FOLDER_NAME/$MODULE_NAME.API/$MODULE_NAME.API.csproj`" AdditionalProperties=`"IsCoreHostPublish=true`" />"
     Edit-Integration "$core/Core.API.csproj" '(?m)^ +<ProjectReference [^\r\n]*Shared\.API\.csproj[^\r\n]*' { param($match) "$match`n$reference" }
     Edit-Integration "$core/Program.cs" '(?m)^ +\.AddApplicationPart\(typeof\(Shared\.API\.' {
         param($match) "   .AddApplicationPart(typeof($MODULE_NAME.API.Configure.$($prefix)Module).Assembly)`n$match"
     }
     Edit-Integration "$core/Program.cs" '(?m)^builder\.Services\.AddSharedApiVersioning\(\);' {
-        param($match) "$MODULE_NAME.API.Configure.$($prefix)Module.Add$($prefix)Module(builder.Services, builder.Configuration);`n`n$match"
+        param($match) "$MODULE_NAME.API.Configure.$($prefix)Module.Add$($prefix)Module(builder.Services, builder.Configuration);`n$MODULE_NAME.API.Configure.DependencyInjection.Configure(builder);`n`n$match"
     }
-    $controllerTests = 'back/tests/unit/00.Core/Core.API.Tests/ControllerApplicationPartTests.cs'
+    Edit-Integration "$core/Program.cs" '(?m)^app\.MapControllers\(\);' {
+        param($match) "$match`n$($values.HealthEndpoint)"
+    }
     $hostTests = 'back/tests/e2e/Core.API.EndToEnd.Tests/CrossModule/ApiHostCharacterizationTests.cs'
-    Edit-Integration $hostTests '(?m)^ +\[InlineData\("Core", "Core,[^"]+' {
-        param($match) "$match,$MODULE_NAME"
-    }
-    $controller = "typeof($MODULE_NAME.API.Controllers.$($prefix)HealthController)"
-    Edit-Integration $controllerTests '(?m)^ +\.AddApplicationPart\(typeof\(LookupController\)\.Assembly\);' {
-        param($match) "         .AddApplicationPart($controller.Assembly)`n$match"
-    }
-    Edit-Integration $controllerTests '(?m)^ +controllerTypes\.Should\(\)\.OnlyContain' {
-        param($match) "      controllerTypes.Should().Contain($controller);`n$match"
-    }
-    Edit-Integration $controllerTests '(?m)^ +\[InlineData\(typeof\(LookupController\)\)\]' {
-        param($match) "   [InlineData($controller)]`n$match"
+    Edit-Integration $hostTests '(?m)^ +if \(host != "Shared"\)' {
+        param($match)
+        @"
+         if (host == "Core")
+         {
+            using var health = await client.GetAsync("/api/v1/$slug/health", ct);
+            Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+         }
+
+$match
+"@
     }
     if ($INCLUDE_DOCKER -and $DATABASE -eq 'MongoDB') {
         Edit-Integration 'infra/docker-compose.core.yaml' '(?m)^ +ConnectionStrings__SharedDb:[^\r\n]+' { param($match) "$match`n$($values.DockerDb)" }
@@ -317,6 +341,7 @@ Add-OutputFile "$source/readme.md" (Expand-ModuleTemplate 'readme.md')
 Write-Host "Module $MODULE_NAME ($DATABASE) in $FOLDER_NAME"
 $plan.Keys | ForEach-Object { Write-Host "  $_" }
 Write-Host "  $api/packages.lock.json"
+Write-Host "  $seederLock"
 if ($INCLUDE_CORE) { Write-Host "  $core/packages.lock.json" }
 if ($WHAT_IF) { Write-Host 'Preview only. No files written.'; return }
 
@@ -367,6 +392,7 @@ try {
     try {
         Write-Host 'Restoring packages and checking application locks...'
         Invoke-Checked dotnet @('restore', "$api/$MODULE_NAME.API.csproj", '--verbosity', 'quiet')
+        Invoke-Checked dotnet @('restore', "$seeder/DatabaseSeeder.csproj", '--force-evaluate', '--verbosity', 'quiet')
         if ($INCLUDE_CORE) {
             Invoke-Checked dotnet @('restore', "$core/Core.API.csproj", '--force-evaluate', '--verbosity', 'quiet')
         }
@@ -393,6 +419,7 @@ try {
     } finally { Pop-Location }
 
     Add-OutputFile "$api/packages.lock.json" ([IO.File]::ReadAllText((Join-Path $stage "$api/packages.lock.json")))
+    Add-OutputFile $seederLock ([IO.File]::ReadAllText((Join-Path $stage $seederLock)))
     if ($INCLUDE_CORE) { Add-OutputFile $coreLock ([IO.File]::ReadAllText((Join-Path $stage $coreLock))) }
 
     # Refuse to overwrite edits made while the build was running.

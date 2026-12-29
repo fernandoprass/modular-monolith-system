@@ -1,0 +1,8 @@
+namespace DatabaseSeeder.Authorization.Permissions;
+
+internal static class {{Prefix}}Permissions
+{
+   internal static List<PermissionDefinition> Get() =>
+   [
+   ];
+}

@@ -13,6 +13,7 @@ $root         = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $templateRoot = Join-Path $PSScriptRoot 'templates/service'
 $utf8         = [Text.UTF8Encoding]::new($false)
 $plan         = [ordered]@{}
+$originals    = @{}
 
 # Validate inputs
 if ($PROJECT_NAME -notmatch '^\d{2}\.[A-Za-z0-9]+$') {
@@ -137,6 +138,54 @@ if ($createController) {
     Add-ServiceFile "$brunoBase/exists.bru" 'Bruno/exists.bru'
 }
 
+# Only edit modules that use the API registration convention.
+$diPath = "$baseSource/$moduleName.API/Configure/DependencyInjection.cs"
+$diFile = Join-Path $root $diPath
+$automaticDi = Test-Path -LiteralPath $diFile -PathType Leaf
+if ($automaticDi) {
+    $di = [IO.File]::ReadAllText($diFile)
+    $originals[$diPath] = $di
+    $newline = if ($di.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $registrations = [ordered]@{
+        Service = @('Services','Application.Contracts','Application.Services')
+        Validator = @('Validators','Application.Contracts','Application.Validators')
+        QueryRepository = @('Repositories','Domain.QueryRepositories','Infrastructure.QueryRepositories')
+    }
+    if ($createRepository) {
+        $registrations.Repository = @('Repositories','Domain.Repositories','Infrastructure.Repositories')
+    }
+    foreach ($suffix in $registrations.Keys) {
+        $group, $contract, $implementation = $registrations[$suffix]
+        $type = "$CLASS_NAME$suffix"
+        if ($di -cmatch "\bAdd(?:Scoped|Singleton|Transient)\s*<\s*(?:[\w.]+\.)?I$type\s*[,>]") {
+            throw "I$type is already registered in $diPath."
+        }
+        foreach ($namespace in $contract, $implementation) {
+            $import = "using $moduleName.$namespace;"
+            if (!$di.Contains($import)) { $di = "$import$newline$di" }
+        }
+        $methods = [regex]::Matches($di, "private\s+static\s+void\s+Register$group\(\s*WebApplicationBuilder\s+builder\s*\)\s*\{")
+        if ($methods.Count -ne 1) { throw "Expected one Register$group method in $diPath." }
+        $di = $di.Insert($methods[0].Index + $methods[0].Length, "$newline      builder.Services.AddScoped<I$type, $type>();")
+    }
+    $plan[$diPath] = $di
+}
+
+# Core's host test lists only modules that expose MVC actions.
+if ($createController) {
+    $core = [IO.File]::ReadAllText((Join-Path $root 'back/src/00.Core/Core.API/Program.cs'))
+    if ($core.Contains("typeof($moduleName.API.Configure.$($prefix)Module).Assembly")) {
+        $hostPath = 'back/tests/e2e/Core.API.EndToEnd.Tests/CrossModule/ApiHostCharacterizationTests.cs'
+        $tests = [IO.File]::ReadAllText((Join-Path $root $hostPath))
+        $modules = [regex]::Match($tests, '\[InlineData\("Core", "(Core,[^"]+)"').Groups[1]
+        if (!$modules.Success) { throw "Missing Core controller list in $hostPath." }
+        if ($moduleName -notin $modules.Value.Split(',')) {
+            $originals[$hostPath] = $tests
+            $plan[$hostPath] = $tests.Insert($modules.Index + $modules.Length, ",$moduleName")
+        }
+    }
+}
+
 Write-Host "Service scaffold for $moduleName.$CLASS_NAME ($classPlural) in $baseSource (Controller=$controllerFlag, Repository=$repositoryFlag)"
 foreach ($path in $plan.Keys) { Write-Host "  $path" }
 
@@ -145,6 +194,11 @@ if ($WHAT_IF) {
     return
 }
 
+foreach ($path in $originals.Keys) {
+    if ([IO.File]::ReadAllText((Join-Path $root $path)) -cne $originals[$path]) {
+        throw "File changed during generation: $path"
+    }
+}
 foreach ($entry in $plan.GetEnumerator()) {
     $fullPath = Join-Path $root $entry.Key
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($fullPath)) | Out-Null
@@ -152,8 +206,8 @@ foreach ($entry in $plan.GetEnumerator()) {
 }
 
 Write-Host ""
-Write-Host "Created $($plan.Count) files. Manual steps remaining:"
-Write-Host "  1. Register I${CLASS_NAME}QueryRepository, I${CLASS_NAME}Validator, and I${CLASS_NAME}Service in DI."
+Write-Host "Created $($plan.Count - $originals.Count) files and updated $($originals.Count). Manual steps remaining:"
+if (!$automaticDi) { Write-Host "  Register the generated services, validators and repositories in DI." }
 if ($createRepository) {
     Write-Host "  2. Expose I${CLASS_NAME}Repository on I${Prefix}UnitOfWork and ${Prefix}UnitOfWork."
 }

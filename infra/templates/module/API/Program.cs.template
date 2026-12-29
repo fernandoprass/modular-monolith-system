@@ -15,6 +15,7 @@ builder.Services.AddSharedInfrastructure(builder.Configuration,
    builder.Configuration.GetConnectionString(SharedConst.Database.ConnectionString) ?? string.Empty);
 builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
 builder.Services.Add{{Prefix}}Module(builder.Configuration);
+DependencyInjection.Configure(builder);
 builder.Services.AddSharedApiVersioning();
 builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);
 
@@ -30,6 +31,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+{{HealthEndpoint}}
 app.Run();
 
 public partial class Program { }
