@@ -11,7 +11,7 @@ public class {{ClassName}} : EntityAudited
    public static {{ClassName}} Create(Guid organizationId) =>
       new()
       {
-         Id = Guid.NewGuid(),
+         Id = Guid.CreateVersion7(),
          OrganizationId = organizationId
       };
 
