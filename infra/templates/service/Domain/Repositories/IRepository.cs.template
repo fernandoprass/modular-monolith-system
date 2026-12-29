@@ -1,11 +1,8 @@
+using Shared.Domain.Interfaces;
 using {{Module}}.Domain.Entities;
 
 namespace {{Module}}.Domain.Repositories;
 
-public interface I{{ClassName}}Repository
+public interface I{{ClassName}}Repository : IBaseRepository<{{ClassName}}, Guid>
 {
-   Task<{{ClassName}}?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
-   Task AddAsync({{ClassName}} entity, CancellationToken cancellationToken = default);
-   void Update({{ClassName}} entity);
-   Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

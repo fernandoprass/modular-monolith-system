@@ -1,0 +1,20 @@
+meta {
+  name: list
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{host.{{Slug}}}}/api/{{version}}/{{Slug}}/{{ClassPluralLower}}?pageNumber=1&pageSize=25
+  body: none
+  auth: bearer
+}
+
+params:query {
+  pageNumber: 1
+  pageSize: 25
+}
+
+auth:bearer {
+  token: {{token}}
+}

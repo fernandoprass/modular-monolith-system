@@ -1,0 +1,14 @@
+using {{Module}}.Domain.Entities;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Shared.Infrastructure.Configurations;
+
+namespace {{Module}}.Infrastructure.Configurations;
+
+public sealed class {{ClassName}}Configuration : BaseAuditedConfiguration<{{ClassName}}>
+{
+   public override void Configure(EntityTypeBuilder<{{ClassName}}> builder)
+   {
+      base.Configure(builder);
+      builder.Property(item => item.OrganizationId).IsRequired();
+   }
+}

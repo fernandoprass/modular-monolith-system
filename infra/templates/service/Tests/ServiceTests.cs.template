@@ -1,5 +1,12 @@
 using FluentAssertions;
-using {{Module}}.Application.Contracts;
+using {{Module}}.Domain.DTOs.Responses;
+// <Write>
+using {{Module}}.Application.Validators;
+using {{Module}}.Domain;
+using {{Module}}.Domain.Entities;
+using Shared.Domain;
+using Shared.Domain.Enums;
+// </Write>
 using {{Module}}.Application.Services;
 using {{Module}}.Domain.DTOs.Requests;
 using {{Module}}.Domain.Interfaces;
@@ -11,14 +18,19 @@ namespace {{Module}}.Application.Tests.Services;
 
 public sealed class {{ClassName}}ServiceTests
 {
+// <Write>
    private readonly I{{Prefix}}UnitOfWork _unitOfWork = Substitute.For<I{{Prefix}}UnitOfWork>();
+// </Write>
    private readonly I{{ClassName}}QueryRepository _queryRepository = Substitute.For<I{{ClassName}}QueryRepository>();
-   private readonly I{{ClassName}}Validator _validator = Substitute.For<I{{ClassName}}Validator>();
    private readonly IUserContext _userContext = Substitute.For<IUserContext>();
    private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
 
    private {{ClassName}}Service CreateSut() =>
-      new(_unitOfWork, _queryRepository, _validator, _userContext, _eventLogger);
+      new(
+// <Write>
+         _unitOfWork, new {{ClassName}}Validator(),
+// </Write>
+         _queryRepository, _userContext, _eventLogger);
 
    [Fact]
    public async Task ExistsAsync_DelegatesToQueryRepository()
@@ -45,4 +57,80 @@ public sealed class {{ClassName}}ServiceTests
 
       await _queryRepository.Received(1).GetAsync(request, ct);
    }
+
+   [Fact]
+   public async Task GetByIdAsync_HidesAnotherOrganizationsRecord()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var id = Guid.NewGuid();
+      _userContext.OrganizationId.Returns(Guid.NewGuid());
+      _queryRepository.GetByIdAsync(id, ct).Returns(new {{ClassName}}Dto(id, Guid.NewGuid()));
+
+      var result = await CreateSut().GetByIdAsync(id, ct);
+
+      result.Should().BeNull();
+   }
+// <Write>
+   [Theory]
+   [InlineData(SharedConst.Logger.Action.Create)]
+   [InlineData(SharedConst.Logger.Action.Update)]
+   [InlineData(SharedConst.Logger.Action.Delete)]
+   public async Task WriteAsync_CommitsOwnedRecord(string action)
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var organizationId = Guid.NewGuid();
+      _userContext.OrganizationId.Returns(organizationId);
+      var entity = {{ClassName}}.Create(organizationId);
+      var repository = _unitOfWork.{{ClassPlural}};
+      repository.GetByIdAsync(entity.Id, ct).Returns(entity);
+      var sut = CreateSut();
+      Guid targetId = entity.Id;
+
+      switch (action)
+      {
+         case SharedConst.Logger.Action.Create:
+            var created = await sut.CreateAsync(new(), ct);
+            created.IsSuccess.Should().BeTrue();
+            created.Data!.OrganizationId.Should().Be(organizationId);
+            targetId = created.Data.Id;
+            await repository.Received(1).AddAsync(Arg.Is<{{ClassName}}>(x => x.Id == targetId), ct);
+            break;
+         case SharedConst.Logger.Action.Update:
+            (await sut.UpdateAsync(entity.Id, new(), ct)).IsSuccess.Should().BeTrue();
+            repository.Received(1).Update(entity);
+            break;
+         case SharedConst.Logger.Action.Delete:
+            (await sut.DeleteAsync(entity.Id, ct)).IsSuccess.Should().BeTrue();
+            await repository.Received(1).DeleteAsync(entity.Id, ct);
+            break;
+      }
+
+      await _unitOfWork.Received(1).SaveChangesAsync(ct);
+// <Audit>
+      Received.InOrder(() =>
+      {
+         _unitOfWork.SaveChangesAsync(ct);
+         _eventLogger.LogAuditAsync(
+            {{Prefix}}Const.System.ModuleName, {{Prefix}}Const.Logger.Feature.{{ClassPlural}}, action,
+            AuditPrivacyLevel.{{Privacy}}, RetentionPolicy.{{Retention}}, Arg.Any<string>(),
+            targetId, organizationId: organizationId, cancellationToken: ct);
+      });
+// </Audit>
+   }
+
+   [Fact]
+   public async Task DeleteAsync_DeniesAnotherOrganizationsRecord()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var entity = {{ClassName}}.Create(Guid.NewGuid());
+      _userContext.OrganizationId.Returns(Guid.NewGuid());
+      _unitOfWork.{{ClassPlural}}.GetByIdAsync(entity.Id, ct).Returns(entity);
+
+      var result = await CreateSut().DeleteAsync(entity.Id, ct);
+
+      result.HasError.Should().BeTrue();
+      await _unitOfWork.{{ClassPlural}}.DidNotReceive().DeleteAsync(entity.Id, ct);
+      await _unitOfWork.DidNotReceive().SaveChangesAsync(ct);
+   }
+// </Write>
 }

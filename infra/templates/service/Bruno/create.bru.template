@@ -15,9 +15,7 @@ auth:bearer {
 }
 
 body:json {
-  {
-    "organizationId": "{{organizationId}}"
-  }
+  {}
 }
 
 script:post-response {

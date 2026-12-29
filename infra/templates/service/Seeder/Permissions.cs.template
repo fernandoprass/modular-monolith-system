@@ -1,0 +1,4 @@
+         new({{Module}}.Domain.{{Prefix}}Permission.{{ClassPlural}}.Read, "Read {{ClassPlural}}", "Allows reading {{ClassPluralLower}}."),
+// <Write>
+         new({{Module}}.Domain.{{Prefix}}Permission.{{ClassPlural}}.Write, "Edit {{ClassPlural}}", "Allows creating, updating, and deleting {{ClassPluralLower}}."),
+// </Write>

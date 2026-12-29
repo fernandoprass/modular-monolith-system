@@ -10,10 +10,10 @@ namespace {{Module}}.Application.Validators;
 
 public sealed class {{ClassName}}Validator : I{{ClassName}}Validator
 {
-   public Result ValidateCreate({{ClassName}}CreateRequest request)
+   public Result ValidateCreate({{ClassName}}CreateRequest request, Guid organizationId)
    {
       var validator = new FluentValidator<{{ClassName}}CreateRequest>()
-         .RuleFor(x => x.OrganizationId).IsRequired();
+         .RuleForValue(organizationId).IsRequired().IsNotEqualTo(Guid.Empty);
 
       return validator.Validate(request)
          ? Result.Success()

@@ -3,6 +3,7 @@ using {{Module}}.Domain.DTOs.Responses;
 using {{Module}}.Domain.Mappers;
 using {{Module}}.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
+using Shared.Application.Contracts;
 using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
 
@@ -14,7 +15,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext, 
    private readonly IUserContext _userContext = userContext;
 
    public async Task<{{ClassName}}Dto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-      await _dbContext.{{ClassPluralLower}}
+      await _dbContext.{{ClassPlural}}
          .AsNoTracking()
          .Where(x => x.Id == id)
          .Select(x => x.To{{ClassName}}Dto())
@@ -24,7 +25,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext, 
       {{ClassName}}SearchRequest request,
       CancellationToken cancellationToken = default)
    {
-      var query = _dbContext.{{ClassPluralLower}}.AsNoTracking();
+      var query = _dbContext.{{ClassPlural}}.AsNoTracking();
 
       query = query.Where(x => x.OrganizationId == _userContext.OrganizationId);
 
@@ -45,7 +46,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext, 
    }
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-      _dbContext.{{ClassPluralLower}}
+      _dbContext.{{ClassPlural}}
          .AsNoTracking()
          .AnyAsync(x => x.Id == id && 
                    x.OrganizationId == _userContext.OrganizationId, cancellationToken);

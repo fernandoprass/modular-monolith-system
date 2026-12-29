@@ -14,9 +14,9 @@ public sealed class {{ClassName}}ValidatorTests
    public void ValidateCreate_ChecksOrganizationId(bool hasOrganizationId, bool expectedSuccess)
    {
       var orgId = hasOrganizationId ? Guid.NewGuid() : Guid.Empty;
-      var request = new {{ClassName}}CreateRequest(orgId);
+      var request = new {{ClassName}}CreateRequest();
 
-      var result = _validator.ValidateCreate(request);
+      var result = _validator.ValidateCreate(request, orgId);
 
       result.IsSuccess.Should().Be(expectedSuccess);
    }

@@ -1,0 +1,8 @@
+   public static class {{ClassPlural}}
+   {
+      private const string Resource = "{{ClassPluralLower}}";
+      public const string Read = $"{{{Prefix}}Const.System.Route}.{Resource}.read";
+// <Write>
+      public const string Write = $"{{{Prefix}}Const.System.Route}.{Resource}.write";
+// </Write>
+   }
