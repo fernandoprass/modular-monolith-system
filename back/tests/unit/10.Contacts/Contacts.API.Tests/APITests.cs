@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Contacts.API.Controllers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
@@ -25,8 +24,8 @@ public class HealthTests
 {
    private readonly string _secret = Guid.NewGuid().ToString("N");
 
-   private WebApplicationFactory<ContactsHealthController> CreateHost() =>
-      new WebApplicationFactory<ContactsHealthController>()
+   private WebApplicationFactory<Program> CreateHost() =>
+      new WebApplicationFactory<Program>()
          .WithWebHostBuilder(builder =>
          {
             builder.UseSetting("Jwt:Secret", _secret);

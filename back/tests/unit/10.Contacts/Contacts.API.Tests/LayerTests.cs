@@ -12,6 +12,6 @@ public class LayerTests
       var references = project.Descendants("ProjectReference")
          .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value.Replace('\\', '/')));
 
-      references.Should().BeEquivalentTo(new[] { "Contacts.Domain", "Contacts.Application", "Contacts.Infrastructure", "Shared.Domain", "Shared.Application", "Shared.Infrastructure" });
+      references.Should().BeEquivalentTo(new[] { "Contacts.Application", "Contacts.Infrastructure", "Shared.Domain", "Shared.Application", "Shared.Infrastructure" });
    }
 }

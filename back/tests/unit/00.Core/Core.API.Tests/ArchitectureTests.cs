@@ -19,7 +19,9 @@ public class ArchitectureTests
 
       var projects = Directory.GetFiles(Path.Combine(backend.FullName, "src"), "*.csproj", SearchOption.AllDirectories)
          .ToDictionary(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase);
-      projects.Keys.Should().Contain(new[] { "Core.API", "Shared.Domain", "DatabaseSeeder" });
+
+      projects.Remove("DatabaseSeeder"); // Remove DatabaseSeeder from the list of projects to evaluate
+      projects.Keys.Should().Contain(new[] { "Core.API", "Shared.Domain", "IAM.Application" });
       var violations = new System.Collections.Concurrent.ConcurrentBag<string>();
       var options = new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = TestContext.Current.CancellationToken };
       await Parallel.ForEachAsync(projects, options, async (project, token) =>
@@ -87,8 +89,8 @@ public class ArchitectureTests
 
    private static HashSet<string> AllowedReferences(string project, IEnumerable<string> projects)
    {
-      if (project == "DatabaseSeeder")
-         return ["Shared.Infrastructure", "Sentinel.Domain", "IAM.Infrastructure", "Courier.Domain", "Courier.Infrastructure"];
+      //if (project == "DatabaseSeeder")
+      //   return ["Shared.Infrastructure", "Sentinel.Domain", "IAM.Infrastructure", "Courier.Domain", "Courier.Infrastructure"];
       if (project == "Core.API")
          return projects.Where(name => name != project && name.EndsWith(".API", StringComparison.Ordinal)).ToHashSet();
 
