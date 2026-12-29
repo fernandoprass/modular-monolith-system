@@ -30,6 +30,9 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+app.MapGet("api/v{version:apiVersion}/crm/health", () => Results.Ok(new { Status = "Ok", Module = CrmConst.System.ModuleName }));
+
 app.Run();
 
 public partial class Program { }

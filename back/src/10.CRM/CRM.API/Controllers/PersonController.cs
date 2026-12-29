@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Shared.Application.Contracts;
 using Shared.Infrastructure.Authorization;
 using Shared.Infrastructure.Controllers;
+using CRM.Domain;
 
 namespace CRM.API.Controllers;
 
@@ -20,23 +21,23 @@ public sealed class PersonController(
    private readonly IPersonService _service = service;
 
    [HttpGet("{id:guid}")]
-   [RequirePermission("TODO:ReadPermission")]
+   [RequirePermission(CrmPermission.People.Read)]
    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>
       OkOrNotFound(await _service.GetByIdAsync(id, cancellationToken));
 
    [HttpGet]
-   [RequirePermission("TODO:ReadPermission")]
+   [RequirePermission(CrmPermission.People.Read)]
    public async Task<IActionResult> Get([FromQuery] PersonSearchRequest request,
       CancellationToken cancellationToken) =>
       Ok(await _service.GetAsync(request, cancellationToken));
 
    [HttpGet("{id:guid}/exists")]
-   [RequirePermission("TODO:ReadPermission")]
+   [RequirePermission(CrmPermission.People.Read)]
    public async Task<IActionResult> Exists(Guid id, CancellationToken cancellationToken) =>
       Ok(await _service.ExistsAsync(id, cancellationToken));
 
    [HttpPost]
-   [RequirePermission("TODO:WritePermission")]
+   [RequirePermission(CrmPermission.People.Write)]
    public async Task<IActionResult> Create([FromBody] PersonCreateRequest request, CancellationToken cancellationToken)
    {
       var result = await _service.CreateAsync(request, cancellationToken);
@@ -44,7 +45,7 @@ public sealed class PersonController(
    }
 
    [HttpPut("{id:guid}")]
-   [RequirePermission("TODO:WritePermission")]
+   [RequirePermission(CrmPermission.People.Write)]
    public async Task<IActionResult> Update(
       Guid id,
       [FromBody] PersonUpdateRequest request,
@@ -52,7 +53,7 @@ public sealed class PersonController(
       OkOrNotFound(await _service.UpdateAsync(id, request, cancellationToken));
 
    [HttpDelete("{id:guid}")]
-   [RequirePermission("TODO:WritePermission")]
+   [RequirePermission(CrmPermission.People.Write)]
    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
       OkOrNotFound(await _service.DeleteAsync(id, cancellationToken));
 }

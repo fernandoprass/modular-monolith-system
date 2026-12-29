@@ -33,7 +33,7 @@ public sealed class {{ClassName}}QueryRepository({{Prefix}}DbContext dbContext, 
       var totalCount = await query.LongCountAsync(cancellationToken);
 
       var items = await query
-         .OrderByDescending(x => x.CreatedAt)
+         .OrderBy(x => x.Id)
          .Skip((pageNumber - 1) * pageSize)
          .Take(pageSize)
          .Select(x => x.To{{ClassName}}LiteDto())

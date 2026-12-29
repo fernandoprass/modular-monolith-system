@@ -6,6 +6,6 @@ namespace CRM.Application.Contracts;
 
 public interface IPersonValidator
 {
-   Result ValidateCreate(PersonCreateRequest request);
-   Result ValidateUpdate(Person? entity, PersonUpdateRequest request);
+   Result ValidateCreate(PersonCreateRequest request, bool isDocumentNumberUsed);
+   Result ValidateUpdate(Person? entity, PersonUpdateRequest request, bool isDocumentNumberUsed);
 }

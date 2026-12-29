@@ -5,11 +5,12 @@ namespace CRM.Domain.Entities;
 
 public class Person : EntityAudited
 {
-   public PersonType Type { get; set; }
-   public string Name { get; set; }
+   public required PersonType Type { get; set; }
+   public required string Name { get; set; }
    public string Phone { get; set; }
    public string Email { get; set; }
    public string DocumentNumber { get; set; }
+   public Guid CountryLkpId { get; set; }
    public Guid DocumentTypeId { get; set; }
    public Guid OrganizationId { get; private set; }
 
@@ -22,16 +23,18 @@ public class Person : EntityAudited
       string documentNumber, 
       string phone, 
       string email, 
+      Guid countryLkpId,
       Guid organizationId) =>
       new()
       {
-         Id = Guid.NewGuid(),
+         Id = Guid.CreateVersion7(),
          Type = type,
          Name = name,
          DocumentTypeId = documentType,
          DocumentNumber = documentNumber,
          Phone = phone,
          Email = email,
+         CountryLkpId = countryLkpId,
          OrganizationId = organizationId
       };
 
@@ -40,7 +43,8 @@ public class Person : EntityAudited
       Guid documentType,
       string documentNumber,
       string phone,
-      string email)
+      string email,
+      Guid countryLkpId)
    {
       Type = type;
       Name = name;
@@ -48,5 +52,6 @@ public class Person : EntityAudited
       DocumentNumber = documentNumber;
       Phone = phone;
       Email = email;
+      CountryLkpId = countryLkpId;
    }
 }

@@ -10,5 +10,6 @@ public sealed record PersonDto(
     string DocumentNumber,
     string Phone,
     string Email,
+    Guid CountryLkpId,
     Guid OrganizationId
 );

@@ -49,7 +49,9 @@ public sealed class PersonService(
       CancellationToken cancellationToken = default) =>
       await ExecuteIfUserOwnsAsync(_userContext.OrganizationId, async ct =>
       {
-         var validation = _validator.ValidateCreate(request);
+         var idDocumentNumberUsed = await _queryRepository.IsDocumentNumberUsedAsync(Guid.Empty, request.DocumentTypeId, request.DocumentNumber, ct);
+
+         var validation = _validator.ValidateCreate(request, idDocumentNumberUsed);
          if (validation.HasError)
          {
             return Result<PersonDto>.Failure(validation.Messages);
@@ -58,14 +60,14 @@ public sealed class PersonService(
          var entity = Person.Create(
             request.Type,
             request.Name,
-            request.DocumentType,
+            request.DocumentTypeId,
             request.DocumentNumber,
             request.Phone,
             request.Email,
+            request.CountryLkpId,
             _userContext.OrganizationId);
 
-         // Wire your repository on ICrmUnitOfWork when $REPOSITORY = Y:
-         // await _unitOfWork.People.CreateAsync(entity, ct);
+         await _unitOfWork.People.AddAsync(entity, ct);
          await _unitOfWork.SaveChangesAsync(ct);
 
          return new Result<PersonDto>(
@@ -82,7 +84,9 @@ public sealed class PersonService(
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {
-         var validation = _validator.ValidateUpdate(entity, request);
+         var idDocumentNumberUsed = await _queryRepository.IsDocumentNumberUsedAsync(id, request.DocumentTypeId, request.DocumentNumber, ct);
+
+         var validation = _validator.ValidateUpdate(entity, request, idDocumentNumberUsed);
          if (validation.HasError)
          {
             return Result.Failure(validation.Messages);
@@ -91,11 +95,13 @@ public sealed class PersonService(
          entity!.Update(
             request.Type,
             request.Name,
-            request.DocumentType,
+            request.DocumentTypeId,
             request.DocumentNumber,
             request.Phone,
-            request.Email);
+            request.Email,
+            request.CountryLkpId);
 
+         _unitOfWork.People.Update(entity);
          await _unitOfWork.SaveChangesAsync(ct);
 
          return Result.Success(
@@ -105,8 +111,7 @@ public sealed class PersonService(
 
    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      // Load tracked entity via ICrmUnitOfWork when $REPOSITORY = Y.
-      Person? entity = null;
+      var entity = await _unitOfWork.People.GetByIdAsync(id, cancellationToken);
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {

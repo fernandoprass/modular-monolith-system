@@ -13,6 +13,7 @@ public static class PersonMappers
           entity.DocumentNumber, 
           entity.Phone, 
           entity.Email,
+          entity.CountryLkpId,
           entity.OrganizationId
       );
 

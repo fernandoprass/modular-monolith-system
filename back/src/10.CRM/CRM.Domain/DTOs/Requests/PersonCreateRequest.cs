@@ -5,8 +5,9 @@ namespace CRM.Domain.DTOs.Requests;
 public sealed record PersonCreateRequest(
    PersonType Type,
    string Name,
-   Guid DocumentType,
+   Guid DocumentTypeId,
    string DocumentNumber,
    string Phone,
-   string Email
+   string Email,
+   Guid CountryLkpId
 );

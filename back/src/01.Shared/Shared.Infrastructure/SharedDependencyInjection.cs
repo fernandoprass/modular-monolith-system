@@ -32,22 +32,22 @@ public static class SharedDependencyInjection
       ConfigureDbContext(services, configuration, connectionString);
 
       services.AddScoped<ISharedUnitOfWork, SharedUnitOfWork>();
+      services.AddScoped<IHtmlSanitizer, HtmlSanitizerService>();
+      services.AddScoped<IEventLogger, EventLogger>();
+
       services.AddScoped<ILookupRepository, LookupRepository>();
       services.AddScoped<ILookupQueryRepository, LookupQueryRepository>();
       services.AddScoped<ILookupService, LookupService>();
       services.AddScoped<ILookupValidator, LookupValidator>();
-      services.AddScoped<IEventLogger, EventLogger>();
 
       services.AddScoped(typeof(IBaseRepository<,>), typeof(BaseRepository<,>));
       services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
 
       services.AddScoped<IParameterRepository, ParameterRepository>();
-      services.AddScoped<IParameterOverrideRepository, ParameterOverrideRepository>();
       services.AddScoped<IParameterQueryRepository, ParameterQueryRepository>();
-
+      services.AddScoped<IParameterOverrideRepository, ParameterOverrideRepository>();
       services.AddScoped<IParameterService, ParameterService>();
       services.AddScoped<IParameterValidator, ParameterValidator>();
-      services.AddScoped<IHtmlSanitizer, HtmlSanitizerService>();
 
       ConfigureRedis(services, configuration);
       RegisterParameterValueCache(services, configuration);

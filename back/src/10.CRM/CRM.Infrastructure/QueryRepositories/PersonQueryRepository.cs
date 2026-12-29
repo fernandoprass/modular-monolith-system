@@ -77,10 +77,11 @@ public sealed class PersonQueryRepository(CrmDbContext dbContext, IUserContext u
          .AnyAsync(x => x.Id == id && 
                    x.OrganizationId == _userContext.OrganizationId, cancellationToken);
 
-   public Task<bool> ExistsAsync(Guid documentTypeId, string documentNumber, CancellationToken cancellationToken = default) =>
+   public Task<bool> IsDocumentNumberUsedAsync(Guid id, Guid documentTypeId, string documentNumber, CancellationToken cancellationToken = default) =>
       _dbContext.People
          .AsNoTracking()
-         .AnyAsync(x => x.DocumentTypeId == documentTypeId && 
+         .AnyAsync(x => x.Id != id && 
+                   x.DocumentTypeId == documentTypeId && 
                    x.DocumentNumber == documentNumber && 
                    x.OrganizationId == _userContext.OrganizationId, cancellationToken);
 }

@@ -24,7 +24,9 @@ public static class CrmConst
    {
       public static class Variable
       {
+         public const string DocumentNumber = "documentNumber";
          public const string Person = "person";
+
       }
    }
 }

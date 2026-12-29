@@ -56,8 +56,7 @@ public sealed class {{ClassName}}Service(
 
          var entity = {{ClassName}}.Create(request.OrganizationId);
 
-         // Wire your repository on I{{Prefix}}UnitOfWork when $REPOSITORY = Y:
-         // await _unitOfWork.{{ClassPlural}}.CreateAsync(entity, ct);
+         await _unitOfWork.{{ClassPlural}}.AddAsync(entity, ct);
          await _unitOfWork.SaveChangesAsync(ct);
 
          return new Result<{{ClassName}}Dto>(
@@ -80,7 +79,7 @@ public sealed class {{ClassName}}Service(
             return Result.Failure(validation.Messages);
          }
 
-         entity!.Update();
+         _unitOfWork.People.Update(entity);
          await _unitOfWork.SaveChangesAsync(ct);
 
          return Result.Success(
@@ -90,8 +89,7 @@ public sealed class {{ClassName}}Service(
 
    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      // Load tracked entity via I{{Prefix}}UnitOfWork when $REPOSITORY = Y.
-      {{ClassName}}? entity = null;
+      var entity = await _unitOfWork.{{classPlural}}.GetByIdAsync(id, cancellationToken);
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {

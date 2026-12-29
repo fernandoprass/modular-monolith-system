@@ -5,7 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../CRM.Domain/CRM.Domain.csproj" />
     <ProjectReference Include="../CRM.Application/CRM.Application.csproj" />
     <ProjectReference Include="../CRM.Infrastructure/CRM.Infrastructure.csproj" />
     <ProjectReference Include="../../01.Shared/Shared.Domain/Shared.Domain.csproj" />

@@ -4,10 +4,28 @@ namespace {{Module}}.Domain.Messages;
 
 public sealed class {{Prefix}}TranslatedMessagesProvider : BaseTranslatedMessagesProvider
 {
+   //error messages
+   //public const string ConstantNameError = nameof(ConstantNameError);
+
    public static {{Prefix}}TranslatedMessagesProvider Instance { get; } = new();
 
    private {{Prefix}}TranslatedMessagesProvider()
    {
-      // Register module messages and entity names for every language in LanguageOptions.
+      AddErrorMessagesTranslations();
+      AddVariableTranslations();
+   }
+
+   private void AddErrorMessagesTranslations()
+   {
+      //AddTranslation(ConstantNameError, LanguageOptions.English, "The error message.");
+      //AddTranslation(ConstantNameError, LanguageOptions.Spanish, "Message de error.");
+      //AddTranslation(ConstantNameError, LanguageOptions.PortugueseBrazil, "Mensagens de erro.");
+   }
+
+   private void AddVariableTranslations()
+   {
+      //AddVariableTranslation({{Prefix}}Const.Message.Variable.ConstantName, LanguageOptions.English, "Name");
+      //AddVariableTranslation({{Prefix}}Const.Message.Variable.ConstantName, LanguageOptions.Spanish, "Nombre");
+      //AddVariableTranslation({{Prefix}}Const.Message.Variable.ConstantName, LanguageOptions.PortugueseBrazil, "Nome");
    }
 }
