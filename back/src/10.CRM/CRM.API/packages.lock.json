@@ -312,27 +312,27 @@
         "resolved": "11.0.1",
         "contentHash": "v392Ljqdp5GlxJocaEJ+h0md6vf/7aBhSAYki0rMXw4KzZDkhFT6QdVy8njfdrl8T5Xy48GDa0QB0UTgYYzG8g=="
       },
-      "crm.application": {
+      "contacts.application": {
         "type": "Project",
         "dependencies": {
-          "CRM.Domain": "[1.0.0, )",
+          "Contacts.Domain": "[1.0.0, )",
           "Myce.FluentValidator": "[2.0.3, )",
           "Myce.Response": "[1.5.4, )",
           "Shared.Application": "[1.0.0, )"
         }
       },
-      "crm.domain": {
+      "contacts.domain": {
         "type": "Project",
         "dependencies": {
           "Myce.Response": "[1.5.4, )",
           "Shared.Domain": "[0.0.1, )"
         }
       },
-      "crm.infrastructure": {
+      "contacts.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "CRM.Application": "[1.0.0, )",
-          "CRM.Domain": "[1.0.0, )",
+          "Contacts.Application": "[1.0.0, )",
+          "Contacts.Domain": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore": "[10.0.11, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )",
           "Shared.Infrastructure": "[1.0.0, )"

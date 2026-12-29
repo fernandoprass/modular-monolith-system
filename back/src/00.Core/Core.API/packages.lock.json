@@ -210,6 +210,46 @@
         "resolved": "0.7.3",
         "contentHash": "U9Ix4l4cl58Kzz1rJzj5hoVTjmbx1qGMwzAcbv1j/d3NzrFaESIurQyg+ow4mivCgkE3S413y+U9k4WdnEIkRA=="
       },
+      "contacts.api": {
+        "type": "Project",
+        "dependencies": {
+          "Asp.Versioning.Mvc": "[10.2.1, )",
+          "Contacts.Application": "[1.0.0, )",
+          "Contacts.Infrastructure": "[1.0.0, )",
+          "Microsoft.AspNetCore.OpenApi": "[10.0.11, )",
+          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
+          "Myce.Response": "[1.5.4, )",
+          "Shared.Application": "[1.0.0, )",
+          "Shared.Domain": "[0.0.1, )",
+          "Shared.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "contacts.application": {
+        "type": "Project",
+        "dependencies": {
+          "Contacts.Domain": "[1.0.0, )",
+          "Myce.FluentValidator": "[2.0.3, )",
+          "Myce.Response": "[1.5.4, )",
+          "Shared.Application": "[1.0.0, )"
+        }
+      },
+      "contacts.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Myce.Response": "[1.5.4, )",
+          "Shared.Domain": "[0.0.1, )"
+        }
+      },
+      "contacts.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Contacts.Application": "[1.0.0, )",
+          "Contacts.Domain": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.11, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )",
+          "Shared.Infrastructure": "[1.0.0, )"
+        }
+      },
       "courier.api": {
         "type": "Project",
         "dependencies": {
@@ -249,47 +289,6 @@
           "MongoDB.Driver": "[3.14.2, )",
           "Shared.Infrastructure": "[1.0.0, )",
           "StackExchange.Redis": "[3.6.0, )"
-        }
-      },
-      "crm.api": {
-        "type": "Project",
-        "dependencies": {
-          "Asp.Versioning.Mvc": "[10.2.1, )",
-          "CRM.Application": "[1.0.0, )",
-          "CRM.Domain": "[1.0.0, )",
-          "CRM.Infrastructure": "[1.0.0, )",
-          "Microsoft.AspNetCore.OpenApi": "[10.0.11, )",
-          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
-          "Myce.Response": "[1.5.4, )",
-          "Shared.Application": "[1.0.0, )",
-          "Shared.Domain": "[0.0.1, )",
-          "Shared.Infrastructure": "[1.0.0, )"
-        }
-      },
-      "crm.application": {
-        "type": "Project",
-        "dependencies": {
-          "CRM.Domain": "[1.0.0, )",
-          "Myce.FluentValidator": "[2.0.3, )",
-          "Myce.Response": "[1.5.4, )",
-          "Shared.Application": "[1.0.0, )"
-        }
-      },
-      "crm.domain": {
-        "type": "Project",
-        "dependencies": {
-          "Myce.Response": "[1.5.4, )",
-          "Shared.Domain": "[0.0.1, )"
-        }
-      },
-      "crm.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "CRM.Application": "[1.0.0, )",
-          "CRM.Domain": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.11, )",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )",
-          "Shared.Infrastructure": "[1.0.0, )"
         }
       },
       "iam.api": {

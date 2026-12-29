@@ -258,6 +258,13 @@
         "resolved": "0.7.3",
         "contentHash": "U9Ix4l4cl58Kzz1rJzj5hoVTjmbx1qGMwzAcbv1j/d3NzrFaESIurQyg+ow4mivCgkE3S413y+U9k4WdnEIkRA=="
       },
+      "contacts.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Myce.Response": "[1.5.4, )",
+          "Shared.Domain": "[0.0.1, )"
+        }
+      },
       "courier.application": {
         "type": "Project",
         "dependencies": {
@@ -285,13 +292,6 @@
           "MongoDB.Driver": "[3.14.2, )",
           "Shared.Infrastructure": "[1.0.0, )",
           "StackExchange.Redis": "[3.6.0, )"
-        }
-      },
-      "crm.domain": {
-        "type": "Project",
-        "dependencies": {
-          "Myce.Response": "[1.5.4, )",
-          "Shared.Domain": "[0.0.1, )"
         }
       },
       "iam.application": {

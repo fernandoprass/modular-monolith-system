@@ -1,0 +1,32 @@
+namespace Contacts.Domain;
+
+public static class ContactsConst
+{
+   public static class System
+   {
+      public const string ModuleName = "Contacts";
+      public const string Route = "contacts";
+   }
+   public static class Database
+   {
+      public const string ConnectionString = "ContactsDb";
+      public const string Schema = "contacts";
+   }
+
+   public static class Entity
+   {
+      //public const string Address = nameof(Entities.Address);
+      //public const string DocumentType = nameof(Entities.DocumentType);
+      public const string Person = nameof(Entities.Person);
+   }
+
+   public static class Message
+   {
+      public static class Variable
+      {
+         public const string DocumentNumber = "documentNumber";
+         public const string Person = "person";
+
+      }
+   }
+}

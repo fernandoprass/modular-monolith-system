@@ -17,7 +17,7 @@
     <ProjectReference Include="..\..\03.IAM\IAM.Infrastructure\IAM.Infrastructure.csproj" />
     <ProjectReference Include="..\..\04.Courier\Courier.Domain\Courier.Domain.csproj" />
     <ProjectReference Include="..\..\04.Courier\Courier.Infrastructure\Courier.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\10.CRM\CRM.Domain\CRM.Domain.csproj" />
+    <ProjectReference Include="..\..\10.Contacts\Contacts.Domain\Contacts.Domain.csproj" />
   </ItemGroup>
 
 </Project>

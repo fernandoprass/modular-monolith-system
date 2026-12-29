@@ -2,7 +2,7 @@
 
 Edit the variables at the top of [dotnet.create-module.ps1](../../dotnet.create-module.ps1). Run `./infra/dotnet.create-module.ps1` from the repository root in PowerShell.
 
-1. Choose an unused module number, name and ports. Keep the folder suffix identical to the module name, for example `05.CRM` and `CRM`.
+1. Choose an unused module number, name and ports. Keep the folder suffix identical to the module name, for example `01.IAM` and `IAM`.
 2. Select `PostgreSQL`, `MongoDB` or `None` for the module's own storage. Shared services still use Shared configuration.
 3. Set `$INCLUDE_CORE` to register the module in Core. Set `$INCLUDE_DOCKER` to generate the Dockerfile and update Compose, Docker environments and the security workflow.
 4. Set `$WHAT_IF = $true` to preview file paths and check for collisions. Set it back to `$false` to generate the module.

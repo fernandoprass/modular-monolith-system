@@ -1,15 +1,15 @@
-﻿using CRM.Domain;
+﻿using Contacts.Domain;
 
 namespace DatabaseSeeder.Authorization.Permissions;
 
-internal static class CrmPermissions
+internal static class ContactsPermissions
 {
    internal static IEnumerable<PermissionDefinition> Get()
    {
       List<PermissionDefinition> permissions =
       [
-         new(CrmPermission.People.Read, "Read People", "Allows reading people."),
-         new(CrmPermission.People.Write, "Edit People", "Allows creating, updating, and deleting people.")
+         new(ContactsPermission.People.Read, "Read People", "Allows reading people."),
+         new(ContactsPermission.People.Write, "Edit People", "Allows creating, updating, and deleting people.")
       ];
 
       return permissions;

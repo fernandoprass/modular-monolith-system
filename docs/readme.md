@@ -85,6 +85,6 @@ Module overview:
 
 - [back/src/04.Courier/readme.md](../back/src/04.Courier/readme.md)
 
-## CRM Docs
+## Contacts Docs
 
-[Module overview](../back/src/10.CRM/readme.md)
+[Module overview](../back/src/10.Contacts/readme.md)

@@ -54,7 +54,7 @@ public class SeederRolePermissions(
       sysAdminPermissions.AddRange(SentinelRolePermissions.GetSystemAdminPermissions());
       sysAdminPermissions.AddRange(CourierRolePermissions.GetSystemAdminPermissions());
       sysAdminPermissions.AddRange(IamRolePermissions.GetSystemAdminPermissions());
-      sysAdminPermissions.AddRange(CrmRolePermissions.GetSystemAdminPermissions());
+      sysAdminPermissions.AddRange(ContactsRolePermissions.GetSystemAdminPermissions());
 
       return sysAdminPermissions.Distinct().ToList();
    }
@@ -67,7 +67,7 @@ public class SeederRolePermissions(
       orgAdminPermissions.AddRange(SentinelRolePermissions.GetOrganizationAdminPermissions());
       orgAdminPermissions.AddRange(CourierRolePermissions.GetOrganizationAdminPermissions());
       orgAdminPermissions.AddRange(IamRolePermissions.GetOrganizationAdminPermissions());
-      orgAdminPermissions.AddRange(CrmRolePermissions.GetOrganizationAdminPermissions());
+      orgAdminPermissions.AddRange(ContactsRolePermissions.GetOrganizationAdminPermissions());
 
       return orgAdminPermissions.Distinct().ToList();
    }
@@ -79,7 +79,7 @@ public class SeederRolePermissions(
       userPermissions.AddRange(SentinelRolePermissions.GetUserPermissions());
       userPermissions.AddRange(CourierRolePermissions.GetUserPermissions());
       userPermissions.AddRange(IamRolePermissions.GetUserPermissions());
-      userPermissions.AddRange(CrmRolePermissions.GetUserPermissions());
+      userPermissions.AddRange(ContactsRolePermissions.GetUserPermissions());
 
       return userPermissions.Distinct().ToList();
    }

@@ -22,7 +22,7 @@ public class SeederPermissions(
       permissionsToAdd.AddRange(SentinelPermissions.Get());
       permissionsToAdd.AddRange(CourierPermissions.Get());
       permissionsToAdd.AddRange(IamPermissions.Get());
-      permissionsToAdd.AddRange(CrmPermissions.Get());
+      permissionsToAdd.AddRange(ContactsPermissions.Get());
 
       foreach(var permission in permissionsToAdd)
       {

@@ -1,4 +1,4 @@
-﻿using CRM.Domain;
+﻿using Contacts.Domain;
 using Shared.Domain;
 
 namespace DatabaseSeeder.Authorization.Permissions;

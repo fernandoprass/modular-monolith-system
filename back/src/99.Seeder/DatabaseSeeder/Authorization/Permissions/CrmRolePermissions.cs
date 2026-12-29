@@ -1,8 +1,8 @@
-﻿using CRM.Domain;
+﻿using Contacts.Domain;
 
 namespace DatabaseSeeder.Authorization.Permissions;
 
-internal static class CrmRolePermissions
+internal static class ContactsRolePermissions
 {
    internal static IEnumerable<string> GetSystemAdminPermissions()
    {
@@ -31,8 +31,8 @@ internal static class CrmRolePermissions
    {
       return
       [
-         CrmPermission.People.Read,
-         CrmPermission.People.Write
+         ContactsPermission.People.Read,
+         ContactsPermission.People.Write
       ];
    }
 }

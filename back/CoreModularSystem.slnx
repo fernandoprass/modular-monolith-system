@@ -78,6 +78,13 @@
     <Project Path="src/04.Courier/Courier.Domain/Courier.Domain.csproj" />
     <Project Path="src/04.Courier/Courier.Infrastructure/Courier.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/10.Contacts/">
+    <File Path="src/10.Contacts/readme.md" />
+    <Project Path="src/10.Contacts/Contacts.API/Contacts.API.csproj" />
+    <Project Path="src/10.Contacts/Contacts.Application/Contacts.Application.csproj" />
+    <Project Path="src/10.Contacts/Contacts.Domain/Contacts.Domain.csproj" />
+    <Project Path="src/10.Contacts/Contacts.Infrastructure/Contacts.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/99.Seeder/">
     <Project Path="src/99.Seeder/DatabaseSeeder/DatabaseSeeder.csproj" />
   </Folder>
@@ -111,17 +118,10 @@
     <Project Path="tests/unit/04.Courier/Courier.Domain.Tests/Courier.Domain.Tests.csproj" />
     <Project Path="tests/unit/04.Courier/Courier.Infrastructure.Tests/Courier.Infrastructure.Tests.csproj" />
   </Folder>
-  <Folder Name="/src/10.CRM/">
-    <File Path="src/10.CRM/readme.md" />
-    <Project Path="src/10.CRM/CRM.Domain/CRM.Domain.csproj" />
-    <Project Path="src/10.CRM/CRM.Application/CRM.Application.csproj" />
-    <Project Path="src/10.CRM/CRM.Infrastructure/CRM.Infrastructure.csproj" />
-    <Project Path="src/10.CRM/CRM.API/CRM.API.csproj" />
-  </Folder>
-  <Folder Name="/tests/unit/10.CRM/">
-    <Project Path="tests/unit/10.CRM/CRM.Domain.Tests/CRM.Domain.Tests.csproj" />
-    <Project Path="tests/unit/10.CRM/CRM.Application.Tests/CRM.Application.Tests.csproj" />
-    <Project Path="tests/unit/10.CRM/CRM.Infrastructure.Tests/CRM.Infrastructure.Tests.csproj" />
-    <Project Path="tests/unit/10.CRM/CRM.API.Tests/CRM.API.Tests.csproj" />
+  <Folder Name="/tests/unit/10.Contacts/">
+    <Project Path="tests/unit/10.Contacts/Contacts.API.Tests/Contacts.API.Tests.csproj" />
+    <Project Path="tests/unit/10.Contacts/Contacts.Application.Tests/Contacts.Application.Tests.csproj" />
+    <Project Path="tests/unit/10.Contacts/Contacts.Domain.Tests/Contacts.Domain.Tests.csproj" />
+    <Project Path="tests/unit/10.Contacts/Contacts.Infrastructure.Tests/Contacts.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
