@@ -1,5 +1,6 @@
 using Contacts.Application.Contracts;
 using Contacts.Application.Services;
+using Contacts.Domain.Catalogs;
 using Contacts.Domain.Interfaces;
 using Contacts.Domain.QueryRepositories;
 using FluentAssertions;
@@ -18,6 +19,15 @@ public sealed class PersonServiceTests
 
    private PersonService CreateSut() =>
       new(_unitOfWork, _queryRepository, _validator, _userContext, _eventLogger);
+
+   [Fact]
+   public void GetDocumentTypes_ReturnsTheCompleteCatalogAsDtos()
+   {
+      var result = CreateSut().GetDocumentTypes();
+
+      result.HasError.Should().BeFalse();
+      result.Data.Should().BeEquivalentTo(DocumentTypeCatalog.All, options => options.WithStrictOrdering());
+   }
 
    [Fact]
    public async Task ExistsAsync_DelegatesToQueryRepository()

@@ -1,3 +1,4 @@
+using Contacts.Domain;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
@@ -63,16 +64,19 @@ public class HealthTests
    }
 
    [Theory]
-   [InlineData(true, HttpStatusCode.OK)]
-   [InlineData(false, HttpStatusCode.Forbidden)]
-   public async Task ProtectedRouteUsesIam(bool allowed, HttpStatusCode expected)
+   [InlineData("/permission-probe", SharedPermission.Lookups.Read, true, HttpStatusCode.OK)]
+   [InlineData("/permission-probe", SharedPermission.Lookups.Read, false, HttpStatusCode.Forbidden)]
+   [InlineData("/api/v1/contacts/people/document-types", ContactsPermission.People.Read, true, HttpStatusCode.OK)]
+   [InlineData("/api/v1/contacts/people/document-types", ContactsPermission.People.Read, false, HttpStatusCode.Forbidden)]
+   [InlineData("/api/v1/contacts/people", ContactsPermission.People.Read, false, HttpStatusCode.Forbidden)]
+   public async Task ProtectedRouteUsesIam(string route, string permission, bool allowed, HttpStatusCode expected)
    {
       var ct = TestContext.Current.CancellationToken;
       var jwt = new JwtSecurityToken(SharedConst.Security.Claim.Issuer, SharedConst.Security.Claim.Audience,
          expires: DateTime.UtcNow.AddMinutes(5), signingCredentials: new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secret)), SecurityAlgorithms.HmacSha256));
       var token = new JwtSecurityTokenHandler().WriteToken(jwt);
-      var iam = new IamHandler(allowed, token);
+      var iam = new IamHandler(allowed, token, permission);
       await using var factory = CreateHost().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
       {
          var manager = (ApplicationPartManager)services.Single(service =>
@@ -81,16 +85,16 @@ public class HealthTests
          services.AddHttpClient("IamAuthorization").ConfigurePrimaryHttpMessageHandler(() => iam);
       }));
       using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
-      using var anonymous = await client.GetAsync("/permission-probe", ct);
+      using var anonymous = await client.GetAsync(route, ct);
       anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
       client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-      using var response = await client.GetAsync("/permission-probe", ct);
+      using var response = await client.GetAsync(route, ct);
 
       response.StatusCode.Should().Be(expected);
       iam.Calls.Should().Be(1);
    }
 
-   private sealed class IamHandler(bool allowed, string token) : HttpMessageHandler
+   private sealed class IamHandler(bool allowed, string token, string permission) : HttpMessageHandler
    {
       public int Calls { get; private set; }
 
@@ -102,7 +106,7 @@ public class HealthTests
          request.Headers.Authorization?.Parameter.Should().Be(token);
          request.Headers.GetValues("X-Internal-Api-Key").Should().Equal("test-key");
          var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
-         body.GetProperty("permission").GetString().Should().Be(SharedPermission.Lookups.Read);
+         body.GetProperty("permission").GetString().Should().Be(permission);
          return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { allowed }) };
       }
    }

@@ -1,5 +1,6 @@
 using Contacts.Application.Contracts;
 using Contacts.Domain;
+using Contacts.Domain.Catalogs;
 using Contacts.Domain.DTOs.Requests;
 using Contacts.Domain.DTOs.Responses;
 using Contacts.Domain.Entities;
@@ -127,4 +128,12 @@ public sealed class PersonService(
             ContactsTranslatedMessagesProvider.Instance.DeletedSuccess(ContactsConst.Message.Variable.Person));
       }, cancellationToken);
    }
+
+   private static readonly IReadOnlyList<DocumentTypeDto> DocumentTypes = Array.AsReadOnly(
+      DocumentTypeCatalog.All.Select(d => new DocumentTypeDto(
+         d.Type, d.Code, d.Name, d.DisplayMask, d.InputRegex, d.IsForIndividuals,
+         d.IsForCompanies, d.CountryCode, d.ParentType, d.IsActive)).ToArray());
+
+   public Result<IReadOnlyList<DocumentTypeDto>> GetDocumentTypes() =>
+      Result<IReadOnlyList<DocumentTypeDto>>.Success(DocumentTypes);
 }
