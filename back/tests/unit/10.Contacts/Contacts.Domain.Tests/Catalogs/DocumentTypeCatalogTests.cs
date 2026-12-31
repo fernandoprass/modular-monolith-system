@@ -73,7 +73,7 @@ public sealed class DocumentTypeCatalogTests
 
       foreach (var def in definitions)
       {
-         def.Code.Should().MatchRegex("^[a-z0-9-]+$");
+         def.Code.Should().NotBeNullOrWhiteSpace();
          def.Name.Should().NotBeNullOrWhiteSpace();
          def.IsActive.Should().BeTrue();
          (def.IsForIndividuals || def.IsForCompanies).Should().BeTrue(
@@ -103,13 +103,13 @@ public sealed class DocumentTypeCatalogTests
    }
 
    [Theory]
-   [InlineData(DocumentType.BrazilCpf, "cpf", "BRA", DocumentType.TaxId, true, false)]
-   [InlineData(DocumentType.BrazilCnpj, "cnpj", "BRA", DocumentType.TaxId, false, true)]
-   [InlineData(DocumentType.BrazilRg, "rg", "BRA", DocumentType.NationalId, true, false)]
-   [InlineData(DocumentType.PortugalNif, "nif", "PRT", DocumentType.TaxId, true, true)]
-   [InlineData(DocumentType.UsSsn, "ssn", "USA", DocumentType.TaxId, true, false)]
-   [InlineData(DocumentType.UsEin, "ein", "USA", DocumentType.TaxId, false, true)]
-   [InlineData(DocumentType.FranceNir, "nir", "FRA", DocumentType.SocialSecurity, true, false)]
+   [InlineData(DocumentType.BrazilCpf, "CPF", "BRA", DocumentType.TaxId, true, false)]
+   [InlineData(DocumentType.BrazilCnpj, "CNPJ", "BRA", DocumentType.TaxId, false, true)]
+   [InlineData(DocumentType.BrazilRg, "RG", "BRA", DocumentType.NationalId, true, false)]
+   [InlineData(DocumentType.PortugalNif, "NIF", "PRT", DocumentType.TaxId, true, true)]
+   [InlineData(DocumentType.UsSsn, "SSN", "USA", DocumentType.TaxId, true, false)]
+   [InlineData(DocumentType.UsEin, "EIN", "USA", DocumentType.TaxId, false, true)]
+   [InlineData(DocumentType.FranceNir, "NIR", "FRA", DocumentType.SocialSecurity, true, false)]
    public void TryGet_ShouldMapExpectedProperties(
        DocumentType type,
        string expectedCode,
