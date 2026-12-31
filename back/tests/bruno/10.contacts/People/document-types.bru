@@ -1,0 +1,15 @@
+meta {
+  name: document-types
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{host.contacts}}/api/{{version}}/contacts/people/document-types
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

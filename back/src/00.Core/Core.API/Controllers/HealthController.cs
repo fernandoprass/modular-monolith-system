@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Contacts.Domain;
 using Courier.Domain;
 using IAM.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -34,5 +35,11 @@ public class HealthController : ControllerBase
    public IActionResult Courier()
    {
       return Ok(new { Status = "Ok", Module = CourierConst.System.ModuleName });
+   }
+
+   [HttpGet("contacts/health")]
+   public IActionResult Contacts()
+   {
+      return Ok(new { Status = "Ok", Module = ContactsConst.System.ModuleName });
    }
 }

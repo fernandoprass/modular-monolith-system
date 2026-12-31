@@ -56,4 +56,8 @@ public sealed class PersonController(
    [RequirePermission(ContactsPermission.People.Write)]
    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
       OkOrNotFound(await _service.DeleteAsync(id, cancellationToken));
+
+   [HttpGet("document-types")]
+   [RequirePermission(ContactsPermission.People.Read)]
+   public IActionResult GetDocumentTypes() => Ok(_service.GetDocumentTypes());
 }

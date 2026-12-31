@@ -29,3 +29,9 @@ Core exposes the same controller at /api/v1/contacts/health. Docker Compose maps
 - `Contacts.Infrastructure` implements persistence and external integrations.
 
 When adding a feature, document its entities, services and request flow here. Register permissions in the seeder and add a Bruno request for each endpoint. Unit tests live under `back/tests/unit/10.Contacts`. Use the existing Core end-to-end project for cross-module scenarios.
+
+## Document types
+
+GET /api/v1/contacts/people/document-types requires the People.Read permission. PersonService returns the shared list of document types from DocumentTypeCatalog without a database query. Use the lowercase code as the identifier and the name for display. Country codes follow ISO alpha-3.
+
+DisplayMask uses 0 for digits and A for alphanumeric positions. InputRegex describes the normalized uppercase value without formatting. DocumentValidator checks person eligibility and applies country-specific number rules, including check digits. These checks do not verify that a document was issued.

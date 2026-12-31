@@ -45,6 +45,7 @@ builder.Services.AddSentinelModule(builder.Configuration);
 builder.Services.AddCourierModule(builder.Configuration);
 
 Contacts.API.Configure.ContactsModule.AddContactsModule(builder.Services, builder.Configuration);
+Contacts.API.Configure.DependencyInjection.Configure(builder);
 
 builder.Services.AddSharedApiVersioning();
 builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);

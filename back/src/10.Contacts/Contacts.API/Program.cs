@@ -15,6 +15,7 @@ builder.Services.AddSharedInfrastructure(builder.Configuration,
    builder.Configuration.GetConnectionString(SharedConst.Database.ConnectionString) ?? string.Empty);
 builder.Services.AddRemotePermissionEvaluator(builder.Configuration);
 builder.Services.AddContactsModule(builder.Configuration);
+DependencyInjection.Configure(builder);
 builder.Services.AddSharedApiVersioning();
 builder.Services.AddSharedAuthentication(builder.Configuration, useRawClaims: true);
 

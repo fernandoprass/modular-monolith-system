@@ -13,4 +13,6 @@ public interface IPersonService
    Task<Result> UpdateAsync(Guid id, PersonUpdateRequest request, CancellationToken cancellationToken = default);
    Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
+
+   Result<IReadOnlyList<DocumentTypeDto>> GetDocumentTypes();
 }

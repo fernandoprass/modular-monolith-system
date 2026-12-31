@@ -1,3 +1,5 @@
+using Contacts.Domain.ValueObjects;
+
 namespace Contacts.Domain;
 
 public static class ContactsConst
@@ -16,7 +18,6 @@ public static class ContactsConst
    public static class Entity
    {
       //public const string Address = nameof(Entities.Address);
-      //public const string DocumentType = nameof(Entities.DocumentType);
       public const string Person = nameof(Entities.Person);
    }
 
@@ -24,6 +25,7 @@ public static class ContactsConst
    {
       public static class Variable
       {
+         public const string DocumentType = "documentType";
          public const string DocumentNumber = "documentNumber";
          public const string Person = "person";
 
