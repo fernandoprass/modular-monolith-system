@@ -25,6 +25,9 @@ public sealed class ContactsTranslatedMessagesProvider : BaseTranslatedMessagesP
 
    private void AddVariableTranslations()
    {
+      AddVariableTranslation(ContactsConst.Message.Variable.DocumentType, Shared.Domain.LanguageOptions.English, "DocumentType");
+      AddVariableTranslation(ContactsConst.Message.Variable.DocumentType, Shared.Domain.LanguageOptions.Spanish, "DocumentType");
+      AddVariableTranslation(ContactsConst.Message.Variable.DocumentType, Shared.Domain.LanguageOptions.PortugueseBrazil, "DocumentType");
       AddTranslation(ContactsConst.Message.Variable.DocumentNumber, LanguageOptions.English, "Document Number");
       AddTranslation(ContactsConst.Message.Variable.DocumentNumber, LanguageOptions.Spanish, "Número de Documento");
       AddTranslation(ContactsConst.Message.Variable.DocumentNumber, LanguageOptions.PortugueseBrazil, "Número do Documento");

@@ -1,4 +1,4 @@
-﻿using Contacts.Application.Contracts;
+using Contacts.Application.Contracts;
 using Contacts.Application.Services;
 using Contacts.Application.Validators;
 using Contacts.Domain.QueryRepositories;
