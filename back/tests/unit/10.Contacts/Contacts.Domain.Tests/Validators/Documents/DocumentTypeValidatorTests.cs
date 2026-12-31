@@ -5,7 +5,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class DocumentValidatorTests
+public sealed class DocumentTypeValidatorTests
 {
    [Theory]
    [InlineData(DocumentType.Other, "abc", "")]
@@ -31,9 +31,9 @@ public sealed class DocumentValidatorTests
    [InlineData(DocumentType.FranceSiret, "73282932000074", "73282932000075")]
    public void IsValidNumber_AppliesTheRulesForEachType(DocumentType type, string valid, string invalid)
    {
-      DocumentValidator.IsValidNumber(type, valid).Should().BeTrue();
-      DocumentValidator.IsValidNumber(type, invalid).Should().BeFalse();
-      DocumentValidator.IsValidNumber(type, null).Should().BeFalse();
+      DocumentTypeValidator.IsValidNumber(type, valid).Should().BeTrue();
+      DocumentTypeValidator.IsValidNumber(type, invalid).Should().BeFalse();
+      DocumentTypeValidator.IsValidNumber(type, null).Should().BeFalse();
 
       var definition = DocumentTypeCatalog.All.Single(d => d.Type == type);
       if (definition.InputRegex is not null)
@@ -47,12 +47,12 @@ public sealed class DocumentValidatorTests
    [InlineData((DocumentType)255, false, false)]
    public void IsValidForPersonType_ChecksEligibility(DocumentType type, bool individual, bool company)
    {
-      DocumentValidator.IsValidForPersonType(type, PersonType.Individual).Should().Be(individual);
-      DocumentValidator.IsValidForPersonType(type, PersonType.Company).Should().Be(company);
-      DocumentValidator.IsValidForPersonType(type, (PersonType)255).Should().BeFalse();
+      DocumentTypeValidator.IsValidForPersonType(type, PersonType.Individual).Should().Be(individual);
+      DocumentTypeValidator.IsValidForPersonType(type, PersonType.Company).Should().Be(company);
+      DocumentTypeValidator.IsValidForPersonType(type, (PersonType)255).Should().BeFalse();
    }
 
    [Fact]
    public void IsValidNumber_RejectsUnknownType() =>
-      DocumentValidator.IsValidNumber((DocumentType)255, "12345").Should().BeFalse();
+      DocumentTypeValidator.IsValidNumber((DocumentType)255, "12345").Should().BeFalse();
 }

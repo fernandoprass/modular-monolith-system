@@ -129,11 +129,11 @@ public sealed class PersonService(
       }, cancellationToken);
    }
 
-   private static readonly IReadOnlyList<DocumentTypeDto> DocumentTypes = Array.AsReadOnly(
+   private static readonly Lazy<IReadOnlyList<DocumentTypeDto>> DocumentTypes = new(() => Array.AsReadOnly(
       DocumentTypeCatalog.All.Select(d => new DocumentTypeDto(
          d.Type, d.Code, d.Name, d.DisplayMask, d.InputRegex, d.IsForIndividuals,
-         d.IsForCompanies, d.CountryCode, d.ParentType, d.IsActive)).ToArray());
+         d.IsForCompanies, d.CountryCode, d.ParentType, d.IsActive)).ToArray()));
 
    public Result<IReadOnlyList<DocumentTypeDto>> GetDocumentTypes() =>
-      Result<IReadOnlyList<DocumentTypeDto>>.Success(DocumentTypes);
+      Result<IReadOnlyList<DocumentTypeDto>>.Success(DocumentTypes.Value);
 }

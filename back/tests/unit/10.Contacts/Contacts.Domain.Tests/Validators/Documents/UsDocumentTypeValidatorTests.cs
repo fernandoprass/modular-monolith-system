@@ -3,7 +3,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class UsDocumentValidatorTests
+public sealed class UsDocumentTypeValidatorTests
 {
    [Theory]
    [InlineData("123456789", true)]
@@ -18,7 +18,7 @@ public sealed class UsDocumentValidatorTests
    [InlineData(null, false)]
    public void IsSsn_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = UsDocumentValidator.IsSsn(value);
+      var result = UsDocumentTypeValidator.IsSsn(value);
 
       result.Should().Be(expected);
    }
@@ -33,7 +33,7 @@ public sealed class UsDocumentValidatorTests
    [InlineData(null, false)]
    public void IsEin_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = UsDocumentValidator.IsEin(value);
+      var result = UsDocumentTypeValidator.IsEin(value);
 
       result.Should().Be(expected);
    }
@@ -53,7 +53,7 @@ public sealed class UsDocumentValidatorTests
    [InlineData(null, false)]
    public void IsItin_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = UsDocumentValidator.IsItin(value);
+      var result = UsDocumentTypeValidator.IsItin(value);
 
       result.Should().Be(expected);
    }

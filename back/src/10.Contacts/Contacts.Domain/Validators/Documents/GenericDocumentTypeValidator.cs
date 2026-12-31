@@ -4,7 +4,7 @@ using Contacts.Domain.Enums;
 
 namespace Contacts.Domain.Validators.Documents;
 
-internal static class GenericDocumentValidator
+internal static class GenericDocumentTypeValidator
 {
    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);
 

@@ -3,7 +3,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class SpainDocumentValidatorTests
+public sealed class SpainDocumentTypeValidatorTests
 {
    [Theory]
    [InlineData("12345678Z", true)]
@@ -15,7 +15,7 @@ public sealed class SpainDocumentValidatorTests
    [InlineData(null, false)]
    public void IsDni_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = SpainDocumentValidator.IsDni(value);
+      var result = SpainDocumentTypeValidator.IsDni(value);
 
       result.Should().Be(expected);
    }
@@ -32,7 +32,7 @@ public sealed class SpainDocumentValidatorTests
    [InlineData(null, false)]
    public void IsNie_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = SpainDocumentValidator.IsNie(value);
+      var result = SpainDocumentTypeValidator.IsNie(value);
 
       result.Should().Be(expected);
    }
@@ -49,7 +49,7 @@ public sealed class SpainDocumentValidatorTests
    [InlineData(null, false)]
    public void IsCif_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = SpainDocumentValidator.IsCif(value);
+      var result = SpainDocumentTypeValidator.IsCif(value);
 
       result.Should().Be(expected);
    }

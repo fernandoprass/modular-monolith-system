@@ -1,6 +1,6 @@
 ﻿namespace Contacts.Domain.Validators.Documents;
 
-internal static class SpainDocumentValidator
+internal static class SpainDocumentTypeValidator
 {
    private const string DniLetters = "TRWAGMYFPDXBNJZSQVHLCKE";
    private const string CifLetters = "JABCDEFGHI";

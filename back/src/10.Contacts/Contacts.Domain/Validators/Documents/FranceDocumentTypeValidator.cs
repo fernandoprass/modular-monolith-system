@@ -1,6 +1,6 @@
 ﻿namespace Contacts.Domain.Validators.Documents;
 
-internal static class FranceDocumentValidator
+internal static class FranceDocumentTypeValidator
 {
    public static bool IsNir(string? rawValue)
    {

@@ -1,6 +1,6 @@
 ﻿namespace Contacts.Domain.Validators.Documents;
 
-internal static class PortugalDocumentValidator
+internal static class PortugalDocumentTypeValidator
 {
    private static readonly int[] NifWeights = [9, 8, 7, 6, 5, 4, 3, 2];
 

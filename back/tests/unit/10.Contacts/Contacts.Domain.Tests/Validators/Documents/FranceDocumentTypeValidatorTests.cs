@@ -3,7 +3,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class FranceDocumentValidatorTests
+public sealed class FranceDocumentTypeValidatorTests
 {
    [Theory]
    [InlineData("100000000000047", true)]
@@ -16,7 +16,7 @@ public sealed class FranceDocumentValidatorTests
    [InlineData(null, false)]
    public void IsNir_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = FranceDocumentValidator.IsNir(value);
+      var result = FranceDocumentTypeValidator.IsNir(value);
 
       result.Should().Be(expected);
    }
@@ -31,7 +31,7 @@ public sealed class FranceDocumentValidatorTests
    [InlineData(null, false)]
    public void IsSiren_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = FranceDocumentValidator.IsSiren(value);
+      var result = FranceDocumentTypeValidator.IsSiren(value);
 
       result.Should().Be(expected);
    }
@@ -46,7 +46,7 @@ public sealed class FranceDocumentValidatorTests
    [InlineData(null, false)]
    public void IsSiret_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = FranceDocumentValidator.IsSiret(value);
+      var result = FranceDocumentTypeValidator.IsSiret(value);
 
       result.Should().Be(expected);
    }

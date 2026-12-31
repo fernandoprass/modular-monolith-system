@@ -3,7 +3,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class BrazilDocumentValidatorTests
+public sealed class BrazilDocumentTypeValidatorTests
 {
    [Theory]
    [InlineData("52998224725", true)]
@@ -16,7 +16,7 @@ public sealed class BrazilDocumentValidatorTests
    [InlineData(null, false)]
    public void IsCpf_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = BrazilDocumentValidator.IsCpf(value);
+      var result = BrazilDocumentTypeValidator.IsCpf(value);
 
       result.Should().Be(expected);
    }
@@ -36,7 +36,7 @@ public sealed class BrazilDocumentValidatorTests
    [InlineData(null, false)]
    public void IsCnpj_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = BrazilDocumentValidator.IsCnpj(value);
+      var result = BrazilDocumentTypeValidator.IsCnpj(value);
 
       result.Should().Be(expected);
    }

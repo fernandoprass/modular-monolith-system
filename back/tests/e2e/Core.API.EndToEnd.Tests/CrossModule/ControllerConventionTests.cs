@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Infrastructure.Authorization;
 using Shared.Infrastructure.Controllers;
 using System.Globalization;
+using System.Net;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Core.API.EndToEnd.Tests.CrossModule;
@@ -17,6 +19,24 @@ namespace Core.API.EndToEnd.Tests.CrossModule;
 public class ControllerConventionTests(CoreApiTestFixture core, ITestOutputHelper output)
 {
    private const string Prefix = "api/v{version:apiVersion}/";
+
+   // Scenario: Check Contacts health through Core
+   // Given an anonymous client connected to Core
+   // When it requests the versioned Contacts health route
+   // Then Core returns HTTP 200
+   // And the response identifies Contacts with status Ok
+   [Fact]
+   public async Task ContactsHealth_ShouldBeAvailableAnonymouslyThroughCore()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      using var client = core.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+      using var response = await client.GetAsync("/api/v1/contacts/health", ct);
+
+      Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+      using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+      Assert.Equal("Contacts", body.RootElement.GetProperty("module").GetString());
+      Assert.Equal("Ok", body.RootElement.GetProperty("status").GetString());
+   }
 
    private IEnumerable<RouteEndpoint> ControllerRoutes() =>
       core.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()

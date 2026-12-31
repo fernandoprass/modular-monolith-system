@@ -1,6 +1,6 @@
 ﻿namespace Contacts.Domain.Validators.Documents;
 
-internal static class UsDocumentValidator
+internal static class UsDocumentTypeValidator
 {
    public static bool IsSsn(string? rawValue)
    {

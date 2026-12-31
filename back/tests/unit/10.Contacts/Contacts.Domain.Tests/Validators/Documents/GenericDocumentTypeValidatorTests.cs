@@ -4,7 +4,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class GenericDocumentValidatorTests
+public sealed class GenericDocumentTypeValidatorTests
 {
    [Theory]
    [InlineData(DocumentType.Passport, "AB12345", true)]
@@ -19,7 +19,7 @@ public sealed class GenericDocumentValidatorTests
    [InlineData(DocumentType.Passport, null, false)]
    public void IsValid_ShouldValidateAgainstDefinitionRegex(DocumentType type, string? value, bool expected)
    {
-      var result = GenericDocumentValidator.IsValid(type, value);
+      var result = GenericDocumentTypeValidator.IsValid(type, value);
 
       result.Should().Be(expected);
    }

@@ -8,6 +8,31 @@ namespace Contacts.Domain.Tests.Catalogs;
 public sealed class DocumentTypeCatalogTests
 {
    [Fact]
+   public void TryGet_OnlyCreatesTheRequestedDefinitionUntilAllIsRead()
+   {
+      var created = new List<DocumentType>();
+      var cache = new DocumentTypeCatalog.Cache(type =>
+      {
+         created.Add(type);
+         return DocumentTypeCatalog.Create(type);
+      });
+
+      cache.TryGet((DocumentType)255, out _).Should().BeFalse();
+      created.Should().BeEmpty();
+
+      cache.TryGet(DocumentType.BrazilCpf, out var cpf).Should().BeTrue();
+      cache.TryGet(DocumentType.BrazilCpf, out var repeated).Should().BeTrue();
+      repeated.Should().BeSameAs(cpf);
+      created.Should().Equal(DocumentType.BrazilCpf);
+
+      var all = cache.All;
+      all.Should().ContainSingle(d => d.Type == DocumentType.BrazilCpf).Which.Should().BeSameAs(cpf);
+      cache.All.Should().BeSameAs(all);
+      all.Select(d => d.Type).Should().Equal(Enum.GetValues<DocumentType>());
+      created.Order().Should().Equal(Enum.GetValues<DocumentType>());
+   }
+
+   [Fact]
    public void All_ShouldContainEveryDocumentTypeEnumValue()
    {
       var enumValues = Enum.GetValues<DocumentType>();

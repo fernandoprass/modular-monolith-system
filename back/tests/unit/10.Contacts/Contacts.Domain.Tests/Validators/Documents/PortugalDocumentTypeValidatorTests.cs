@@ -3,7 +3,7 @@ using FluentAssertions;
 
 namespace Contacts.Domain.Tests.Validators.Documents;
 
-public sealed class PortugalDocumentValidatorTests
+public sealed class PortugalDocumentTypeValidatorTests
 {
    [Theory]
    [InlineData("501442600", true)]
@@ -20,7 +20,7 @@ public sealed class PortugalDocumentValidatorTests
    [InlineData(null, false)]
    public void IsNif_ShouldValidateExpectedResult(string? value, bool expected)
    {
-      var result = PortugalDocumentValidator.IsNif(value);
+      var result = PortugalDocumentTypeValidator.IsNif(value);
 
       result.Should().Be(expected);
    }

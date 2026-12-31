@@ -1,6 +1,6 @@
 namespace Contacts.Domain.Validators.Documents;
 
-internal static class BrazilDocumentValidator
+internal static class BrazilDocumentTypeValidator
 {
    private static readonly int[] CpfWeights1 = [10, 9, 8, 7, 6, 5, 4, 3, 2];
    private static readonly int[] CpfWeights2 = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
