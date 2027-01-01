@@ -10,12 +10,12 @@ public static class OrganizationMappers
       return new OrganizationDto
       (
          Id: organization.Id,
-         Type: organization.Type,
          Code: organization.Code,
          Name: organization.Name,
          Description: organization.Description,
          DefaultLanguage: organization.DefaultLanguage,
-         IsActive: organization.IsActive
+         IsActive: organization.IsActive,
+         CountryLkpId: organization.CountryLkpId
       );
    }
 }

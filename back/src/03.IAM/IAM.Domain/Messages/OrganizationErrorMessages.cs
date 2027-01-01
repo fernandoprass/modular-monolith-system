@@ -20,9 +20,4 @@ public static class OrganizationErrorMessages
    {
       return IamTranslatedMessagesProvider.Instance.Error(IamTranslatedMessagesProvider.OrganizationInvalidCodeFormatError);
    }
-
-   public static ErrorMessage InvalidType()
-   {
-      return IamTranslatedMessagesProvider.Instance.Error(IamTranslatedMessagesProvider.OrganizationInvalidTypeError);
-   }
 }

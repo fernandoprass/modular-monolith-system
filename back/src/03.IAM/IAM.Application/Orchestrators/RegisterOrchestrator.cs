@@ -4,7 +4,6 @@ using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Domain.Entities;
-using IAM.Domain.Enums;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Mappers;
 using IAM.Domain.Messages;
@@ -12,7 +11,6 @@ using IAM.Domain.QueryRepositories;
 using IAM.Domain.Repositories;
 using Isopoh.Cryptography.Argon2;
 using Myce.Response;
-using Myce.Response.Messages;
 using Shared.Application.Contracts;
 using Shared.Application.Services;
 using Shared.Domain.Enums;
@@ -75,11 +73,11 @@ public class RegisterOrchestrator(
       var result = Result.Merge(organizationValidateResult, userValidateResult);
 
       var organization = Organization.Create(
-         request.Type,
-         request.Type.Equals(OrganizationType.Company) ? request.Code : _organizationService.GetRandomCode(),
-         request.Type.Equals(OrganizationType.Company) ? request.Name : request.User.Name,
+         request.Code,
+         request.Name,
          request.Description,
-         request.DefaultLanguage
+         request.DefaultLanguage,
+         request.CountryLkpId
       );
 
       if (result.HasError)
@@ -120,7 +118,7 @@ public class RegisterOrchestrator(
          RetentionPolicy.LongTerm,
          description: $"Created organization {organization.Name}",
          targetId: organization.Id,
-         metadata: new { organization.Code, organization.Type, AdministratorId = user.Id },
+         metadata: new { organization.Code, organization.CountryLkpId, AdministratorId = user.Id },
          cancellationToken: cancellationToken);
 
       await _eventPublisher.NotifyUserAsync(

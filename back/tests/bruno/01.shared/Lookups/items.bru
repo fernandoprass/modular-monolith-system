@@ -5,17 +5,17 @@ meta {
 }
 
 get {
-  url: {{host.shared}}/api/{{version}}/shared/lookups/items?type=country-subdivision&languageCode=en-US&take=25&parentId=01a22bf5-01ea-737e-a4bc-8c4101e4b016
+  url: {{host.shared}}/api/{{version}}/shared/lookups/items?type=country-subdivision&languageCode=pt-Br&take=25&parentId=01a22bf5-01ea-737e-a4bc-8c4101e4b016&search=ron
   body: none
   auth: bearer
 }
 
 params:query {
   type: country-subdivision
-  languageCode: en-US
+  languageCode: pt-Br
   take: 25
   parentId: 01a22bf5-01ea-737e-a4bc-8c4101e4b016
-  ~search: bra
+  search: ron
   ~selectedId: 
   ~includeInactive: false
 }

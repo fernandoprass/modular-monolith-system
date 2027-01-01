@@ -5,7 +5,6 @@ using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Domain.Entities;
-using IAM.Domain.Enums;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Messages;
 using IAM.Domain.QueryRepositories;
@@ -70,12 +69,12 @@ public class RegisterOrchestratorTests
       var userDto = new UserDto { Id = userId, Email = request.Email, OrganizationId = organizationId };
       var organizationDto = new OrganizationDto(
          organizationId,
-         OrganizationType.Company,
          "ORG",
          "Organization Name",
          "description",
          LanguageOptions.English,
-         true);
+         true,
+         Guid.NewGuid());
 
       _organizationQueryRepository.GetByIdAsync(organizationId, Arg.Any<CancellationToken>())
          .Returns(organizationDto);
@@ -232,11 +231,11 @@ public class RegisterOrchestratorTests
    public async Task DeleteOrganizationAsync_ShouldDeleteOrganizationAndUsersAndPublishEvents_WhenOrganizationExists()
    {
       var organization = Organization.Create(
-         OrganizationType.Company,
          "ORG",
          "Organization Name",
          "description",
-         LanguageOptions.English);
+         LanguageOptions.English,
+         Guid.NewGuid());
       var firstUser = User.Create("First User", "first@test.com", "hash", DateTime.UtcNow, LanguageOptions.English, organization.Id);
       var secondUser = User.Create("Second User", "second@test.com", "hash", DateTime.UtcNow, LanguageOptions.English, organization.Id);
 
@@ -286,11 +285,11 @@ public class RegisterOrchestratorTests
    private static OrganizationCreateRequest CreateOrganizationRequest()
    {
       return new OrganizationCreateRequest(
-         OrganizationType.Company,
          "Organization Name",
          "ORG",
          "description",
          LanguageOptions.PortugueseBrazil,
+         Guid.NewGuid(),
          new OrganizationUserCreateRequest("Admin User", "admin@example.com", "Strong#Pass123"));
    }
 }

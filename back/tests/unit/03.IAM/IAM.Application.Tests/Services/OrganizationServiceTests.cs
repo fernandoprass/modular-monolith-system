@@ -4,7 +4,6 @@ using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Domain.Entities;
-using IAM.Domain.Enums;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Messages;
 using IAM.Domain.QueryRepositories;
@@ -50,7 +49,7 @@ public class OrganizationServiceTests
    [Fact]
    public async Task ValidateCreateOrganizationAsync_WhenValidatorSucceeds_ReturnsSuccess()
    {
-      var request = GetOrganizationCreateRequest(OrganizationType.Company, "Organization Name", "Code1");
+      var request = GetOrganizationCreateRequest("Organization Name", "Code1", Guid.NewGuid());
 
       _organizationQueryRepository.ExistsByCodeAsync(request.Code, Arg.Any<CancellationToken>()).Returns(false);
       _organizationValidator.ValidateCreate(request, false).Returns(Result.Success());
@@ -63,7 +62,7 @@ public class OrganizationServiceTests
    [Fact]
    public async Task ValidateCreateOrganizationAsync_WhenValidatorFails_ReturnsFailure()
    {
-      var request = GetOrganizationCreateRequest(OrganizationType.Company, "Organization Name", "Code1");
+      var request = GetOrganizationCreateRequest("Organization Name", "Code1", Guid.NewGuid());
 
       _organizationQueryRepository.ExistsByCodeAsync(request.Code, Arg.Any<CancellationToken>()).Returns(true);
       _organizationValidator.ValidateCreate(request, true).Returns(Result.Failure(OrganizationErrorMessages.DuplicateCode(request.Code)));
@@ -77,7 +76,7 @@ public class OrganizationServiceTests
    public async Task GetByIdAsync_WhenOrganizationExists_ReturnsOrganizationDto()
    {
       var id = Guid.NewGuid();
-      var expected = new OrganizationDto(Id: id, Type: OrganizationType.Company, Code: "ABC", Name: "Test", Description: null, LanguageOptions.English, IsActive: true);
+      var expected = new OrganizationDto(Id: id, Code: "ABC", Name: "Test", Description: null, LanguageOptions.English, IsActive: true, CountryLkpId: Guid.NewGuid());
 
       _userContext.OrganizationId.Returns(id);
       _organizationQueryRepository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(expected);
@@ -103,7 +102,7 @@ public class OrganizationServiceTests
       var organizationId = Guid.NewGuid();
       var request = new OrganizationSearchRequest(Code: "ABC", Name: "SearchName", OrganizationId: organizationId);
       var expected = new PagedResultDto<OrganizationDto>(
-         [new(Id: organizationId, Type: OrganizationType.Company, Code: "ABC", Name: request.Name!, Description: null, LanguageOptions.English, IsActive: true)],
+         [new(Id: organizationId, Code: "ABC", Name: request.Name!, Description: null, LanguageOptions.English, IsActive: true, CountryLkpId: Guid.NewGuid())],
          1,
          25,
          1,
@@ -143,9 +142,9 @@ public class OrganizationServiceTests
    public async Task UpdateAsync_WhenOwnershipAndValidatorSucceed_ReturnsSuccess()
    {
       var id = Guid.NewGuid();
-      var request = GetOrganizationUpdateRequest("New Organization Name", "description", true);
+      var request = GetOrganizationUpdateRequest("New Organization Name", "description", true, Guid.NewGuid());
 
-      var organization = Organization.Create(OrganizationType.Company, "OriginalCode", "Original Name", "description", LanguageOptions.English);
+      var organization = Organization.Create("OriginalCode", "Original Name", "description", LanguageOptions.English, Guid.NewGuid());
 
       _userContext.OrganizationId.Returns(id);
       _organizationRepository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(organization);
@@ -172,8 +171,8 @@ public class OrganizationServiceTests
    public async Task UpdateAsync_WhenValidatorFails_ReturnsFailure()
    {
       var id = Guid.NewGuid();
-      var request = GetOrganizationUpdateRequest(string.Empty, "description", true);
-      var organization = Organization.Create(OrganizationType.Company, "OriginalCode", "Original Name", "description", LanguageOptions.English);
+      var request = GetOrganizationUpdateRequest(string.Empty, "description", true, Guid.NewGuid());
+      var organization = Organization.Create("OriginalCode", "Original Name", "description", LanguageOptions.English, Guid.NewGuid());
 
       _userContext.OrganizationId.Returns(id);
       _organizationRepository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(organization);
@@ -189,7 +188,7 @@ public class OrganizationServiceTests
    {
       var id = Guid.NewGuid();
       var request = new OrganizationUpdateCodeRequest("NEWCODE");
-      var organization = Organization.Create(OrganizationType.Company, "OriginalCode", "Original Name", "description", LanguageOptions.English);
+      var organization = Organization.Create("OriginalCode", "Original Name", "description", LanguageOptions.English, Guid.NewGuid());
 
       _userContext.OrganizationId.Returns(id);
       _organizationRepository.GetByCodeAsync(request.Code, Arg.Any<CancellationToken>()).Returns((Organization)null);
@@ -217,7 +216,7 @@ public class OrganizationServiceTests
    {
       var id = Guid.NewGuid();
       var request = new OrganizationUpdateCodeRequest("EXISTING");
-      var existingOrganization = Organization.Create(OrganizationType.Company, "EXISTING", "Original Name", "description", LanguageOptions.English);
+      var existingOrganization = Organization.Create("EXISTING", "Original Name", "description", LanguageOptions.English, Guid.NewGuid());
 
       _userContext.OrganizationId.Returns(id);
       _organizationRepository.GetByCodeAsync(request.Code, Arg.Any<CancellationToken>()).Returns(existingOrganization);
@@ -246,16 +245,16 @@ public class OrganizationServiceTests
       _unitOfWork.Organizations.DidNotReceive().Update(Arg.Any<Organization>());
    }
 
-   private static OrganizationCreateRequest GetOrganizationCreateRequest(OrganizationType type, string name, string code)
+   private static OrganizationCreateRequest GetOrganizationCreateRequest(string name, string code, Guid countryLkpId)
    {
       var user = new OrganizationUserCreateRequest(string.Empty, string.Empty, string.Empty);
-      var request = new OrganizationCreateRequest(type, name, code, "some description", LanguageOptions.English, user);
+      var request = new OrganizationCreateRequest(name, code, "some description", LanguageOptions.English, countryLkpId, user);
       return request;
    }
 
-   private static OrganizationUpdateRequest GetOrganizationUpdateRequest(string name, string description, bool isActive)
+   private static OrganizationUpdateRequest GetOrganizationUpdateRequest(string name, string description, bool isActive, Guid countryLkpId)
    {
-      var request = new OrganizationUpdateRequest(name, description, isActive, LanguageOptions.English);
+      var request = new OrganizationUpdateRequest(name, description, isActive, LanguageOptions.English, countryLkpId);
       return request;
    }
 }

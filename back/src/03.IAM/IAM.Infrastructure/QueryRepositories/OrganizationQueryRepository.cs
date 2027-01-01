@@ -16,7 +16,7 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
       return await _dbContext.Organizations
           .AsNoTracking()
           .Where(c => c.Id == id)
-          .Select(c => new OrganizationDto(c.Id, c.Type, c.Code, c.Name, c.Description, c.DefaultLanguage, c.IsActive))
+          .Select(c => new OrganizationDto(c.Id, c.Code, c.Name, c.Description, c.DefaultLanguage, c.IsActive, c.CountryLkpId))
           .SingleOrDefaultAsync(cancellationToken);
    }
 
@@ -27,11 +27,6 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
       if (request.OrganizationId.HasValue)
       {
          query = query.Where(org => org.Id == request.OrganizationId.Value);
-      }
-
-      if (request.Type.HasValue)
-      {
-         query = query.Where(org => org.Type == request.Type.Value);
       }
 
       if (!string.IsNullOrWhiteSpace(request.Code))
@@ -49,6 +44,10 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
          query = query.Where(org => org.IsActive == request.IsActive.Value);
       }
 
+      if (request.CountryLkpId.HasValue)
+      {
+         query = query.Where(org => org.CountryLkpId == request.CountryLkpId.Value);
+      }
 
       var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
       var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
@@ -58,7 +57,7 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
          .OrderBy(org => org.Name)
          .Skip((pageNumber - 1) * pageSize)
          .Take(pageSize)
-         .Select(org => new OrganizationDto(org.Id, org.Type, org.Code, org.Name, org.Description, org.DefaultLanguage, org.IsActive))
+         .Select(org => new OrganizationDto(org.Id, org.Code, org.Name, org.Description, org.DefaultLanguage, org.IsActive, org.CountryLkpId))
          .ToListAsync(cancellationToken);
 
       var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);

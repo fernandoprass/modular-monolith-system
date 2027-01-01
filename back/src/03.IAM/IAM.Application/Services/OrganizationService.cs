@@ -96,7 +96,7 @@ public class OrganizationService(
             return Result.Failure(validation.Messages);
          }
 
-         organization!.Update(request.Name, request.Description, request.IsActive, request.DefaultLanguage);
+         organization!.Update(request.Name, request.Description, request.IsActive, request.DefaultLanguage, request.CountryLkpId);
 
          var result = await CommitUpdateAsync(organization, ct);
 

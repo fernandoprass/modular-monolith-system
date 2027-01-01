@@ -1,7 +1,6 @@
 using IAM.Application.Contracts;
 using IAM.Domain;
 using IAM.Domain.DTOs.Requests;
-using IAM.Domain.Enums;
 using IAM.Domain.Messages;
 using Myce.FluentValidator;
 using Myce.Response;
@@ -18,9 +17,8 @@ public class OrganizationValidator : IOrganizationValidator
    public Result ValidateCreate(OrganizationCreateRequest request, bool newCodeExists)
    {
       var validator = new FluentValidator<OrganizationCreateRequest>()
-          .RuleFor(x => x.Type).IsInEnum( OrganizationErrorMessages.InvalidType())
           .RuleFor(x => x.Name).ApplyTemplate(ValidatorTemplates.NameRules)
-          .RuleFor(x => x.Code).If(x => x.Type.Equals(OrganizationType.Company), x => x.ApplyTemplate(CodeRules))
+          .RuleFor(x => x.Code).ApplyTemplate(CodeRules)
           .RuleFor(x => x.User).IsNotNull() //just to ensure the user object is provided, validation is done in UserValidator
           .RuleFor(x => x.DefaultLanguage).IsRequired()
           .RuleForValue(LanguageOptions.IsSupported(request.DefaultLanguage)).IsTrue(new InvalidLanguageError(request.DefaultLanguage!))

@@ -5,5 +5,6 @@ public sealed record OrganizationUpdateRequest
     string Name,
     string? Description,
     bool IsActive,
-    string DefaultLanguage
+    string DefaultLanguage,
+    Guid CountryLkpId
 );

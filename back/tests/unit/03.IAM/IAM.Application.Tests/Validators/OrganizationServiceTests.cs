@@ -1,7 +1,6 @@
 ﻿using FluentAssertions;
 using IAM.Application.Validators;
 using IAM.Domain.DTOs.Requests;
-using IAM.Domain.Enums;
 using IAM.Domain.Messages;
 using Shared.Domain;
 
@@ -19,14 +18,12 @@ public class OrganizationValidatorTests
    #region ValidateCreate Tests
 
    [Theory]
-   [InlineData(OrganizationType.Company, "Valid Company Name", "ABC123", false, true)] // Valid Company
-   [InlineData(OrganizationType.Individual, "Valid Individual", "1", false, true)]    // Valid Individual (Code rules are ignored)
-   [InlineData(OrganizationType.Company, "Valid Name", "DUP123", true, false)]    // Invalid: Duplicate Code  
-   [InlineData(OrganizationType.Company, "Valid Name", "AB", false, false)]       // Invalid: Company Code too short 
-   [InlineData(OrganizationType.Company, "Valid Name", "A_1", false, false)]      // Invalid: Company Code not alphanumeric    
-   [InlineData(OrganizationType.Company, "", "ABC123", false, false)]             // Invalid: Title empty (Assuming ValidatorTemplate.NameRules requires it)
+   [InlineData("Valid Company Name", "ABC123", false, true)] // Valid Company
+   [InlineData("Valid Name", "DUP123", true, false)]    // Invalid: Duplicate Code  
+   [InlineData("Valid Name", "AB", false, false)]       // Invalid: Company Code too short 
+   [InlineData("Valid Name", "A_1", false, false)]      // Invalid: Company Code not alphanumeric    
+   [InlineData("", "ABC123", false, false)]             // Invalid: Title empty (Assuming ValidatorTemplate.NameRules requires it)
    public void ValidateCreate_ShouldProcessAllRules(
-       OrganizationType type,
        string name,
        string code,
        bool codeExists,
@@ -35,7 +32,7 @@ public class OrganizationValidatorTests
       //just to provid a user, validation is done in UserValidator
       var user = new OrganizationUserCreateRequest(string.Empty, string.Empty, string.Empty);
 
-      var request = new OrganizationCreateRequest(type, name, code, "description", LanguageOptions.English, user);
+      var request = new OrganizationCreateRequest(name, code, "description", LanguageOptions.English, Guid.NewGuid(), user);
 
       var result = _validator.ValidateCreate(request, codeExists);
 
@@ -43,8 +40,7 @@ public class OrganizationValidatorTests
 
       if (!expectedSuccess && codeExists)
       {
-         //todo fix test
-         //    result.Messages.Should().Contain(m => m is OrganizationDuplicateCodeError);
+           result.Messages.Should().Contain(m => m.Text == "fix it");
       }
    }
 
@@ -59,7 +55,7 @@ public class OrganizationValidatorTests
    [InlineData("Ab", true, false)] // Assuming min length 3 in NameRules
    public void ValidateUpdate_ShouldValidateName(string name, bool organizationExists, bool expectedSuccess)
    {
-      var request = new OrganizationUpdateRequest(name, string.Empty, IsActive: true, LanguageOptions.English);
+      var request = new OrganizationUpdateRequest(name, string.Empty, IsActive: true, LanguageOptions.English, Guid.NewGuid());
 
       var result = _validator.ValidateUpdate(request, organizationExists);
 
