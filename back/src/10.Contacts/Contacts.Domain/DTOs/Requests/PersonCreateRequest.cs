@@ -5,9 +5,10 @@ namespace Contacts.Domain.DTOs.Requests;
 public sealed record PersonCreateRequest(
    PersonType Type,
    string Name,
-   Guid DocumentTypeId,
+   DocumentType DocumentType,
    string DocumentNumber,
    string Phone,
    string Email,
-   Guid CountryLkpId
+   Guid CountryLkpId,
+   AddressInputDto Address
 );

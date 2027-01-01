@@ -8,6 +8,9 @@ namespace Contacts.Application.Tests.Validators;
 
 public sealed class PersonValidatorTests
 {
+   private static readonly AddressInputDto AddressInput = new(
+      "Main Street", "1", "", "D01", "", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
    private readonly PersonValidator _validator = new();
 
    [Fact]
@@ -27,17 +30,17 @@ public sealed class PersonValidatorTests
       (
          PersonType.Company, 
          "Al",    
-         Guid.Empty,  //DocumentTypeId
+         0,  //DocumentType
          "ABC123",//DocumentNumber 
          "123456789", //Phone
          "test@example",
-         Guid.NewGuid() //CountryLkpId
+         Guid.NewGuid(), AddressInput
       );
 
       var result = _validator.ValidateCreate(request, isDocumentNumberUsed: true);
 
       result.IsSuccess.Should().BeFalse();
-      // Verify all 4 rules failed (DocumentTypeId, DocumentNumber, Name, Email, isDocumentNumberUsed)
+      // Verify all 4 rules failed (DocumentType, DocumentNumber, Name, Email, isDocumentNumberUsed)
       result.Messages.Should().HaveCount(4);
    }
 
@@ -48,7 +51,7 @@ public sealed class PersonValidatorTests
       var entity = Person.Create(
          PersonType.Company,
          "Jane Doe",
-         Guid.NewGuid(),
+         DocumentType.Other,
          "DOC-12345",
          "+3531234567",
          "jane.doe@example.com",
@@ -70,11 +73,11 @@ public sealed class PersonValidatorTests
       var request = new PersonUpdateRequest(
          PersonType.Individual, 
          "AB",            
-         Guid.Empty, 
+         0, 
          string.Empty, 
          "123456789",
          "test@example",
-         Guid.NewGuid()
+         Guid.NewGuid(), AddressInput
       );
 
       var result = _validator.ValidateUpdate(entity, request, isDocumentNumberUsed: true);
@@ -87,21 +90,20 @@ public sealed class PersonValidatorTests
    private static PersonCreateRequest CreateValidRequest() => new(
       PersonType.Individual, 
       "Jane Doe",
-      Guid.NewGuid(),
+      DocumentType.Other,
       "DOC-12345",
       "+3531234567",
       "jane.doe@example.com",
-      Guid.NewGuid()
+      Guid.NewGuid(), AddressInput
    );
 
    private static PersonUpdateRequest CreateValidUpdateRequest() => new(
       PersonType.Company,
       "Jane Doe",
-      Guid.NewGuid(),
+      DocumentType.Other,
       "DOC-12345",
       "+3531234567",
       "jane.doe@example.com",
-      Guid.NewGuid()
+      Guid.NewGuid(), AddressInput
    );
 }
-

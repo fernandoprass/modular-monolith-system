@@ -1,4 +1,5 @@
 using Contacts.Application.Contracts;
+using Contacts.Application.Orchestrators;
 using Contacts.Application.Services;
 using Contacts.Application.Validators;
 using Contacts.Domain.QueryRepositories;
@@ -20,22 +21,26 @@ public class DependencyInjection
 
    private static void RegisterOrchestrators(WebApplicationBuilder builder)
    {
-      //null
+      builder.Services.AddScoped<IPersonOrchestrator, PersonOrchestrator>();
    }
 
    private static void RegisterRepositories(WebApplicationBuilder builder)
    {
+      builder.Services.AddScoped<IAddressRepository, AddressRepository>();
+      builder.Services.AddScoped<IAddressQueryRepository, AddressQueryRepository>();
       builder.Services.AddScoped<IPersonRepository, PersonRepository>();
       builder.Services.AddScoped<IPersonQueryRepository, PersonQueryRepository>();
    }
 
    private static void RegisterServices(WebApplicationBuilder builder)
    {
+      builder.Services.AddScoped<IAddressService, AddressService>();
       builder.Services.AddScoped<IPersonService, PersonService>();
    }
 
    private static void RegisterValidators(WebApplicationBuilder builder)
    {
+      builder.Services.AddScoped<IAddressValidator, AddressValidator>();
       builder.Services.AddScoped<IPersonValidator, PersonValidator>();
    }
 }

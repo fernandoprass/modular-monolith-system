@@ -13,7 +13,7 @@ namespace Contacts.Application.Validators;
 internal sealed record CommonEditField(
    PersonType Type,
    string Name,
-   Guid DocumentTypeId,
+   DocumentType DocumentType,
    string DocumentNumber,
    string Phone,
    string Email,
@@ -27,7 +27,7 @@ internal static class PersonRequestMapper
        new(
            request.Type,
            request.Name,
-           request.DocumentTypeId,
+           request.DocumentType,
            request.DocumentNumber,
            request.Phone,
            request.Email,
@@ -39,7 +39,7 @@ internal static class PersonRequestMapper
        new(
            request.Type,
            request.Name,
-           request.DocumentTypeId,
+           request.DocumentType,
            request.DocumentNumber,
            request.Phone,
            request.Email,
@@ -53,7 +53,7 @@ public sealed class PersonValidator : IPersonValidator
    {
       return new FluentValidator<CommonEditField>()
          .RuleFor(x => x.Type).IsRequired().IsInEnum()
-         .RuleFor(x => x.DocumentTypeId).IsRequired().IsNotEqualTo(Guid.Empty)
+         .RuleFor(x => x.DocumentType).IsRequired().IsInEnum()
          .RuleFor(x => x.DocumentNumber).IsRequired()
          .RuleFor(x => x.Name).IsRequired().MinLength(3)
          .RuleFor(x => x.Email).If(x => !string.IsNullOrWhiteSpace(x.Email), rb => rb.IsValidEmailAddress()) 

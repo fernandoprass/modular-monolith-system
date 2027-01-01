@@ -4,7 +4,8 @@ namespace Contacts.Domain.DTOs.Responses;
 
 public sealed record PersonLiteDto(
     Guid Id, 
+    DocumentType DocumentType,
+    string DocumentNumber,
     PersonType Type,
-    string Name,
-    string Phone
+    string Name
 );

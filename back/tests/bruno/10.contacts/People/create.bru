@@ -16,7 +16,23 @@ auth:bearer {
 
 body:json {
   {
-    "organizationId": "{{organizationId}}"
+    "type": 2,
+    "name": "Jane Doe",
+    "documentType": 1,
+    "documentNumber": "DOC-12345",
+    "phone": "+3531234567",
+    "email": "jane@example.com",
+    "countryLkpId": "{{countryLkpId}}",
+    "address": {
+      "street": "Main Street",
+      "number": "1",
+      "complement": "Unit A",
+      "neighborhood": "Central",
+      "postalCode": "D01",
+      "countryLkpId": "{{countryLkpId}}",
+      "countrySubdivisionLkpId": "{{countrySubdivisionLkpId}}",
+      "cityLkpId": "{{cityLkpId}}"
+    }
   }
 }
 

@@ -5,7 +5,7 @@ meta {
 }
 
 put {
-  url: {{host.contacts}}/api/{{version}}/contacts/people/{personId}
+  url: {{host.contacts}}/api/{{version}}/contacts/people/{{personId}}
   body: json
   auth: bearer
 }
@@ -16,5 +16,22 @@ auth:bearer {
 
 body:json {
   {
+    "type": 2,
+    "name": "Jane Doe",
+    "documentType": 1,
+    "documentNumber": "DOC-12345",
+    "phone": "+3531234567",
+    "email": "jane@example.com",
+    "countryLkpId": "{{countryLkpId}}",
+    "address": {
+      "street": "Main Street",
+      "number": "2",
+      "complement": "Unit A",
+      "neighborhood": "Central",
+      "postalCode": "D01",
+      "countryLkpId": "{{countryLkpId}}",
+      "countrySubdivisionLkpId": "{{countrySubdivisionLkpId}}",
+      "cityLkpId": "{{cityLkpId}}"
+    }
   }
 }
