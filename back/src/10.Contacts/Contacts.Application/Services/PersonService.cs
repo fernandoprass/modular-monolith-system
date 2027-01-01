@@ -50,7 +50,7 @@ public sealed class PersonService(
       CancellationToken cancellationToken = default) =>
       await ExecuteIfUserOwnsAsync(_userContext.OrganizationId, async ct =>
       {
-         var idDocumentNumberUsed = await _queryRepository.IsDocumentNumberUsedAsync(Guid.Empty, request.DocumentTypeId, request.DocumentNumber, ct);
+         var idDocumentNumberUsed = await _queryRepository.IsDocumentNumberUsedAsync(Guid.Empty, request.DocumentType, request.DocumentNumber, ct);
 
          var validation = _validator.ValidateCreate(request, idDocumentNumberUsed);
          if (validation.HasError)
@@ -61,7 +61,7 @@ public sealed class PersonService(
          var entity = Person.Create(
             request.Type,
             request.Name,
-            request.DocumentTypeId,
+            request.DocumentType,
             request.DocumentNumber,
             request.Phone,
             request.Email,
@@ -85,7 +85,7 @@ public sealed class PersonService(
 
       return await ExecuteIfUserOwnsAsync(entity?.OrganizationId, async ct =>
       {
-         var idDocumentNumberUsed = await _queryRepository.IsDocumentNumberUsedAsync(id, request.DocumentTypeId, request.DocumentNumber, ct);
+         var idDocumentNumberUsed = await _queryRepository.IsDocumentNumberUsedAsync(id, request.DocumentType, request.DocumentNumber, ct);
 
          var validation = _validator.ValidateUpdate(entity, request, idDocumentNumberUsed);
          if (validation.HasError)
@@ -96,7 +96,7 @@ public sealed class PersonService(
          entity!.Update(
             request.Type,
             request.Name,
-            request.DocumentTypeId,
+            request.DocumentType,
             request.DocumentNumber,
             request.Phone,
             request.Email,

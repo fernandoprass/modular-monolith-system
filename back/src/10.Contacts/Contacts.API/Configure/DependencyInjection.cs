@@ -25,17 +25,21 @@ public class DependencyInjection
 
    private static void RegisterRepositories(WebApplicationBuilder builder)
    {
+      builder.Services.AddScoped<IAddressRepository, AddressRepository>();
+      builder.Services.AddScoped<IAddressQueryRepository, AddressQueryRepository>();
       builder.Services.AddScoped<IPersonRepository, PersonRepository>();
       builder.Services.AddScoped<IPersonQueryRepository, PersonQueryRepository>();
    }
 
    private static void RegisterServices(WebApplicationBuilder builder)
    {
+      builder.Services.AddScoped<IAddressService, AddressService>();
       builder.Services.AddScoped<IPersonService, PersonService>();
    }
 
    private static void RegisterValidators(WebApplicationBuilder builder)
    {
+      builder.Services.AddScoped<IAddressValidator, AddressValidator>();
       builder.Services.AddScoped<IPersonValidator, PersonValidator>();
    }
 }

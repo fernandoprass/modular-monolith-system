@@ -51,9 +51,9 @@ namespace Contacts.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("document_number");
 
-                    b.Property<Guid>("DocumentTypeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("document_type_id");
+                    b.Property<byte>("DocumentType")
+                        .HasColumnType("smallint")
+                        .HasColumnName("document_type");
 
                     b.Property<string>("Email")
                         .IsRequired()

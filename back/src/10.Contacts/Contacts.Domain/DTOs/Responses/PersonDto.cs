@@ -6,7 +6,7 @@ public sealed record PersonDto(
     Guid Id,
     PersonType Type,
     string Name,
-    Guid DocumentTypeId,
+    DocumentType DocumentType,
     string DocumentNumber,
     string Phone,
     string Email,

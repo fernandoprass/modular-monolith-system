@@ -5,7 +5,7 @@ namespace Contacts.Domain.DTOs.Requests;
 public sealed record PersonUpdateRequest(
    PersonType Type,
    string Name,
-   Guid DocumentTypeId,
+   DocumentType DocumentType,
    string DocumentNumber,
    string Phone,
    string Email,

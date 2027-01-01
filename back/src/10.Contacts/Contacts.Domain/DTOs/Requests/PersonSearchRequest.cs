@@ -4,7 +4,7 @@ namespace Contacts.Domain.DTOs.Requests;
 
 public sealed record PersonSearchRequest(
    PersonType? Type,
-   Guid? DocumentTypeId,
+   DocumentType? DocumentType,
    string DocumentNumber,
    string Name,
    string Email,

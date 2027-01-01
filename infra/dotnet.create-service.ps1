@@ -1,10 +1,10 @@
 # Edit these values before running the script from any directory.
 $PROJECT_NAME      = "10.Contacts"    # "01.Shared", "02.Sentinel", "03.IAM", ...
-$CLASS_NAME        = "DocumentType"     # "Person", "Address", "Type", ...
-$CLASS_NAME_PLURAL = "DocumentTypes"     # Optional override (e.g. "People"); leave blank to auto-pluralize.
+$CLASS_NAME        = "Address"     # "Person", "Address", "Type", ...
+$CLASS_NAME_PLURAL = "Addresses"     # Optional override (e.g. "People"); leave blank to auto-pluralize.
 $CONTROLLER        = "N"          # Y or N
 $REPOSITORY        = "Y"          # Y or N
-$PERMISSIONS       = "Y"          # N reuses existing permission constants for controllers.
+$PERMISSIONS       = "N"          # N reuses existing permission constants for controllers.
 $AUDIT_LOG         = "Y"          # Successful writes only. Review these policies per feature.
 $AUDIT_PRIVACY     = "High"
 $AUDIT_RETENTION   = "Standard"

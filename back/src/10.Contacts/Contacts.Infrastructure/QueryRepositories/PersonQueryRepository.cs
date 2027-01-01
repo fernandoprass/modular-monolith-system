@@ -1,5 +1,6 @@
 using Contacts.Domain.DTOs.Requests;
 using Contacts.Domain.DTOs.Responses;
+using Contacts.Domain.Enums;
 using Contacts.Domain.Mappers;
 using Contacts.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
@@ -37,17 +38,17 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
 
       if (!string.IsNullOrWhiteSpace(request.Name))
       {
-         query = query.Where(u => EF.Functions.ILike(u.Name, $"%{request.Name}%"));
+         query = query.Where(p => EF.Functions.ILike(p.Name, $"%{request.Name}%"));
       }
 
       if (!string.IsNullOrWhiteSpace(request.Email))
       {
-         query = query.Where(u => EF.Functions.ILike(u.Email, $"{request.Email}%"));
+         query = query.Where(p => EF.Functions.ILike(p.Email, $"{request.Email}%"));
       }
 
-      if (request.DocumentTypeId.HasValue)
+      if (request.DocumentType.HasValue)
       {
-         query = query.Where(p => p.DocumentTypeId == request.DocumentTypeId);
+         query = query.Where(p => p.DocumentType == request.DocumentType);
       }
 
       if (!string.IsNullOrWhiteSpace(request.DocumentNumber))
@@ -77,11 +78,11 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
          .AnyAsync(x => x.Id == id && 
                    x.OrganizationId == _userContext.OrganizationId, cancellationToken);
 
-   public Task<bool> IsDocumentNumberUsedAsync(Guid id, Guid documentTypeId, string documentNumber, CancellationToken cancellationToken = default) =>
+   public Task<bool> IsDocumentNumberUsedAsync(Guid id, DocumentType documentType, string documentNumber, CancellationToken cancellationToken = default) =>
       _dbContext.People
          .AsNoTracking()
          .AnyAsync(x => x.Id != id && 
-                   x.DocumentTypeId == documentTypeId && 
+                   x.DocumentType == documentType && 
                    x.DocumentNumber == documentNumber && 
                    x.OrganizationId == _userContext.OrganizationId, cancellationToken);
 }

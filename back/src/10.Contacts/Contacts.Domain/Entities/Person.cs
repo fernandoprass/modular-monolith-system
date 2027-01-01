@@ -9,17 +9,19 @@ public class Person : EntityAudited
    public required string Name { get; set; }
    public string Phone { get; set; }
    public string Email { get; set; }
+   public DocumentType DocumentType { get; set; }
    public string DocumentNumber { get; set; }
    public Guid CountryLkpId { get; set; }
-   public Guid DocumentTypeId { get; set; }
    public Guid OrganizationId { get; private set; }
 
    private Person() { }
 
+   public ICollection<Address> Addresses { get; set; } = new List<Address>();
+
    public static Person Create(
       PersonType type, 
       string name, 
-      Guid documentType, 
+      DocumentType documentType, 
       string documentNumber, 
       string phone, 
       string email, 
@@ -30,7 +32,7 @@ public class Person : EntityAudited
          Id = Guid.CreateVersion7(),
          Type = type,
          Name = name,
-         DocumentTypeId = documentType,
+         DocumentType = documentType,
          DocumentNumber = documentNumber,
          Phone = phone,
          Email = email,
@@ -40,7 +42,7 @@ public class Person : EntityAudited
 
    public void Update(PersonType type,
       string name,
-      Guid documentType,
+      DocumentType documentType,
       string documentNumber,
       string phone,
       string email,
@@ -48,7 +50,7 @@ public class Person : EntityAudited
    {
       Type = type;
       Name = name;
-      DocumentTypeId = documentType;
+      DocumentType = documentType;
       DocumentNumber = documentNumber;
       Phone = phone;
       Email = email;

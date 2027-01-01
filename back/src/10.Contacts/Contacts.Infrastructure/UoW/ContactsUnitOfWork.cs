@@ -10,6 +10,7 @@ internal sealed class ContactsUnitOfWork(ContactsDbContext dbContext, IUserConte
    : UnitOfWork<ContactsDbContext>(dbContext, userContext), IContactsUnitOfWork
 {
    private readonly ContactsDbContext _dbContext = dbContext;
-
+   public IAddressRepository Addresses { get; } = new AddressRepository(dbContext);
    public IPersonRepository People => new PersonRepository(_dbContext);
+
 }

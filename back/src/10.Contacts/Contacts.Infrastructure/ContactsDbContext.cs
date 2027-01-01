@@ -7,6 +7,7 @@ namespace Contacts.Infrastructure;
 
 public sealed class ContactsDbContext(DbContextOptions<ContactsDbContext> options) : DbContext(options)
 {
+   public DbSet<Contacts.Domain.Entities.Address> Addresses { get; set; }
    public DbSet<Person> People { get; set; }
    protected override void OnModelCreating(ModelBuilder modelBuilder)
    {
