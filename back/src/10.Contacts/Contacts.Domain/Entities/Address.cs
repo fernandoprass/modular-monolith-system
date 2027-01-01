@@ -1,5 +1,4 @@
 using Shared.Domain.Entities;
-using System.Security.Cryptography.X509Certificates;
 
 namespace Contacts.Domain.Entities;
 

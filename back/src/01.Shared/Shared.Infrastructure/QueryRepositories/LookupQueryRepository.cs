@@ -39,22 +39,34 @@ internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalo
    {
       var query = BuildScopedQuery(new LookupSearchRequest(Type: request.Type, ParentId: request.ParentId,
          OrganizationId: request.OrganizationId), authorizedOrganizationId);
-      var localized = Localize(query, request.LanguageCode);
-      var matches = localized.Where(x => request.IncludeInactive || x.Lookup.IsActive);
-      if (!string.IsNullOrWhiteSpace(request.Search))
+      var active = request.IncludeInactive ? query : query.Where(x => x.IsActive);
+      var take = Math.Min(request.Take, SharedConst.Pagination.MaxPageSize);
+      IQueryable<LocalizedLookup> page;
+      if (sortedBy == LookupSortBy.Code && string.IsNullOrWhiteSpace(request.Search))
       {
-         var pattern = "%" + EscapeLike(request.Search.Trim()) + "%";
-         matches = matches.Where(x => EF.Functions.ILike(x.Lookup.Code, pattern, "\\") || EF.Functions.ILike(x.Value, pattern, "\\"));
+         // Only this ordering can select the page without reading translations.
+         var candidates = active.OrderBy(x => x.Code).ThenBy(x => x.Id).Take(take);
+         page = Localize(candidates, request.LanguageCode);
+      }
+      else
+      {
+         var matches = Localize(active, request.LanguageCode);
+         if (!string.IsNullOrWhiteSpace(request.Search))
+         {
+            var pattern = "%" + EscapeLike(request.Search.Trim()) + "%";
+            matches = matches.Where(x => EF.Functions.ILike(x.Lookup.Code, pattern, "\\") ||
+               EF.Functions.ILike(x.Value, pattern, "\\"));
+         }
+         page = ApplyOrdering(matches, sortedBy).Take(take);
       }
 
-      var ordered = ApplyOrdering(matches, sortedBy);
-      var items = await ordered.Take(Math.Min(request.Take, SharedConst.Pagination.MaxPageSize))
-         .Select(x => new LookupItemDto(x.Lookup.Id, x.Lookup.Code, x.Value, x.Lookup.IsActive)).ToListAsync(cancellationToken);
+      var items = await page.Select(x => new LookupItemDto(x.Lookup.Id, x.Lookup.Code, x.Value, x.Lookup.IsActive))
+         .ToListAsync(cancellationToken);
 
       // Preserve the saved selection, including inactive items, without widening tenant/type/parent scope.
       if (request.SelectedId.HasValue && items.All(x => x.Id != request.SelectedId.Value))
       {
-         var selected = await localized.Where(x => x.Lookup.Id == request.SelectedId.Value)
+         var selected = await Localize(query.Where(x => x.Id == request.SelectedId.Value), request.LanguageCode)
             .Select(x => new LookupItemDto(x.Lookup.Id, x.Lookup.Code, x.Value, x.Lookup.IsActive))
             .SingleOrDefaultAsync(cancellationToken);
          if (selected != null) items.Add(selected);
@@ -79,7 +91,7 @@ internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalo
       var filterByValue = !string.IsNullOrWhiteSpace(request.Value);
       if (filterByValue)
       {
-         var pattern = "%" + EscapeLike(request.Value.Trim()) + "%";
+         var pattern = "%" + EscapeLike(request.Value!.Trim()) + "%";
          localized = localized.Where(x => EF.Functions.ILike(x.Value, pattern, "\\"));
       }
       var pageSize = Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
@@ -120,19 +132,19 @@ internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalo
    private IQueryable<LocalizedLookup> Localize(IQueryable<Lookup> query, string? languageCode)
    {
       var language = LanguageOptions.Normalize(languageCode ?? SharedConst.System.DefaultLanguage);
-      var translations = dbContext.LookupTranslations.AsNoTracking().Where(t => t.IsActive);
+      var translations = dbContext.LookupTranslations.AsNoTracking()
+         .Where(t => t.IsActive)
+         .OrderBy(t => t.LanguageCode == language ? 0 :
+            t.LanguageCode == SharedConst.System.DefaultLanguage ? 1 : 2)
+         .ThenBy(t => t.LanguageCode);
+
       return from lookup in query
-             from translation in translations
-                .Where(t => t.LookupId == lookup.Id)
-                .OrderBy(t => t.LanguageCode == language ? 0 :
-                   t.LanguageCode == SharedConst.System.DefaultLanguage ? 1 : 2)
-                .ThenBy(t => t.LanguageCode)
-                .Take(1).DefaultIfEmpty()
              select new LocalizedLookup
              {
                 Lookup = lookup,
-                Value = translation.Value ?? lookup.Code,
-                LanguageCode = translation.LanguageCode
+                // Scalar projections let PostgreSQL use the lookup_id index and skip unused fields.
+                Value = translations.Where(t => t.LookupId == lookup.Id).Select(t => t.Value).FirstOrDefault() ?? lookup.Code,
+                LanguageCode = translations.Where(t => t.LookupId == lookup.Id).Select(t => t.LanguageCode).FirstOrDefault()
              };
    }
 

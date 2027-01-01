@@ -103,6 +103,35 @@ public class LookupEndToEndTests(IamFixture fixture)
       Assert.Equal(label.Value, Assert.Single(result.Items).Value);
    }
 
+   // Scenario: Load the first page of a code-sorted selector
+   // Given a Portuguese-only name and a later code
+   // When the English selector requests one item without a search term
+   // Then the lowest code is returned with its Portuguese label
+   // And a saved selection outside the page remains available
+   [Fact]
+   public async Task CodeSortedSelectorKeepsSelectionOutsideThePage()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var admin = await fixture.LoginSystemAdministratorAsync(ct);
+      async Task<Guid> CreateAsync(string code, string value)
+      {
+         var label = new LookupTranslationRequest(LanguageOptions.PortugueseBrazil, code, value, null, true);
+         using var response = await admin.SendAsync(HttpMethod.Post, Route,
+            new LookupCreateRequest(Type, null, null, true, [label]), ct);
+         await response.EnsureSuccessStatusCodeAsync(ct);
+         return (await response.ReadResultDataAsync<LookupDto>(ct)).Id;
+      }
+
+      var selected = await CreateAsync("ZZ", "Azul");
+      var first = await CreateAsync("AA", "Verde");
+      using var response = await admin.SendAsync(HttpMethod.Get,
+         $"{Route}/items?type={Type}&languageCode=en-US&take=1&selectedId={selected}", cancellationToken: ct);
+      await response.EnsureSuccessStatusCodeAsync(ct);
+      var result = await response.ReadResultDataAsync<LookupItemsResponse>(ct);
+      Assert.Equal(new[] { first, selected }, result.Items.Select(x => x.Id));
+      Assert.Equal("Verde", result.Items[0].Value);
+   }
+
    // Scenario: Manage an editable lookup through the Core host
    // Given an editable lookup type and a system administrator
    // When the administrator creates a lookup and changes its English label

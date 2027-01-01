@@ -129,6 +129,31 @@ public class LookupItemsQueryTests
       parent!.Value.Should().Be(expected);
    }
 
+   [Fact]
+   public async Task SelectorCodePagePreservesScopeAndIncludesSavedInactiveSelection()
+   {
+      await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
+         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+      var tenant = Guid.NewGuid();
+      var parent = Guid.NewGuid();
+      Lookup Item(string code, Guid? owner, bool active = true) => Lookup.Create(
+         new("city", parent, owner, active, [new("pt-BR", code, "Porto", null, true)]));
+      var foreign = Item("AA", Guid.NewGuid());
+      var saved = Item("BB", tenant, false);
+      var first = Item("CC", null);
+      var next = Item("DD", tenant);
+      var token = TestContext.Current.CancellationToken;
+      db.Lookups.AddRange(next, first, saved, foreign);
+      await db.SaveChangesAsync(token);
+      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
+      var request = new LookupItemsRequest("city", ParentId: parent, LanguageCode: "en-US", Take: 1, SelectedId: saved.Id);
+
+      var items = await repository.GetItemsAsync(request, tenant, LookupSortBy.Code, token);
+
+      items.Select(x => x.Id).Should().Equal(first.Id, saved.Id);
+      items.Should().OnlyContain(x => x.Value == "Porto");
+   }
+
    private sealed class ItemsDbContext(DbContextOptions<SharedDbContext> options) : SharedDbContext(options)
    {
       protected override void OnModelCreating(ModelBuilder modelBuilder)
