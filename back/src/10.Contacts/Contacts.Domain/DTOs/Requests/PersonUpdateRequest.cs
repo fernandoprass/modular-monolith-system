@@ -9,5 +9,6 @@ public sealed record PersonUpdateRequest(
    string DocumentNumber,
    string Phone,
    string Email,
-   Guid CountryLkpId
+   Guid CountryLkpId,
+   AddressInputDto Address
 );

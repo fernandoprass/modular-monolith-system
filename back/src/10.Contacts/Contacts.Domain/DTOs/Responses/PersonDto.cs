@@ -11,5 +11,6 @@ public sealed record PersonDto(
     string Phone,
     string Email,
     Guid CountryLkpId,
-    Guid OrganizationId
+    Guid OrganizationId,
+    AddressDto? Address
 );

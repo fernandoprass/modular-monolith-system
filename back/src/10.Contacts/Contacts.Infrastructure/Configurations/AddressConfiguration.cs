@@ -18,7 +18,7 @@ public sealed class AddressConfiguration : BaseAuditedConfiguration<Address>
       builder.Property(item => item.CountrySubdivisionLkpId).IsRequired();
       builder.Property(item => item.CityLkpId).IsRequired();
 
-      builder.HasIndex(p => new {p.PersonId });
+      builder.HasIndex(p => p.PersonId).IsUnique();
 
       builder.HasOne(p => p.Person)
        .WithMany(c => c.Addresses)

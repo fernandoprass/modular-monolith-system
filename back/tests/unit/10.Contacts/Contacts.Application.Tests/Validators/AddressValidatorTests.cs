@@ -11,21 +11,13 @@ public sealed class AddressValidatorTests
    [Theory]
    [InlineData(true, true)]
    [InlineData(false, false)]
-   public void ValidateCreate_ChecksOrganizationId(bool hasOrganizationId, bool expectedSuccess)
+   public void ValidateInput_RequiresCityId(bool hasCityId, bool expectedSuccess)
    {
-      var orgId = hasOrganizationId ? Guid.NewGuid() : Guid.Empty;
-      var request = new AddressCreateRequest();
+      var cityId = hasCityId ? Guid.NewGuid() : Guid.Empty;
+      var request = new AddressInputDto("Main", "1", "", "D01", "", Guid.NewGuid(), Guid.NewGuid(), cityId);
 
-      var result = _validator.ValidateCreate(request, orgId);
+      var result = _validator.ValidateInput(request);
 
       result.IsSuccess.Should().Be(expectedSuccess);
-   }
-
-   [Fact]
-   public void ValidateUpdate_WhenEntityIsNull_Fails()
-   {
-      var result = _validator.ValidateUpdate(null, new AddressUpdateRequest());
-
-      result.IsSuccess.Should().BeFalse();
    }
 }

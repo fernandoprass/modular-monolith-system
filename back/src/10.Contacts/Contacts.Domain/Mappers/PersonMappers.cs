@@ -5,7 +5,7 @@ namespace Contacts.Domain.Mappers;
 
 public static class PersonMappers
 {
-   public static PersonDto ToPersonDto(this Person entity) =>
+   public static PersonDto ToPersonDto(this Person entity, Address? address) =>
       new(entity.Id, 
           entity.Type, 
           entity.Name, 
@@ -14,7 +14,8 @@ public static class PersonMappers
           entity.Phone, 
           entity.Email,
           entity.CountryLkpId,
-          entity.OrganizationId
+          entity.OrganizationId,
+          address?.ToAddressDto()
       );
 
    public static PersonLiteDto ToPersonLiteDto(this Person entity) =>

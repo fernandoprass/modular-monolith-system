@@ -8,6 +8,9 @@ namespace Contacts.Application.Tests.Validators;
 
 public sealed class PersonValidatorTests
 {
+   private static readonly AddressInputDto AddressInput = new(
+      "Main Street", "1", "", "D01", "", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
    private readonly PersonValidator _validator = new();
 
    [Fact]
@@ -31,7 +34,7 @@ public sealed class PersonValidatorTests
          "ABC123",//DocumentNumber 
          "123456789", //Phone
          "test@example",
-         Guid.NewGuid() //CountryLkpId
+         Guid.NewGuid(), AddressInput
       );
 
       var result = _validator.ValidateCreate(request, isDocumentNumberUsed: true);
@@ -74,7 +77,7 @@ public sealed class PersonValidatorTests
          string.Empty, 
          "123456789",
          "test@example",
-         Guid.NewGuid()
+         Guid.NewGuid(), AddressInput
       );
 
       var result = _validator.ValidateUpdate(entity, request, isDocumentNumberUsed: true);
@@ -91,7 +94,7 @@ public sealed class PersonValidatorTests
       "DOC-12345",
       "+3531234567",
       "jane.doe@example.com",
-      Guid.NewGuid()
+      Guid.NewGuid(), AddressInput
    );
 
    private static PersonUpdateRequest CreateValidUpdateRequest() => new(
@@ -101,7 +104,6 @@ public sealed class PersonValidatorTests
       "DOC-12345",
       "+3531234567",
       "jane.doe@example.com",
-      Guid.NewGuid()
+      Guid.NewGuid(), AddressInput
    );
 }
-

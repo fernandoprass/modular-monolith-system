@@ -1,4 +1,5 @@
 using Contacts.Application.Contracts;
+using Contacts.Application.Orchestrators;
 using Contacts.Application.Services;
 using Contacts.Application.Validators;
 using Contacts.Domain.QueryRepositories;
@@ -20,7 +21,7 @@ public class DependencyInjection
 
    private static void RegisterOrchestrators(WebApplicationBuilder builder)
    {
-      //null
+      builder.Services.AddScoped<IPersonOrchestrator, PersonOrchestrator>();
    }
 
    private static void RegisterRepositories(WebApplicationBuilder builder)

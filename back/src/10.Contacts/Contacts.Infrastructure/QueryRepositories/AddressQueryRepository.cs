@@ -1,11 +1,8 @@
-using Contacts.Domain.DTOs.Requests;
 using Contacts.Domain.DTOs.Responses;
 using Contacts.Domain.Mappers;
 using Contacts.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
-using Shared.Domain;
-using Shared.Domain.DTOs.Responses;
 
 namespace Contacts.Infrastructure.QueryRepositories;
 
@@ -17,12 +14,12 @@ public sealed class AddressQueryRepository(ContactsDbContext dbContext, IUserCon
    public async Task<AddressDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
       await _dbContext.Addresses
          .AsNoTracking()
-         .Where(x => x.Id == id)
+         .Where(x => x.Id == id && x.Person.OrganizationId == _userContext.OrganizationId)
          .Select(x => x.ToAddressDto())
          .FirstOrDefaultAsync(cancellationToken);
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
       _dbContext.Addresses
          .AsNoTracking()
-         .AnyAsync(x => x.Id == id, cancellationToken);
+         .AnyAsync(x => x.Id == id && x.Person.OrganizationId == _userContext.OrganizationId, cancellationToken);
 }

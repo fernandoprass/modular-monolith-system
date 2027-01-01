@@ -1,7 +1,6 @@
 namespace Contacts.Domain.DTOs.Requests;
 
-public sealed record AddressCreateRequest(
-   Guid PersonId,
+public sealed record AddressInputDto(
    string Street,
    string Number,
    string Complement,

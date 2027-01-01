@@ -1,7 +1,7 @@
 using Contacts.Application.Contracts;
 using Contacts.Application.Services;
 using Contacts.Domain.Catalogs;
-using Contacts.Domain.Interfaces;
+using Contacts.Domain.DTOs.Requests;
 using Contacts.Domain.QueryRepositories;
 using FluentAssertions;
 using NSubstitute;
@@ -11,14 +11,13 @@ namespace Contacts.Application.Tests.Services;
 
 public sealed class PersonServiceTests
 {
-   private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
    private readonly IPersonQueryRepository _queryRepository = Substitute.For<IPersonQueryRepository>();
    private readonly IPersonValidator _validator = Substitute.For<IPersonValidator>();
    private readonly IUserContext _userContext = Substitute.For<IUserContext>();
    private readonly IEventLogger _eventLogger = Substitute.For<IEventLogger>();
 
    private PersonService CreateSut() =>
-      new(_unitOfWork, _queryRepository, _validator, _userContext, _eventLogger);
+      new(_queryRepository, _validator, _userContext, _eventLogger);
 
    [Fact]
    public void GetDocumentTypes_ReturnsTheCompleteCatalogAsDtos()
@@ -47,11 +46,11 @@ public sealed class PersonServiceTests
    public async Task GetAsync_DelegatesToQueryRepository()
    {
       var ct = TestContext.Current.CancellationToken;
-    //  var request = new PersonSearchRequest();
+      var request = new PersonSearchRequest(null, null, "", "", "");
       var sut = CreateSut();
 
-      //await sut.GetAsync(request, ct);
+      await sut.GetAsync(request, ct);
 
-      //await _queryRepository.Received(1).GetAsync(request, ct);
+      await _queryRepository.Received(1).GetAsync(request, ct);
    }
 }

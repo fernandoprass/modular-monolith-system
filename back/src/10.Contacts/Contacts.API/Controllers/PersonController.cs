@@ -10,12 +10,12 @@ using Contacts.Domain;
 
 namespace Contacts.API.Controllers;
 
-[ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/contacts/people")]
 [Authorize]
 public sealed class PersonController(
    IPersonService service,
+   IPersonOrchestrator orchestrator,
    IUserContext userContext) : BaseController(userContext)
 {
    private readonly IPersonService _service = service;
@@ -40,7 +40,7 @@ public sealed class PersonController(
    [RequirePermission(ContactsPermission.People.Write)]
    public async Task<IActionResult> Create([FromBody] PersonCreateRequest request, CancellationToken cancellationToken)
    {
-      var result = await _service.CreateAsync(request, cancellationToken);
+      var result = await orchestrator.CreateAsync(request, cancellationToken);
       return result.HasError ? OkOrNotFound(result) : Created(string.Empty, Translate(result));
    }
 
@@ -50,12 +50,12 @@ public sealed class PersonController(
       Guid id,
       [FromBody] PersonUpdateRequest request,
       CancellationToken cancellationToken) =>
-      OkOrNotFound(await _service.UpdateAsync(id, request, cancellationToken));
+      OkOrNotFound(await orchestrator.UpdateAsync(id, request, cancellationToken));
 
    [HttpDelete("{id:guid}")]
    [RequirePermission(ContactsPermission.People.Write)]
    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
-      OkOrNotFound(await _service.DeleteAsync(id, cancellationToken));
+      OkOrNotFound(await orchestrator.DeleteAsync(id, cancellationToken));
 
    [HttpGet("document-types")]
    [RequirePermission(ContactsPermission.People.Read)]

@@ -20,7 +20,7 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
       await _dbContext.People
          .AsNoTracking()
          .Where(x => x.Id == id)
-         .Select(x => x.ToPersonDto())
+         .Select(x => x.ToPersonDto(x.Addresses.SingleOrDefault()))
          .FirstOrDefaultAsync(cancellationToken);
 
    public async Task<PagedResultDto<PersonLiteDto>> GetAsync(

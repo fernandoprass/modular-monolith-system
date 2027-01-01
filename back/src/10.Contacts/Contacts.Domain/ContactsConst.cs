@@ -8,6 +8,7 @@ public static class ContactsConst
    {
       public static class Feature
       {
+         public const string People = "people";
          public const string Addresses = "addresses";
       }
    }
