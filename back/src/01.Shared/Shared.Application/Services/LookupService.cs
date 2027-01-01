@@ -1,3 +1,5 @@
+using Shared.Domain.Catalogs;
+using Shared.Domain.ValueObjects;
 using Shared.Domain.Enums;
 using Myce.Response;
 using Shared.Application.Contracts;
@@ -13,7 +15,7 @@ namespace Shared.Application.Services;
 
 internal class LookupService(
    ISharedUnitOfWork unitOfWork, ILookupRepository repository, ILookupQueryRepository queryRepository,
-   ILookupValidator validator, IUserContext userContext, IEventLogger eventLogger) : BaseService(userContext, eventLogger), ILookupService
+   ILookupValidator validator, IUserContext userContext, IEventLogger eventLogger, LookupTypeCatalog catalog) : BaseService(userContext, eventLogger), ILookupService
 {
    private Guid? ReadScope => _userContext.IsSystemAdmin ? null : _userContext.OrganizationId;
 
@@ -23,8 +25,8 @@ internal class LookupService(
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
       queryRepository.ExistsAsync(id, _userContext.OrganizationId, cancellationToken);
 
-   public async Task<Result<IReadOnlyList<LookupTypeDto>>> GetTypesAsync(CancellationToken cancellationToken = default) =>
-      Result<IReadOnlyList<LookupTypeDto>>.Success(await queryRepository.GetTypesAsync(cancellationToken));
+   public Result<IReadOnlyList<LookupTypeDto>> GetTypes() =>
+      Result<IReadOnlyList<LookupTypeDto>>.Success(catalog.All.Select(x => x.ToLookupTypeDto()).ToArray());
 
    public async Task<Result<LookupDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
@@ -52,10 +54,10 @@ internal class LookupService(
          Take = Math.Min(request.Take, SharedConst.Pagination.MaxPageSize)
       };
 
-      var type = await queryRepository.GetTypeAsync(normalized.Type, cancellationToken);
+      var type = catalog.Find(normalized.Type);
 
       if (type == null)
-         return Result<LookupItemsResponse>.Failure(new NotFoundError(nameof(LookupType)));
+         return Result<LookupItemsResponse>.Failure(new NotFoundError(SharedConst.Entity.LookupType));
 
       LookupParentDto? parent = null;
       if (normalized.ParentId.HasValue)
@@ -67,7 +69,7 @@ internal class LookupService(
       }
 
       var items = await queryRepository.GetItemsAsync(normalized, ReadScope, type.SortedBy, cancellationToken);
-      return Result<LookupItemsResponse>.Success(new(type, normalized.LanguageCode, parent, items));
+      return Result<LookupItemsResponse>.Success(new(type.ToLookupTypeDto(), normalized.LanguageCode, parent, items));
    }
 
    public async Task<Result<PagedResultDto<LookupLiteDto>>> GetAsync(LookupSearchRequest request, CancellationToken cancellationToken = default)
@@ -93,14 +95,14 @@ internal class LookupService(
          if (validation.HasError) 
             return Result<LookupDto>.Failure(validation.Messages);
 
-         var definition = await queryRepository.GetTypeAsync(request.Type, ct);
+         var definition = catalog.Find(request.Type);
          validation = ValidateTypeAccess(definition);
 
          if (validation.HasError) 
             return Result<LookupDto>.Failure(validation.Messages);
 
          await using var transaction = await repository.BeginWriteAsync(ct);
-         request = request with { Translations = await FormatCodesAsync(request.Type, request.Translations, ct) };
+         request = request with { Translations = FormatCodes(definition!, request.Translations) };
          validation = validator.ValidateCreate(request);
 
          if (validation.HasError) 
@@ -133,7 +135,7 @@ internal class LookupService(
 
       return await ExecuteIfUserOwnsAsync(lookup.OrganizationId, async ct =>
       {
-         var definition = await queryRepository.GetTypeAsync(lookup.Type, ct);
+         var definition = catalog.Find(lookup.Type);
          var access = ValidateTypeAccess(definition);
 
          if (access.HasError) 
@@ -141,7 +143,7 @@ internal class LookupService(
          if (request.Revision != lookup.Revision) 
             return Result.Failure(new LookupConcurrencyError());
 
-         request = request with { Translations = await FormatCodesAsync(lookup.Type, request.Translations, ct) };
+         request = request with { Translations = FormatCodes(definition!, request.Translations) };
          var formattedValidation = validator.ValidateUpdate(request);
 
          if (formattedValidation.HasError) 
@@ -171,7 +173,7 @@ internal class LookupService(
       }
       return await ExecuteIfUserOwnsAsync(lookup.OrganizationId, async ct =>
       {
-         var access = ValidateTypeAccess(await queryRepository.GetTypeAsync(lookup.Type, ct));
+         var access = ValidateTypeAccess(catalog.Find(lookup.Type));
          if (access.HasError) 
             return access;
          // Cascades must not let an editable ancestor delete a protected descendant.
@@ -192,22 +194,17 @@ internal class LookupService(
          new { lookup.Type, lookup.Code, lookup.ParentId, lookup.OrganizationId },
          organizationId: lookup.OrganizationId ?? Guid.Empty, cancellationToken: cancellationToken);
 
-   private async Task<IReadOnlyList<LookupTranslationRequest>> FormatCodesAsync(
-      string type, IReadOnlyList<LookupTranslationRequest> translations, CancellationToken cancellationToken = default)
-   {
-      var definition = await queryRepository.GetTypeAsync(type, cancellationToken);
-      if (definition == null) return translations;
-
-      return translations.Select(t => t with
+   private static IReadOnlyList<LookupTranslationRequest> FormatCodes(
+      LookupTypeDefinition definition, IReadOnlyList<LookupTranslationRequest> translations) =>
+      translations.Select(t => t with
       {
          Code = LookupCodeFormatter.Format(t.Code, definition.CodeFormat, definition.PadCodeWithZeros, definition.CodePaddingWidth)
       }).ToList();
-   }
 
-   private Result ValidateTypeAccess(LookupTypeDto? definition)
+   private static Result ValidateTypeAccess(LookupTypeDefinition? definition)
    {
       if (definition == null) 
-         return Result.Failure(new NotFoundError(nameof(LookupType)));
+         return Result.Failure(new NotFoundError(SharedConst.Entity.LookupType));
 
       if (!definition.AllowTenantEdit)
          return Result.Failure(new UnauthorizedAccessError());
@@ -215,7 +212,7 @@ internal class LookupService(
       return Result.Success();
    }
 
-   private async Task<Result> ValidateRelationsAsync(Guid? id, LookupTypeDto definition, string code, Guid? parentId, Guid? organizationId,
+   private async Task<Result> ValidateRelationsAsync(Guid? id, LookupTypeDefinition definition, string code, Guid? parentId, Guid? organizationId,
       IReadOnlyList<LookupTranslationRequest> translations, CancellationToken cancellationToken = default)
    {
       var parent = parentId.HasValue ? await repository.GetByIdAsync(parentId.Value, cancellationToken) : null;

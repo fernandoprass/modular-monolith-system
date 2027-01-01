@@ -1,3 +1,5 @@
+using Shared.Domain.Catalogs;
+using Shared.Domain.ValueObjects;
 using FluentAssertions;
 using NSubstitute;
 using Shared.Application.Contracts;
@@ -27,13 +29,13 @@ public class LookupWriteTests
    {
       _user.OrganizationId.Returns(Guid.NewGuid());
       _repository.BeginWriteAsync(Arg.Any<CancellationToken>()).Returns(_transaction);
-      _queries.GetTypeAsync("test", Arg.Any<CancellationToken>()).Returns(Definition());
    }
 
-   private static LookupTypeDto Definition(bool editable = true, string? parent = null, LookupCodeFormat format = LookupCodeFormat.Text) =>
+   private LookupTypeDefinition _definition = Definition();
+   private static LookupTypeDefinition Definition(bool editable = true, string? parent = null, LookupCodeFormat format = LookupCodeFormat.Text) =>
       new("test", parent, editable, format, 3, null, false, LookupCodeGenerationMode.Manual);
    private LookupService Service() => new(_uow, _repository, _queries, new LookupValidator(), _user,
-      new EventLogger(_publisher, _user));
+      new EventLogger(_publisher, _user), new LookupTypeCatalog([.. LookupTypeCatalog.Default.All, _definition]));
    private LookupCreateRequest Request(Guid? parent = null) => new("test", parent, _user.OrganizationId, true, [Translation()]);
 
    [Theory]
@@ -42,7 +44,7 @@ public class LookupWriteTests
    public async Task ProtectedTypeRejectsEveryWriteIncludingSystemAdmin(bool admin, bool expectedSuccess)
    {
       _user.IsSystemAdmin.Returns(admin);
-      _queries.GetTypeAsync("test", Token).Returns(Definition(editable: false));
+      _definition = Definition(editable: false);
       var lookup = Lookup.Create(Request());
       _repository.GetByIdAsync(lookup.Id, Token).Returns(lookup);
       (await Service().CreateAsync(Request(), Token)).IsSuccess.Should().Be(expectedSuccess);
@@ -80,7 +82,7 @@ public class LookupWriteTests
    [InlineData("country", true, "test")]
    public async Task InvalidConfiguredParentIsRejected(string? parentType, bool hasParent, string actualType)
    {
-      _queries.GetTypeAsync("test", Token).Returns(Definition(parent: parentType));
+      _definition = Definition(parent: parentType);
       var parent = Lookup.Create(Request() with { Type = actualType });
       _repository.GetByIdAsync(parent.Id, Token).Returns(parent);
       var result = await Service().CreateAsync(Request(hasParent ? parent.Id : null), Token);
@@ -93,7 +95,7 @@ public class LookupWriteTests
    [InlineData("ABC", LookupCodeFormat.Numeric)]
    public async Task CodeMustMatchConfiguredFormatAndLength(string code, LookupCodeFormat format)
    {
-      _queries.GetTypeAsync("test", Token).Returns(Definition(format: format));
+      _definition = Definition(format: format);
       var result = await Service().CreateAsync(Request() with { Translations = [Translation(code)] }, Token);
       result.HasError.Should().BeTrue();
    }

@@ -1,14 +1,11 @@
 using Core.API.EndToEnd.Tests.Iam;
 using Core.API.EndToEnd.Tests.Infrastructure;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Domain;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.DTOs.Responses;
-using Shared.Domain.Enums;
-using Shared.Infrastructure;
 using System.Net;
 using System.Security.Claims;
 
@@ -33,13 +30,7 @@ public class LookupEndToEndTests(IamFixture fixture)
       var local = (await fixture.GetPrimaryAsync(ct)).Organization.Id;
       var other = (await fixture.GetSecondaryAsync(ct)).Organization.Id;
       using var scope = fixture.Core.Services.CreateScope();
-      var db = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
       const string type = "e2e-scope";
-      await db.Database.ExecuteSqlInterpolatedAsync($"""
-         INSERT INTO shared.lookup_types
-            (type, allow_tenant_edit, code_format, code_max_length, code_generation_mode)
-         VALUES ({type}, true, {(short)LookupCodeFormat.Text}, 12, {(short)LookupCodeGenerationMode.Manual})
-         """, ct);
 
       async Task<Guid> CreateAsync(string code, Guid? owner, bool active)
       {
@@ -83,6 +74,35 @@ public class LookupEndToEndTests(IamFixture fixture)
       }
    }
 
+   // Scenario: Find a lookup using its only active translation
+   // Given a lookup with only a Portuguese name
+   // When an English user searches for the name in the list and selector
+   // Then both return Porto
+   // And the list reports Portuguese as the language used
+   [Fact]
+   public async Task EnglishSearchFindsPortugueseOnlyName()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var admin = await fixture.LoginSystemAdministratorAsync(ct);
+      var label = new LookupTranslationRequest(LanguageOptions.PortugueseBrazil, "OPO", "Porto", null, true);
+      using var create = await admin.SendAsync(HttpMethod.Post, Route,
+         new LookupCreateRequest("e2e-scope", null, null, true, [label]), ct);
+      await create.EnsureSuccessStatusCodeAsync(ct);
+
+      const string query = "?type=e2e-scope&languageCode=en-US";
+      using var list = await admin.SendAsync(HttpMethod.Get, Route + query + "&value=porto", cancellationToken: ct);
+      await list.EnsureSuccessStatusCodeAsync(ct);
+      var page = await list.ReadResultDataAsync<PagedResultDto<LookupLiteDto>>(ct);
+      var row = Assert.Single(page.Items);
+      Assert.Equal(label.Value, row.Value);
+      Assert.Equal(label.LanguageCode, row.LanguageCode);
+
+      using var selector = await admin.SendAsync(HttpMethod.Get, Route + "/items" + query + "&search=porto", cancellationToken: ct);
+      await selector.EnsureSuccessStatusCodeAsync(ct);
+      var result = await selector.ReadResultDataAsync<LookupItemsResponse>(ct);
+      Assert.Equal(label.Value, Assert.Single(result.Items).Value);
+   }
+
    // Scenario: Manage an editable lookup through the Core host
    // Given an editable lookup type and a system administrator
    // When the administrator creates a lookup and changes its English label
@@ -93,15 +113,6 @@ public class LookupEndToEndTests(IamFixture fixture)
    {
       var ct = TestContext.Current.CancellationToken;
       var admin = await fixture.LoginSystemAdministratorAsync(ct);
-      using var scope = fixture.Core.Services.CreateScope();
-      var db = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
-      // Lookup types are seed data, with no public creation endpoint.
-      await db.Database.ExecuteSqlInterpolatedAsync($"""
-         INSERT INTO shared.lookup_types
-            (type, allow_tenant_edit, code_format, code_max_length, code_generation_mode)
-         VALUES ({Type}, true, {(short)LookupCodeFormat.Text}, 12, {(short)LookupCodeGenerationMode.Manual})
-         """, ct);
-
       var label = new LookupTranslationRequest(LanguageOptions.English, "BLUE", "Blue", null, true);
       using var create = await admin.SendAsync(HttpMethod.Post, Route,
          new LookupCreateRequest(Type, null, null, true, [label]), ct);

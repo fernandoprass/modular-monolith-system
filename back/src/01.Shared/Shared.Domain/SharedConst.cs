@@ -17,6 +17,7 @@ public static partial class SharedConst
 
    public static class Entity
    {
+      public const string LookupType = nameof(LookupType);
       public const string Lookup = nameof(Entities.Lookup);
       public const string Parameter = nameof(Entities.Parameter);
       public const string ParameterOverride = nameof(Entities.ParameterOverride);

@@ -1,3 +1,4 @@
+using Shared.Domain.Catalogs;
 using Microsoft.EntityFrameworkCore;
 using Shared.Domain.Entities;
 using Shared.Domain.Enums;
@@ -9,28 +10,11 @@ using Shared.Domain.Mappers;
 
 namespace Shared.Infrastructure.QueryRepositories;
 
-internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRepository
+internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalog catalog) : ILookupQueryRepository
 {
    public Task<bool> ExistsAsync(Guid id, Guid organizationId, CancellationToken cancellationToken = default) =>
       dbContext.Lookups.AsNoTracking().AnyAsync(x => x.Id == id && x.IsActive &&
          (x.OrganizationId == null || x.OrganizationId == organizationId), cancellationToken);
-
-   public async Task<LookupTypeDto?> GetTypeAsync(string type, CancellationToken cancellationToken = default)
-   {
-      if (string.IsNullOrWhiteSpace(type)) return null;
-
-      var normalizedType = type.Trim().ToLowerInvariant();
-      return await dbContext.LookupTypes.AsNoTracking()
-         .Where(x => x.Type == normalizedType)
-         .Select(x => LookupMappers.ToLookupTypeDto(x))
-         .SingleOrDefaultAsync(cancellationToken);
-   }
-
-   public async Task<IReadOnlyList<LookupTypeDto>> GetTypesAsync(CancellationToken cancellationToken = default) =>
-   await dbContext.LookupTypes.AsNoTracking()
-      .OrderBy(x => x.Type)
-      .Select(x => LookupMappers.ToLookupTypeDto(x))
-      .ToListAsync(cancellationToken);
 
    public async Task<LookupDto?> GetByIdAsync(Guid id, Guid? authorizedOrganizationId, CancellationToken cancellationToken = default)
    {
@@ -138,17 +122,17 @@ internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRe
       var language = LanguageOptions.Normalize(languageCode ?? SharedConst.System.DefaultLanguage);
       var translations = dbContext.LookupTranslations.AsNoTracking().Where(t => t.IsActive);
       return from lookup in query
-             join requested in translations.Where(t => t.LanguageCode == language)
-                on lookup.Id equals requested.LookupId into requestedTranslations
-             from requested in requestedTranslations.DefaultIfEmpty()
-             join fallback in translations.Where(t => t.LanguageCode == SharedConst.System.DefaultLanguage)
-                on lookup.Id equals fallback.LookupId into fallbackTranslations
-             from fallback in fallbackTranslations.DefaultIfEmpty()
+             from translation in translations
+                .Where(t => t.LookupId == lookup.Id)
+                .OrderBy(t => t.LanguageCode == language ? 0 :
+                   t.LanguageCode == SharedConst.System.DefaultLanguage ? 1 : 2)
+                .ThenBy(t => t.LanguageCode)
+                .Take(1).DefaultIfEmpty()
              select new LocalizedLookup
              {
                 Lookup = lookup,
-                Value = requested.Value ?? fallback.Value ?? lookup.Code,
-                LanguageCode = requested.LanguageCode ?? fallback.LanguageCode
+                Value = translation.Value ?? lookup.Code,
+                LanguageCode = translation.LanguageCode
              };
    }
 
@@ -160,19 +144,9 @@ internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRe
          return (sortedBy == LookupSortBy.Value ? query.OrderBy(x => x.Value) : query.OrderBy(x => x.Lookup.Code))
             .ThenBy(x => x.Lookup.Code).ThenBy(x => x.Lookup.Id);
       }
-      var configured = from item in query
-                       join definition in dbContext.LookupTypes.AsNoTracking()
-                          on item.Lookup.Type equals definition.Type into definitions
-                       from definition in definitions.DefaultIfEmpty()
-                       select new LocalizedLookup
-                       {
-                          Lookup = item.Lookup,
-                          Value = item.Value,
-                          LanguageCode = item.LanguageCode,
-                          SortByValue = definition.SortedBy == LookupSortBy.Value
-                       };
-      return configured.OrderBy(x => x.Lookup.Type)
-         .ThenBy(x => x.SortByValue ? x.Value : x.Lookup.Code)
+      var byValue = catalog.All.Where(x => x.SortedBy == LookupSortBy.Value).Select(x => x.Type).ToArray();
+      return query.OrderBy(x => x.Lookup.Type)
+         .ThenBy(x => byValue.Contains(x.Lookup.Type) ? x.Value : x.Lookup.Code)
          .ThenBy(x => x.Lookup.Code).ThenBy(x => x.Lookup.Id);
    }
 
@@ -180,7 +154,6 @@ internal class LookupQueryRepository(SharedDbContext dbContext) : ILookupQueryRe
    {
       public Lookup Lookup { get; init; } = null!;
       public string Value { get; init; } = string.Empty;
-      public bool SortByValue { get; init; }
       public string? LanguageCode { get; init; }
    }
 

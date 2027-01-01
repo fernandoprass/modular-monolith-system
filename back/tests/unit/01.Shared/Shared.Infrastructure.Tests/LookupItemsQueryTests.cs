@@ -1,3 +1,4 @@
+using Shared.Domain.Catalogs;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Shared.Domain.DTOs.Requests;
@@ -25,7 +26,7 @@ public class LookupItemsQueryTests
       var inactiveOwn = Item("EE", organizationId, false);
       db.Lookups.AddRange(globalItem, own, foreign, inactiveGlobal, inactiveOwn);
       await db.SaveChangesAsync(token);
-      var repository = new LookupQueryRepository(db);
+      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
 
       var validIds = new List<Guid>();
       foreach (var id in new[] { globalItem.Id, own.Id, foreign.Id, inactiveGlobal.Id, inactiveOwn.Id, Guid.NewGuid() })
@@ -55,7 +56,7 @@ public class LookupItemsQueryTests
       var otherType = Item("FF", "Other type", type: "country");
       db.Lookups.AddRange(first, second, selected, foreign, otherParent, otherType);
       await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-      var repository = new LookupQueryRepository(db);
+      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
       var request = new LookupItemsRequest("country-subdivision", ParentId: parent,
          LanguageCode: "pt-BR", SelectedId: selected.Id, Take: 1);
 
@@ -76,6 +77,58 @@ public class LookupItemsQueryTests
       deduplicated.Should().ContainSingle();
    }
 
+   [Fact]
+   public async Task ManagementOrdersEachTypeBeforePaging()
+   {
+      await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
+         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+      var catalog = new LookupTypeCatalog([
+         new("a", null, true, LookupCodeFormat.Text, 2),
+         new("b", null, true, LookupCodeFormat.Text, 2, SortedBy: LookupSortBy.Value)
+      ]);
+      Lookup Item(string type, string code, string value) =>
+         Lookup.Create(new(type, null, null, true, [new("en-US", code, value, null, true)]));
+      db.Lookups.AddRange(Item("b", "AA", "Zulu"), Item("b", "ZZ", "Alpha"),
+         Item("a", "ZZ", "Alpha"), Item("a", "AA", "Zulu"));
+      var token = TestContext.Current.CancellationToken;
+      await db.SaveChangesAsync(token);
+
+      var page = await new LookupQueryRepository(db, catalog).GetAsync(
+         new(LanguageCode: "en-US", PageSize: 3), null, token);
+
+      page.Items.Select(x => (x.Type, x.Code)).Should().Equal(("a", "AA"), ("a", "ZZ"), ("b", "ZZ"));
+   }
+
+   [Theory]
+   [InlineData("en-US", false, false, true, "Porto", "pt-BR")]
+   [InlineData("en-US", false, true, true, "Oporto", "es-ES")]
+   [InlineData("es-ES", true, false, true, "English name", "en-US")]
+   [InlineData("pt-BR", true, true, true, "Porto", "pt-BR")]
+   [InlineData("en-US", false, false, false, "OPO", null)]
+   public async Task LocalizedReadsChooseTheSameActiveTranslation(string language, bool english, bool spanish,
+      bool portuguese, string expected, string? expectedLanguage)
+   {
+      await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
+         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+      var city = Lookup.Create(new("city", null, null, true, [
+         new("pt-BR", "OPO", "Porto", null, portuguese),
+         new("es-ES", "OPO", "Oporto", null, spanish),
+         new("en-US", "OPO", "English name", null, english)
+      ]));
+      var token = TestContext.Current.CancellationToken;
+      db.Lookups.Add(city);
+      await db.SaveChangesAsync(token);
+      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
+
+      var page = await repository.GetAsync(new(LanguageCode: language), null, token);
+      var items = await repository.GetItemsAsync(new("city", LanguageCode: language), null, LookupSortBy.Value, token);
+      var parent = await repository.GetParentAsync(city.Id, language, null, token);
+
+      page.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Value = expected, LanguageCode = expectedLanguage });
+      items.Should().ContainSingle().Which.Value.Should().Be(expected);
+      parent!.Value.Should().Be(expected);
+   }
+
    private sealed class ItemsDbContext(DbContextOptions<SharedDbContext> options) : SharedDbContext(options)
    {
       protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -83,7 +136,6 @@ public class LookupItemsQueryTests
          // This test checks query behavior, not PostgreSQL mappings.
          modelBuilder.Ignore<Parameter>();
          modelBuilder.Ignore<ParameterOverride>();
-         modelBuilder.Ignore<LookupType>();
          modelBuilder.Entity<Lookup>().Ignore(x => x.Metadata);
          modelBuilder.Entity<Lookup>().HasMany(x => x.Translations).WithOne().HasForeignKey(x => x.LookupId);
          modelBuilder.Entity<Lookup>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId);

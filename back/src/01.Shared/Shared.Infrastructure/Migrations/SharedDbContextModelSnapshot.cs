@@ -159,84 +159,6 @@ namespace Shared.Infrastructure.Migrations
                     b.ToTable("lookup_translations", "shared");
                 });
 
-            modelBuilder.Entity("Shared.Domain.Entities.LookupType", b =>
-                {
-                    b.Property<string>("Type")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("type");
-
-                    b.Property<bool>("AllowTenantEdit")
-                        .HasColumnType("boolean")
-                        .HasColumnName("allow_tenant_edit");
-
-                    b.Property<byte>("CodeFormat")
-                        .HasColumnType("smallint")
-                        .HasColumnName("code_format");
-
-                    b.Property<byte>("CodeGenerationMode")
-                        .HasColumnType("smallint")
-                        .HasColumnName("code_generation_mode");
-
-                    b.Property<int>("CodeMaxLength")
-                        .HasColumnType("integer")
-                        .HasColumnName("code_max_length");
-
-                    b.Property<int?>("CodePaddingWidth")
-                        .HasColumnType("integer")
-                        .HasColumnName("code_padding_width");
-
-                    b.Property<JsonDocument>("MetadataSchema")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("metadata_schema");
-
-                    b.Property<bool>("PadCodeWithZeros")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("pad_code_with_zeros");
-
-                    b.Property<string>("ParentType")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("parent_type");
-
-                    b.Property<bool>("ShowCode")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("show_code");
-
-                    b.Property<byte>("SortedBy")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasDefaultValue((byte)1)
-                        .HasColumnName("sorted_by");
-
-                    b.HasKey("Type")
-                        .HasName("pk_lookup_types");
-
-                    b.HasIndex("ParentType")
-                        .HasDatabaseName("ix_lookup_types_parent_type");
-
-                    b.ToTable("lookup_types", "shared", t =>
-                        {
-                            t.HasCheckConstraint("ck_lookup_types_code_format", "code_format IN (1, 2)");
-
-                            t.HasCheckConstraint("ck_lookup_types_code_generation_mode", "code_generation_mode IN (1, 2, 3)");
-
-                            t.HasCheckConstraint("ck_lookup_types_code_max_length", "code_max_length > 0 AND code_max_length <= 100");
-
-                            t.HasCheckConstraint("ck_lookup_types_code_padding_width", "code_padding_width IS NULL OR (code_padding_width > 0 AND code_padding_width <= code_max_length)");
-
-                            t.HasCheckConstraint("ck_lookup_types_pad_code_with_zeros", "NOT pad_code_with_zeros OR (code_format = 2 AND code_padding_width IS NOT NULL)");
-
-                            t.HasCheckConstraint("ck_lookup_types_sorted_by", "sorted_by IN (1, 2)");
-
-                            t.HasCheckConstraint("ck_lookup_types_type", "type <> '' AND type = lower(btrim(type))");
-                        });
-                });
-
             modelBuilder.Entity("Shared.Domain.Entities.Parameter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -415,15 +337,6 @@ namespace Shared.Infrastructure.Migrations
                         .HasConstraintName("fk_lookup_translations_lookups_lookup_id");
 
                     b.Navigation("Lookup");
-                });
-
-            modelBuilder.Entity("Shared.Domain.Entities.LookupType", b =>
-                {
-                    b.HasOne("Shared.Domain.Entities.LookupType", null)
-                        .WithMany()
-                        .HasForeignKey("ParentType")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_lookup_types_lookup_types_parent_type");
                 });
 
             modelBuilder.Entity("Shared.Domain.Entities.ParameterOverride", b =>

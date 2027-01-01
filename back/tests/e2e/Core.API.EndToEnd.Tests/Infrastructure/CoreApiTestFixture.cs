@@ -1,5 +1,7 @@
 extern alias CoreApi;
 
+using Shared.Domain.Catalogs;
+
 using Courier.Infrastructure.BackgroundServices;
 using IAM.Domain;
 using IAM.Domain.Entities;
@@ -73,6 +75,11 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
       builder.UseSetting("Courier:HostedServicesEnabled", "false");
       builder.ConfigureServices(services =>
       {
+         services.AddSingleton(new LookupTypeCatalog([
+            .. LookupTypeCatalog.Default.All,
+            new("e2e-scope", null, true, LookupCodeFormat.Text, 12),
+            new("e2e-colour", null, true, LookupCodeFormat.Text, 12)
+         ]));
          services.RemoveHostedService<AuditLogConsumer>();
          services.RemoveHostedService<SystemLogConsumer>();
          services.RemoveHostedService<CourierIndexInitializer>();

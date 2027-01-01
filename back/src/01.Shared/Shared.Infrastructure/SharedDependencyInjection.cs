@@ -1,3 +1,4 @@
+using Shared.Domain.Catalogs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -35,6 +36,7 @@ public static class SharedDependencyInjection
       services.AddScoped<IHtmlSanitizer, HtmlSanitizerService>();
       services.AddScoped<IEventLogger, EventLogger>();
 
+      services.AddSingleton(LookupTypeCatalog.Default);
       services.AddScoped<ILookupRepository, LookupRepository>();
       services.AddScoped<ILookupQueryRepository, LookupQueryRepository>();
       services.AddScoped<ILookupService, LookupService>();

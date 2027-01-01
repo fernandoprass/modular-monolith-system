@@ -17,8 +17,7 @@ public class LookupController(ILookupService service, IUserContext userContext) 
 {
    [HttpGet("types")]
    [RequirePermission(SharedPermission.Lookups.Read)]
-   public async Task<IActionResult> GetTypes(CancellationToken cancellationToken = default) =>
-      OkOrNotFound(await service.GetTypesAsync(cancellationToken));
+   public IActionResult GetTypes() => OkOrNotFound(service.GetTypes());
 
    [HttpGet("items")]
    [RequirePermission(SharedPermission.Lookups.Read)]

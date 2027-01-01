@@ -1,3 +1,4 @@
+using Shared.Domain.Catalogs;
 using Microsoft.EntityFrameworkCore;
 using Shared.Domain;
 using Shared.Domain.DTOs.Requests;
@@ -6,7 +7,7 @@ using Shared.Domain.Interfaces;
 
 namespace Shared.Infrastructure.Repositories;
 
-internal class LookupRepository(SharedDbContext dbContext) : BaseRepository<Lookup>(dbContext), ILookupRepository
+internal class LookupRepository(SharedDbContext dbContext, LookupTypeCatalog catalog) : BaseRepository<Lookup>(dbContext), ILookupRepository
 {
    private const string AcquireWriteLockSql = "SELECT pg_advisory_xact_lock(1936220528, 1)";
    // Serialize lookup commands before checking cross-row hierarchy and uniqueness rules.
@@ -69,9 +70,9 @@ internal class LookupRepository(SharedDbContext dbContext) : BaseRepository<Look
       while (pending.Count > 0)
       {
          var children = await dbContext.Lookups.AsNoTracking().Where(x => x.ParentId.HasValue && pending.Contains(x.ParentId.Value))
-            .Select(x => new { x.Id, Allowed = dbContext.LookupTypes.Any(t => t.Type == x.Type && t.AllowTenantEdit) })
+            .Select(x => new { x.Id, x.Type })
             .ToListAsync(cancellationToken);
-         if (children.Any(x => !x.Allowed)) return true;
+         if (children.Any(x => catalog.Find(x.Type)?.AllowTenantEdit != true)) return true;
          pending = children.Where(x => visited.Add(x.Id)).Select(x => x.Id).ToList();
       }
       return false;

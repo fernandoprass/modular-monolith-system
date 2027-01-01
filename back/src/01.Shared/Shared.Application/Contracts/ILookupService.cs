@@ -8,7 +8,7 @@ public interface ILookupService
 {
    /// <summary>Returns true only for active global lookups or active lookups in the caller's organization, including for system administrators.</summary>
    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
-   Task<Result<IReadOnlyList<LookupTypeDto>>> GetTypesAsync(CancellationToken cancellationToken = default);
+   Result<IReadOnlyList<LookupTypeDto>> GetTypes();
    Task<Result<LookupDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
    Task<Result<LookupItemsResponse>> GetItemsAsync(LookupItemsRequest request, CancellationToken cancellationToken = default);
    Task<Result<PagedResultDto<LookupLiteDto>>> GetAsync(LookupSearchRequest request, CancellationToken cancellationToken = default);

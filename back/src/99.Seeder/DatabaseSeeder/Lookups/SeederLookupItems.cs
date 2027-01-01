@@ -1,3 +1,4 @@
+using Shared.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Domain;
 using Shared.Domain.DTOs.Requests;
@@ -9,11 +10,10 @@ namespace DatabaseSeeder.Lookups;
 internal class SeederLookupItems(SharedDbContext dbContext)
 {
    public async Task<IReadOnlyDictionary<string, Lookup>> SeedAsync(
-      string type, Guid? parentId, IReadOnlyList<LookupSeedItem> items,
+      LookupTypeDefinition definition, Guid? parentId, IReadOnlyList<LookupSeedItem> items,
       CancellationToken cancellationToken = default)
    {
-      var definition = await dbContext.LookupTypes.AsNoTracking()
-         .SingleOrDefaultAsync(x => x.Type == type, cancellationToken);
+      var type = definition.Type;
 
       var existing = await dbContext.Lookups.Include(x => x.Translations)
          .Where(x => x.Type == type && x.OrganizationId == null && x.ParentId == parentId)
@@ -25,7 +25,7 @@ internal class SeederLookupItems(SharedDbContext dbContext)
       {
          cancellationToken.ThrowIfCancellationRequested();
 
-         var code = definition == null ? item.Code.Trim() : LookupCodeFormatter.Format(
+         var code = LookupCodeFormatter.Format(
             item.Code, definition.CodeFormat, definition.PadCodeWithZeros, definition.CodePaddingWidth);
 
          var seedTranslations = item.Translations.Select(t => new LookupTranslationRequest(

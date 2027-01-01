@@ -1,3 +1,4 @@
+using Shared.Domain.Catalogs;
 using DatabaseSeeder.Lookups.Definitions;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
@@ -11,14 +12,13 @@ internal class SeederLookups(SharedDbContext dbContext, IUserContext userContext
 {
    public async Task SeedAsync(CancellationToken cancellationToken = default)
    {
-      Console.WriteLine("Starting to add lookup types and lookup items...");
+      Console.WriteLine("Starting to add lookup items...");
 
       // Share the API's transaction lock so simultaneous runs cannot add duplicates.
-      var repository = new LookupRepository(dbContext);
+      var repository = new LookupRepository(dbContext, LookupTypeCatalog.Default);
       await using var transaction = await repository.BeginWriteAsync(cancellationToken);
       var unitOfWork = new UnitOfWork<SharedDbContext>(dbContext, userContext);
 
-      await new SeederLookupTypes(dbContext).SeedAsync(cancellationToken);
       var itemSeeder = new SeederLookupItems(dbContext);
       var definitions = LookupDefinitions.CreateAll();
       foreach (var definition in definitions)
@@ -28,8 +28,12 @@ internal class SeederLookups(SharedDbContext dbContext, IUserContext userContext
             : $" (parent: {definition.ParentType}/{definition.ParentCode})";
          Console.WriteLine($"Seeding lookup '{definition.Type}'{parentDetails}: {definition.Items.Count} items...");
 
+         var type = LookupTypeCatalog.Default.Find(definition.Type);
+         if (type == null || type.ParentType != definition.ParentType)
+            throw new InvalidOperationException($"Invalid lookup seed type or parent for '{definition.Type}'.");
+
          var parentId = await ResolveParentIdAsync(definition, cancellationToken);
-         await itemSeeder.SeedAsync(definition.Type, parentId, definition.Items, cancellationToken);
+         await itemSeeder.SeedAsync(type, parentId, definition.Items, cancellationToken);
 
          // Persist parents before resolving them for subsequent definitions.
          await unitOfWork.SaveChangesAsync(cancellationToken);
