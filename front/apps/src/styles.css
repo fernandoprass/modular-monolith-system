@@ -460,6 +460,12 @@ h2 {
   justify-content: space-between;
 }
 
+.select-placeholder {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .select-content,
 .dropdown-content {
   z-index: 50;

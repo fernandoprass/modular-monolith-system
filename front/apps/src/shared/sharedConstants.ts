@@ -7,8 +7,7 @@ export const SHARED_PERMISSIONS = {
     myOrganization: 'shared.parameters.myorganization',
   },
   lookups: {
-    create: 'shared.lookups.create',
     read: 'shared.lookups.read',
-    update: 'shared.lookups.update',
+    write: 'shared.lookups.write',
   },
 } as const

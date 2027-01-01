@@ -15,9 +15,10 @@ after(async () => {
   globalThis.fetch = originalFetch
 })
 const { tokenStorage } = await server.ssrLoadModule('/src/auth/tokenStorage.ts')
-const { getLookups, getLookupItems, getLookup, updateLookup, createLookup, getLookupTypes } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupApi.ts')
+const { deleteLookup, getLookups, getLookupItems, getLookup, updateLookup, createLookup, getLookupTypes } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupApi.ts')
 const { toLookupForm, toLookupUpdateRequest, createLookupFormSchema, createLookupEditorSchema, toLookupCreateRequest } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupForm.ts')
 const { createTranslate } = await server.ssrLoadModule('/src/app/i18n/i18n.ts')
+const { createLookupTableColumns } = await server.ssrLoadModule('/src/resources/shared/lookups/LookupListPageColumns.tsx')
 const { LookupListPage } = await server.ssrLoadModule('/src/resources/shared/lookups/LookupListPage.tsx')
 const { AuthProvider } = await server.ssrLoadModule('/src/auth/AuthProvider.tsx')
 const { ToastProvider } = await server.ssrLoadModule('/src/app/ToastProvider.tsx')
@@ -92,10 +93,33 @@ function renderSearch(isSystemAdmin, permissions) {
     createElement(ToastProvider, null, createElement(MemoryRouter, null, createElement(LookupListPage)))))
 }
 
-test('lookup Create is visible only to administrators and users with create permission', () => {
+test('lookup Create is visible only to administrators and users with write permission', () => {
   assert.match(renderSearch(true, []), />Create</)
-  assert.match(renderSearch(false, ['shared.lookups.read', 'shared.lookups.create']), />Create</)
+  assert.match(renderSearch(false, ['shared.lookups.read', 'shared.lookups.write']), />Create</)
   assert.doesNotMatch(renderSearch(false, ['shared.lookups.read', 'shared.lookups.update']), />Create</)
+})
+
+test('lookup actions always show View and restrict Edit and Delete to writable rows', () => {
+  const columns = createLookupTableColumns(createTranslate('en-US'), {
+    canWrite: row => row.writable,
+    onView() {}, onEdit() {}, onDelete() {},
+  })
+  const actions = columns.find(column => column.id === 'actions')
+  const render = writable => renderToStaticMarkup(actions.cell({ row: { original: { writable } } }))
+  const protectedRow = render(false)
+  assert.match(protectedRow, /title="View"/)
+  assert.doesNotMatch(protectedRow, /title="Edit"|title="Delete"/)
+  const editableRow = render(true)
+  for (const label of ['View', 'Edit', 'Delete']) assert.ok(editableRow.includes(`title="${label}"`))
+})
+
+test('lookup deletion uses the item endpoint and preserves the API message', async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v1/shared/lookups/lookup-id')
+    assert.equal(options.method, 'DELETE')
+    return new Response(JSON.stringify({ isSuccess: true, messages: [], title: 'Deleted' }))
+  }
+  assert.equal(await deleteLookup('lookup-id'), 'Deleted')
 })
 
 test('lookup creation posts all translations, preserves code case and returns the created record', async () => {

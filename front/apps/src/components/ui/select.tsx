@@ -23,7 +23,7 @@ export function Select({ disabled = false, onValueChange, options, placeholder, 
   return (
     <SelectPrimitive.Root disabled={disabled} onValueChange={onValueChange} value={value}>
       <SelectPrimitive.Trigger className="select-trigger" {...triggerProps}>
-        <span>{selectedOption?.label ?? placeholder}</span>
+        <span className={selectedOption ? undefined : 'select-placeholder'}>{selectedOption?.label ?? placeholder}</span>
         <SelectPrimitive.Icon>
           <ChevronDown />
         </SelectPrimitive.Icon>

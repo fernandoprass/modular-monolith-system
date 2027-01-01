@@ -9,6 +9,7 @@ export const APP_ROUTES = {
   lookups: '/lookups',
   lookupCreate: '/lookups/create',
   lookupEdit: (id: string) => `/lookups/${id}`,
+  lookupView: (id: string) => `/lookups/${id}/show`,
   notifications: '/notifications',
   organizationEdit: (id: string) => `/organizations/${id}`,
   organizationProfile: '/organization-profile',

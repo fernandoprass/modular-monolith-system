@@ -12,6 +12,8 @@ public class Organization : EntityAudited
    public string? Description { get; set; }
    public string DefaultLanguage { get; set; } = LanguageOptions.English;
    public bool IsActive { get; set; } = true;
+   public Guid CountryLkpId { get; set; }
+
 
    // Navigation property
    public ICollection<User> Users { get; set; } = new List<User>();

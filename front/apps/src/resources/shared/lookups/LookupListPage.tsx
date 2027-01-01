@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslate } from '../../../app/i18n/i18n'
+import { useToast } from '../../../app/ToastProvider'
+import { ConfirmDialog } from '../../../components/ui/dialog-confirm'
 import { APP_ROUTES } from '../../../app/routes'
 import { useAuth, useNotifyError } from '../../../auth/AuthProvider'
 import { DataTable } from '../../../components/ui/data-table'
@@ -16,7 +18,7 @@ import { LANGUAGE_CODES, LANGUAGE_OPTIONS, normalizeLanguageCode, type LanguageC
 import { DEFAULT_PAGINATION, type PagedResultDto } from '../../../shared/pagination'
 import { hasPermissionCode } from '../../../shared/permissions'
 import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
-import { getLookups, getLookupTypes } from './lookupApi'
+import { deleteLookup, getLookups, getLookupTypes } from './lookupApi'
 import { createLookupTableColumns } from './LookupListPageColumns'
 import { LOOKUP_FILTER_VALUES, type LookupTypeDto, type LookupLiteDto, type LookupSearchForm } from './lookupTypes'
 import { getLookupTypeEnum } from './lookupUi'
@@ -43,7 +45,10 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
   const navigate = useNavigate()
   const { permissions, user } = useAuth()
   const organizationId = user?.organizationId
-  const canUpdate = hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.update)
+  const canWrite = isSystemAdmin || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.write)
+  const { showSuccess } = useToast()
+  const [deleteTarget, setDeleteTarget] = useState<LookupLiteDto | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
   const t = useTranslate()
   const notifyError = useNotifyError()
   const emptySearch = EMPTY_LOOKUP_SEARCH
@@ -58,10 +63,16 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
   const selectedType = useWatch({ control, name: 'type' })
   const selectedOrganizationId = useWatch({ control, name: 'organizationId' })
   const parentType = types.find(type => type.type === selectedType)?.parentType ?? ''
-  const columns = useMemo(() => createLookupTableColumns(t,
-    lookup => types.some(type => type.type === lookup.type && type.allowTenantEdit) &&
-      (isSystemAdmin || (canUpdate && lookup.organizationId !== null && lookup.organizationId === organizationId)),
-    lookup => navigate(APP_ROUTES.lookupEdit(lookup.id))), [t, isSystemAdmin, canUpdate, organizationId, navigate, types])
+  const canWriteLookup = useCallback((lookup: LookupLiteDto) =>
+    canWrite && types.some(type => type.type === lookup.type && type.allowTenantEdit) &&
+    (isSystemAdmin || (lookup.organizationId !== null && lookup.organizationId === organizationId)),
+  [canWrite, types, isSystemAdmin, organizationId])
+  const columns = useMemo(() => createLookupTableColumns(t, {
+    canWrite: canWriteLookup,
+    onView: lookup => navigate(APP_ROUTES.lookupView(lookup.id)),
+    onEdit: lookup => navigate(APP_ROUTES.lookupEdit(lookup.id)),
+    onDelete: setDeleteTarget,
+  }), [t, canWriteLookup, navigate])
 
   const loadLookups = useCallback(async (isCurrent: () => boolean) => {
     setIsLoading(true)
@@ -91,6 +102,25 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
     return () => { cancelled = true }
   }, [notifyError, t])
 
+  async function handleDelete() {
+    if (!deleteTarget || isDeleting || !canWriteLookup(deleteTarget)) return
+    setIsDeleting(true)
+    try {
+      const message = await deleteLookup(deleteTarget.id)
+      showSuccess(message || t('features.shared.messages.deleted'))
+      setDeleteTarget(null)
+      if (result?.items.length === 1 && pageNumber > DEFAULT_PAGINATION.pageNumber) {
+        setPageNumber(pageNumber - 1)
+      } else {
+        setAppliedFilters(current => ({ ...current }))
+      }
+    } catch (error) {
+      notifyError(error, t('common.messages.errors.generic'))
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   function handleSearch(value: LookupSearchForm) {
     setPageNumber(DEFAULT_PAGINATION.pageNumber)
     setAppliedFilters({ ...value })
@@ -110,7 +140,7 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
   return (
     <main className="page">
       <div className="page-header"><h1 className="page-title">{t('features.shared.labels.lookups')}</h1>
-        {(isSystemAdmin || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.create)) &&
+        {canWrite &&
           <Button disabled={!types.some(type => type.allowTenantEdit) || (!isSystemAdmin && !organizationId)}
             onClick={() => navigate(APP_ROUTES.lookupCreate)}>{t('common.actions.create')}</Button>}
       </div>
@@ -163,6 +193,17 @@ function LookupSearchPage({ defaultLanguage, isSystemAdmin }: { defaultLanguage:
         isLoading={isLoading} loadingText={t('common.states.loading')} onSortingChange={setSorting} sorting={sorting} />
       <DataTablePagination onPageChange={setPageNumber} onPageSizeChange={handlePageSizeChange}
         pageNumber={result?.pageNumber ?? pageNumber} pageSize={pageSize} totalCount={result?.totalCount ?? 0} totalPages={result?.totalPages ?? 0} />
+      <ConfirmDialog
+        open={deleteTarget !== null && canWriteLookup(deleteTarget)}
+        onOpenChange={open => { if (!open && !isDeleting) setDeleteTarget(null) }}
+        title={t('common.actions.delete')}
+        backLabel={t('common.actions.close')}
+        cancelText={t('common.actions.cancel')}
+        confirmText={t('common.actions.delete')}
+        onConfirm={handleDelete}
+      >
+        {deleteTarget && t('features.shared.messages.deleteLookup', { code: deleteTarget.code, value: deleteTarget.value })}
+      </ConfirmDialog>
     </main>
   )
 }

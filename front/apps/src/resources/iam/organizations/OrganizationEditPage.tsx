@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { useToast } from '../../../app/ToastProvider'
 import { useTranslate } from '../../../app/i18n/i18n'
 import { APP_ROUTES } from '../../../app/routes'
-import { useNotifyError } from '../../../auth/AuthProvider'
+import { useAuth, useNotifyError } from '../../../auth/AuthProvider'
 import { Button } from '../../../components/ui/button'
 import { Card, CardContent } from '../../../components/ui/card'
 import { Checkbox } from '../../../components/ui/checkbox'
@@ -19,11 +19,17 @@ import { Input } from '../../../components/ui/input'
 import { Select } from '../../../components/ui/select'
 import { Textarea } from '../../../components/ui/textarea'
 import { LANGUAGE_OPTIONS } from '../../../shared/languages'
+import { hasPermissionCode } from '../../../shared/permissions'
+import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
+import { LookupSelect } from '../../shared/lookups/LookupSelect'
+import { LOOKUP_TYPE_ENUM } from '../../shared/lookups/lookupTypes'
+import { getLookupTypeEnum } from '../../shared/lookups/lookupUi'
 import { OrganizationCodeEditDialog } from './OrganizationCodeEditDialog'
 import { getOrganization, updateOrganization } from './organizationApi'
 import { ORGANIZATION_REQUEST_FIELDS, type OrganizationDto } from './organizationTypes'
 
 type OrganizationEditForm = {
+  countryLkpId: string
   defaultLanguage: string
   description: string
   isActive: boolean
@@ -31,6 +37,7 @@ type OrganizationEditForm = {
 }
 
 const organizationEditSchema = z.object({
+  countryLkpId: z.string(),
   defaultLanguage: z.string().trim().min(1),
   description: z.string().trim().min(1),
   isActive: z.boolean(),
@@ -39,6 +46,7 @@ const organizationEditSchema = z.object({
 
 function toForm(organization: OrganizationDto): OrganizationEditForm {
   return {
+    countryLkpId: '',
     defaultLanguage: organization.defaultLanguage,
     description: organization.description ?? '',
     isActive: organization.isActive,
@@ -120,6 +128,9 @@ function OrganizationEditForm({
   const t = useTranslate()
   const notifyError = useNotifyError()
   const { showSuccess } = useToast()
+  const { permissions, user } = useAuth()
+  const canReadLookups = user?.isSystemAdmin === true || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.read)
+  const countryLabel = getLookupTypeEnum(LOOKUP_TYPE_ENUM.country, t)
   const [isSaving, setIsSaving] = useState(false)
   const {
     formState: { errors },
@@ -163,6 +174,28 @@ function OrganizationEditForm({
             {t('common.actions.editCode')}
           </Button>
         </Field>
+        {canReadLookups && (
+          <Controller
+            control={control}
+            name="countryLkpId"
+            render={({ field }) => (
+              <Field>
+                <FieldLabel htmlFor="OrganizationEditPage-countryLkpId">{countryLabel}</FieldLabel>
+                <LookupSelect
+                  id="OrganizationEditPage-countryLkpId"
+                  type={LOOKUP_TYPE_ENUM.country}
+                  clearable
+                  disabled={isSaving}
+                  placeholder={t('common.actions.select', { label: countryLabel })}
+                  onBlur={field.onBlur}
+                  onValueChange={field.onChange}
+                  ref={field.ref}
+                  value={field.value}
+                />
+              </Field>
+            )}
+          />
+        )}
         <Field data-invalid={errors.name !== undefined}>
           <FieldLabel htmlFor="name">{t('common.labels.name')}</FieldLabel>
           <Input

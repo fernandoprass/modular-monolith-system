@@ -35,7 +35,7 @@ export function LookupEditPage() {
   const { permissions, user } = useAuth()
   const isCreate = id === undefined
   const allowed = user?.isSystemAdmin === true || (
-    hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.read) && hasPermissionCode(permissions, isCreate ? SHARED_PERMISSIONS.lookups.create : SHARED_PERMISSIONS.lookups.update))
+    hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.read) && hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.write))
   if (!allowed) return <Navigate to={APP_ROUTES.lookups} replace />
   if (isCreate) return <LookupCreateLoader key={user?.id} />
   return <LookupEditLoader key={`${user?.id}-${id}`} id={id} />
@@ -158,7 +158,7 @@ function LookupEditForm({ lookup, types }: { lookup?: LookupDto; types: LookupTy
       const message = created ? created.message : await updateLookup(lookup!.id, toLookupUpdateRequest(value, lookup!))
       flushSync(() => { setSaved(true); form.reset(value) })
       showSuccess(message || t('features.shared.messages.saved'))
-      navigate(created && (user?.isSystemAdmin || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.update))
+      navigate(created && (user?.isSystemAdmin || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.write))
         ? APP_ROUTES.lookupEdit(created.data.id) : APP_ROUTES.lookups)
     } catch (error) { notifyError(error, t('common.messages.errors.generic')) }
   }

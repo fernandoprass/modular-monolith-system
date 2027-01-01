@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { API_PATHS } from '../../../data/apiPaths'
-import { getJson, getJsonWithQuery, postJson, putJson } from '../../../data/httpClient'
+import { deleteJson, getJson, getJsonWithQuery, postJson, putJson } from '../../../data/httpClient'
 import { getApiSuccessText, unwrapResult } from '../../../data/result'
 import type { LookupCreateRequest, LookupDto, LookupUpdateRequest, LookupTypeDto } from './lookupTypes'
 import { normalizeLanguageCode } from '../../../shared/languages'
@@ -62,6 +62,10 @@ const lookupDetailSchema = z.object({
 
 export async function getLookup(id: string): Promise<LookupDto> {
   return lookupDetailSchema.parse(unwrapResult<unknown>(await getJson(API_PATHS.shared.lookups.byId(id))))
+}
+
+export async function deleteLookup(id: string): Promise<string> {
+  return getApiSuccessText(await deleteJson(API_PATHS.shared.lookups.byId(id)))
 }
 
 export async function updateLookup(id: string, request: LookupUpdateRequest): Promise<string> {
