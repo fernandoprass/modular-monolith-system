@@ -37,12 +37,12 @@ public class LookupItemsTests
       var token = TestContext.Current.CancellationToken;
       _user.OrganizationId.Returns(organizationId);
       _user.IsSystemAdmin.Returns(isSystemAdmin);
-      _queries.ExistsAsync(id, organizationId, token).Returns(exists);
+      _queries.ExistsAsync(id, token).Returns(exists);
 
       var result = await CreateService().ExistsAsync(id, token);
 
       result.Should().Be(exists);
-      await _queries.Received(1).ExistsAsync(id, organizationId, token);
+      await _queries.Received(1).ExistsAsync(id, token);
    }
 
    [Theory]
@@ -65,7 +65,7 @@ public class LookupItemsTests
       _user.Language.Returns("pt-BR");
       var type = new LookupTypeDefinition("country", null, true, LookupCodeFormat.Text, 3, null, false,
          LookupCodeGenerationMode.Manual, SortedBy: LookupSortBy.Value, ShowCode: true);
-      _queries.GetItemsAsync(Arg.Any<LookupItemsRequest>(), organizationId, LookupSortBy.Value, Arg.Any<CancellationToken>())
+      _queries.GetItemsAsync(Arg.Any<LookupItemsRequest>(), LookupSortBy.Value, Arg.Any<CancellationToken>())
          .Returns(Array.Empty<LookupItemDto>());
 
       var result = await CreateService(new LookupTypeCatalog([type])).GetItemsAsync(new(" Country ", Search: " Brazil ", Take: 500), TestContext.Current.CancellationToken);
@@ -75,19 +75,18 @@ public class LookupItemsTests
       result.Data.LanguageCode.Should().Be("pt-BR");
       result.Data.Parent.Should().BeNull();
       await _queries.Received(1).GetItemsAsync(Arg.Is<LookupItemsRequest>(r => r.Type == "country" &&
-         r.Search == "Brazil" && r.Take == 200 && r.LanguageCode == "pt-BR"), organizationId, LookupSortBy.Value, TestContext.Current.CancellationToken);
+         r.Search == "Brazil" && r.Take == 200 && r.LanguageCode == "pt-BR"), LookupSortBy.Value, TestContext.Current.CancellationToken);
    }
 
    [Fact]
    public async Task ParentUsesLocalizedProjectionAndCurrentOrganizationScope()
    {
       var parentId = Guid.NewGuid();
-      var organizationId = Guid.NewGuid();
-      _user.OrganizationId.Returns(organizationId);
+      _user.OrganizationId.Returns(Guid.NewGuid());
       _user.Language.Returns("es-ES");
-      _queries.GetParentAsync(parentId, "es-ES", organizationId, Arg.Any<CancellationToken>()).Returns(
+      _queries.GetParentAsync(parentId, "es-ES", Arg.Any<CancellationToken>()).Returns(
          new LookupParentDto(parentId, "BRA", "Brazil", "country"));
-      _queries.GetItemsAsync(Arg.Any<LookupItemsRequest>(), organizationId, LookupSortBy.Code, Arg.Any<CancellationToken>())
+      _queries.GetItemsAsync(Arg.Any<LookupItemsRequest>(), LookupSortBy.Code, Arg.Any<CancellationToken>())
          .Returns(Array.Empty<LookupItemDto>());
 
       var result = await CreateService().GetItemsAsync(new("country-subdivision", ParentId: parentId), TestContext.Current.CancellationToken);
@@ -101,7 +100,7 @@ public class LookupItemsTests
    {
       var result = await CreateService().GetItemsAsync(new("country-subdivision", ParentId: Guid.NewGuid()), TestContext.Current.CancellationToken);
       result.HasError.Should().BeTrue();
-      await _queries.DidNotReceive().GetItemsAsync(Arg.Any<LookupItemsRequest>(), Arg.Any<Guid>(), Arg.Any<LookupSortBy>(), Arg.Any<CancellationToken>());
+      await _queries.DidNotReceive().GetItemsAsync(Arg.Any<LookupItemsRequest>(), Arg.Any<LookupSortBy>(), Arg.Any<CancellationToken>());
    }
 
    [Fact]

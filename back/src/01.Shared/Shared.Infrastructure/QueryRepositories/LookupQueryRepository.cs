@@ -1,46 +1,72 @@
-using Shared.Domain.Catalogs;
 using Microsoft.EntityFrameworkCore;
-using Shared.Domain.Entities;
-using Shared.Domain.Enums;
+using Shared.Application.Contracts;
 using Shared.Domain;
+using Shared.Domain.Catalogs;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.DTOs.Responses;
+using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 using Shared.Domain.Interfaces;
 using Shared.Domain.Mappers;
 
 namespace Shared.Infrastructure.QueryRepositories;
 
-internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalog catalog) : ILookupQueryRepository
+internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext userContext, LookupTypeCatalog catalog) : ILookupQueryRepository
 {
-   public Task<bool> ExistsAsync(Guid id, Guid organizationId, CancellationToken cancellationToken = default) =>
-      dbContext.Lookups.AsNoTracking().AnyAsync(x => x.Id == id && x.IsActive &&
-         (x.OrganizationId == null || x.OrganizationId == organizationId), cancellationToken);
-
-   public async Task<LookupDto?> GetByIdAsync(Guid id, Guid? authorizedOrganizationId, CancellationToken cancellationToken = default)
+   private IQueryable<Lookup> OrganizationLookups()
    {
-      var lookup = await dbContext.Lookups.AsNoTracking()
+      var organizationId = userContext.OrganizationId;
+      return dbContext.Lookups.AsNoTracking()
+         .Where(x => x.OrganizationId == null || x.OrganizationId == organizationId);
+   }
+
+   private IQueryable<Lookup> AuthorizedLookups() =>
+      userContext.IsSystemAdmin ? dbContext.Lookups.AsNoTracking() : OrganizationLookups();
+
+   // Validating a selection always uses the caller's organization, even for system administrators.
+   public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+      OrganizationLookups().AnyAsync(x => x.Id == id && x.IsActive, cancellationToken);
+
+   public async Task<LookupDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+   {
+      var lookup = await AuthorizedLookups()
          .Include(x => x.Translations)
-         .SingleOrDefaultAsync(x => x.Id == id && (!authorizedOrganizationId.HasValue || x.OrganizationId == null || x.OrganizationId == authorizedOrganizationId), cancellationToken);
+         .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
       return lookup?.ToLookupDto();
    }
 
-   public async Task<LookupParentDto?> GetParentAsync(Guid id, string? languageCode, Guid? authorizedOrganizationId,
-      CancellationToken cancellationToken = default)
+   public async Task<List<LookupItemLiteDto>> GetByIdsAsync(string languageCode, bool includeInactive, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
    {
-      var query = BuildScopedQuery(new LookupSearchRequest(), authorizedOrganizationId).Where(x => x.Id == id);
+      if (ids.Count == 0)
+         return [];
+
+      var baseQuery = AuthorizedLookups()
+         .Where(x => ids.Contains(x.Id) && (x.IsActive || includeInactive));
+
+      return await Localize(baseQuery, languageCode)
+         .Select(x => new LookupItemLiteDto(x.Lookup.Id, x.Value))
+         .ToListAsync(cancellationToken);
+   }
+
+   public async Task<LookupParentDto?> GetParentAsync(Guid id, string? languageCode, CancellationToken cancellationToken = default)
+   {
+      var query = AuthorizedLookups().Where(x => x.Id == id);
       return await Localize(query, languageCode)
          .Select(x => new LookupParentDto(x.Lookup.Id, x.Lookup.Code, x.Value, x.Lookup.Type))
          .SingleOrDefaultAsync(cancellationToken);
    }
 
-   public async Task<IReadOnlyList<LookupItemDto>> GetItemsAsync(LookupItemsRequest request, Guid? authorizedOrganizationId,
+   public async Task<IReadOnlyList<LookupItemDto>> GetItemsAsync(LookupItemsRequest request,
       LookupSortBy sortedBy, CancellationToken cancellationToken = default)
    {
       var query = BuildScopedQuery(new LookupSearchRequest(Type: request.Type, ParentId: request.ParentId,
-         OrganizationId: request.OrganizationId), authorizedOrganizationId);
+         OrganizationId: request.OrganizationId));
+
       var active = request.IncludeInactive ? query : query.Where(x => x.IsActive);
+
       var take = Math.Min(request.Take, SharedConst.Pagination.MaxPageSize);
+
       IQueryable<LocalizedLookup> page;
       if (sortedBy == LookupSortBy.Code && string.IsNullOrWhiteSpace(request.Search))
       {
@@ -74,10 +100,9 @@ internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalo
       return items;
    }
 
-   public async Task<PagedResultDto<LookupLiteDto>> GetAsync(LookupSearchRequest request, Guid? authorizedOrganizationId,
-      CancellationToken cancellationToken = default)
+   public async Task<PagedResultDto<LookupLiteDto>> GetAsync(LookupSearchRequest request, CancellationToken cancellationToken = default)
    {
-      var query = BuildScopedQuery(request, authorizedOrganizationId);
+      var query = BuildScopedQuery(request);
       if (request.IsActive.HasValue)
       {
          query = query.Where(x => x.IsActive == request.IsActive);
@@ -106,10 +131,9 @@ internal class LookupQueryRepository(SharedDbContext dbContext, LookupTypeCatalo
       return new(items, request.PageNumber, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
    }
 
-   private IQueryable<Lookup> BuildScopedQuery(LookupSearchRequest request, Guid? authorizedOrganizationId)
+   private IQueryable<Lookup> BuildScopedQuery(LookupSearchRequest request)
    {
-      var query = dbContext.Lookups.AsNoTracking()
-         .Where(x => !authorizedOrganizationId.HasValue || x.OrganizationId == null || x.OrganizationId == authorizedOrganizationId);
+      var query = AuthorizedLookups();
 
       if (request.OrganizationId.HasValue)
       {

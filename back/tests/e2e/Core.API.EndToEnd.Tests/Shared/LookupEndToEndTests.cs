@@ -6,6 +6,7 @@ using Shared.Domain;
 using Shared.Application.Contracts;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.DTOs.Responses;
+using Shared.Domain.Interfaces;
 using System.Net;
 using System.Security.Claims;
 
@@ -21,7 +22,7 @@ public class LookupEndToEndTests(IamFixture fixture)
    // Given global, local, inactive and foreign lookups created by a system administrator
    // When an ordinary caller and a system administrator validate choices for the same organization
    // Then both may use active global and local choices only
-   // And only the system administrator may read the other organization's record
+   // And only the system administrator may read the other organization's record individually or in a batch
    [Fact]
    public async Task Lookup_ShouldSeparateManagementAccessFromValidationScope()
    {
@@ -66,6 +67,11 @@ public class LookupEndToEndTests(IamFixture fixture)
             Assert.False(await service.ExistsAsync(inactive, ct));
             Assert.True((await service.GetByIdAsync(global, ct)).IsSuccess);
             Assert.Equal(systemAdmin, (await service.GetByIdAsync(foreign, ct)).IsSuccess);
+
+            var queries = requestScope.ServiceProvider.GetRequiredService<ILookupQueryRepository>();
+            var batch = await queries.GetByIdsAsync(LanguageOptions.English, false, [global, own, foreign, inactive], ct);
+            Guid[] expected = systemAdmin ? [global, own, foreign] : [global, own];
+            Assert.Equal(expected.Order(), batch.Select(item => item.Id).Order());
          }
       }
       finally

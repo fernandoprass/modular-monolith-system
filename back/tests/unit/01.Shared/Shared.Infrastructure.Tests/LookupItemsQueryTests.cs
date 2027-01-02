@@ -1,6 +1,8 @@
-using Shared.Domain.Catalogs;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
+using Shared.Application.Contracts;
+using Shared.Domain.Catalogs;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.Entities;
 using Shared.Domain.Enums;
@@ -10,12 +12,23 @@ namespace Shared.Infrastructure.Tests;
 
 public class LookupItemsQueryTests
 {
-   [Fact]
-   public async Task ExistsAsyncAcceptsOnlyActiveGlobalAndOwnOrganizationLookups()
+   private readonly IUserContext _userContext;
+
+   public LookupItemsQueryTests()
    {
+      _userContext = Substitute.For<IUserContext>();
+      _userContext.OrganizationId.Returns(Guid.NewGuid());
+   }
+
+   [Theory]
+   [InlineData(false)]
+   [InlineData(true)]
+   public async Task ExistsAsyncAcceptsOnlyActiveGlobalAndOwnOrganizationLookups(bool systemAdmin)
+   {
+      _userContext.IsSystemAdmin.Returns(systemAdmin);
       await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
          .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-      var organizationId = Guid.NewGuid();
+      var organizationId = _userContext.OrganizationId;
       var token = TestContext.Current.CancellationToken;
       Lookup Item(string code, Guid? owner, bool active) => Lookup.Create(new("country", null, owner, active,
          [new("en-US", code, code, null, true)]));
@@ -26,16 +39,54 @@ public class LookupItemsQueryTests
       var inactiveOwn = Item("EE", organizationId, false);
       db.Lookups.AddRange(globalItem, own, foreign, inactiveGlobal, inactiveOwn);
       await db.SaveChangesAsync(token);
-      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
+      var repository = new LookupQueryRepository(db, _userContext, LookupTypeCatalog.Default);
 
       var validIds = new List<Guid>();
       foreach (var id in new[] { globalItem.Id, own.Id, foreign.Id, inactiveGlobal.Id, inactiveOwn.Id, Guid.NewGuid() })
       {
-         if (await repository.ExistsAsync(id, organizationId, token))
+         if (await repository.ExistsAsync(id, token))
             validIds.Add(id);
       }
 
       validIds.Should().BeEquivalentTo(new[] { globalItem.Id, own.Id });
+   }
+
+   [Theory]
+   [InlineData(false)]
+   [InlineData(true)]
+   public async Task ManagementReadsRespectAdminAccessAndExplicitFilters(bool systemAdmin)
+   {
+      _userContext.IsSystemAdmin.Returns(systemAdmin);
+      await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
+         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+      var token = TestContext.Current.CancellationToken;
+      Lookup Item(string code, Guid? owner, bool active = true) => Lookup.Create(
+         new("country", null, owner, active, [new("en-US", code, code, null, true)]));
+      var globalItem = Item("AA", null);
+      var own = Item("BB", _userContext.OrganizationId);
+      var foreign = Item("CC", Guid.NewGuid());
+      var inactive = Item("DD", _userContext.OrganizationId, false);
+      db.Lookups.AddRange(globalItem, own, foreign, inactive);
+      await db.SaveChangesAsync(token);
+      db.ChangeTracker.Clear();
+      var repository = new LookupQueryRepository(db, _userContext, LookupTypeCatalog.Default);
+      Guid[] ids = [globalItem.Id, own.Id, foreign.Id, inactive.Id];
+      Guid[] visible = systemAdmin ? [globalItem.Id, own.Id, foreign.Id] : [globalItem.Id, own.Id];
+
+      var detail = await repository.GetByIdAsync(foreign.Id, token);
+      var parent = await repository.GetParentAsync(foreign.Id, "en-US", token);
+      var batch = await repository.GetByIdsAsync("en-US", false, ids, token);
+      var all = await repository.GetByIdsAsync("en-US", true, ids, token);
+      var page = await repository.GetAsync(new(OrganizationId: foreign.OrganizationId), token);
+      var options = await repository.GetItemsAsync(new("country", SelectedId: foreign.Id), LookupSortBy.Code, token);
+
+      (detail?.Id).Should().Be(systemAdmin ? foreign.Id : null);
+      (parent?.Id).Should().Be(systemAdmin ? foreign.Id : null);
+      batch.Select(x => x.Id).Should().BeEquivalentTo(visible);
+      all.Select(x => x.Id).Should().BeEquivalentTo(visible.Append(inactive.Id));
+      page.Items.Select(x => x.Id).Should().BeEquivalentTo(systemAdmin ? new[] { foreign.Id } : Array.Empty<Guid>());
+      options.Select(x => x.Id).Should().BeEquivalentTo(visible);
+      db.ChangeTracker.Entries().Should().BeEmpty();
    }
 
    [Fact]
@@ -43,7 +94,7 @@ public class LookupItemsQueryTests
    {
       await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
          .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-      var tenant = Guid.NewGuid();
+      var tenant = _userContext.OrganizationId;
       var parent = Guid.NewGuid();
       Lookup Item(string code, string value, Guid? owner = null, Guid? parentId = null, bool active = true,
          string type = "country-subdivision") => Lookup.Create(new(type, parentId ?? parent, owner, active,
@@ -56,23 +107,23 @@ public class LookupItemsQueryTests
       var otherType = Item("FF", "Other type", type: "country");
       db.Lookups.AddRange(first, second, selected, foreign, otherParent, otherType);
       await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
+      var repository = new LookupQueryRepository(db, _userContext, LookupTypeCatalog.Default);
       var request = new LookupItemsRequest("country-subdivision", ParentId: parent,
          LanguageCode: "pt-BR", SelectedId: selected.Id, Take: 1);
 
-      var items = await repository.GetItemsAsync(request, tenant, LookupSortBy.Value, TestContext.Current.CancellationToken);
+      var items = await repository.GetItemsAsync(request, LookupSortBy.Value, TestContext.Current.CancellationToken);
 
       items.Select(x => x.Id).Should().Equal(first.Id, selected.Id);
       items[0].Value.Should().Be("Alpha");
       items[1].IsActive.Should().BeFalse();
       foreach (var excluded in new[] { foreign, otherParent, otherType })
       {
-         var scoped = await repository.GetItemsAsync(request with { SelectedId = excluded.Id }, tenant,
+         var scoped = await repository.GetItemsAsync(request with { SelectedId = excluded.Id },
             LookupSortBy.Code, TestContext.Current.CancellationToken);
          scoped.Select(x => x.Id).Should().Equal(second.Id);
       }
 
-      var deduplicated = await repository.GetItemsAsync(request with { SelectedId = first.Id }, tenant,
+      var deduplicated = await repository.GetItemsAsync(request with { SelectedId = first.Id },
          LookupSortBy.Value, TestContext.Current.CancellationToken);
       deduplicated.Should().ContainSingle();
    }
@@ -93,8 +144,8 @@ public class LookupItemsQueryTests
       var token = TestContext.Current.CancellationToken;
       await db.SaveChangesAsync(token);
 
-      var page = await new LookupQueryRepository(db, catalog).GetAsync(
-         new(LanguageCode: "en-US", PageSize: 3), null, token);
+      var page = await new LookupQueryRepository(db, _userContext, catalog).GetAsync(
+         new(LanguageCode: "en-US", PageSize: 3), token);
 
       page.Items.Select(x => (x.Type, x.Code)).Should().Equal(("a", "AA"), ("a", "ZZ"), ("b", "ZZ"));
    }
@@ -118,11 +169,11 @@ public class LookupItemsQueryTests
       var token = TestContext.Current.CancellationToken;
       db.Lookups.Add(city);
       await db.SaveChangesAsync(token);
-      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
+      var repository = new LookupQueryRepository(db, _userContext, LookupTypeCatalog.Default);
 
-      var page = await repository.GetAsync(new(LanguageCode: language), null, token);
-      var items = await repository.GetItemsAsync(new("city", LanguageCode: language), null, LookupSortBy.Value, token);
-      var parent = await repository.GetParentAsync(city.Id, language, null, token);
+      var page = await repository.GetAsync(new(LanguageCode: language), token);
+      var items = await repository.GetItemsAsync(new("city", LanguageCode: language), LookupSortBy.Value, token);
+      var parent = await repository.GetParentAsync(city.Id, language, token);
 
       page.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Value = expected, LanguageCode = expectedLanguage });
       items.Should().ContainSingle().Which.Value.Should().Be(expected);
@@ -134,7 +185,7 @@ public class LookupItemsQueryTests
    {
       await using var db = new ItemsDbContext(new DbContextOptionsBuilder<SharedDbContext>()
          .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-      var tenant = Guid.NewGuid();
+      var tenant = _userContext.OrganizationId;
       var parent = Guid.NewGuid();
       Lookup Item(string code, Guid? owner, bool active = true) => Lookup.Create(
          new("city", parent, owner, active, [new("pt-BR", code, "Porto", null, true)]));
@@ -145,10 +196,10 @@ public class LookupItemsQueryTests
       var token = TestContext.Current.CancellationToken;
       db.Lookups.AddRange(next, first, saved, foreign);
       await db.SaveChangesAsync(token);
-      var repository = new LookupQueryRepository(db, LookupTypeCatalog.Default);
+      var repository = new LookupQueryRepository(db, _userContext, LookupTypeCatalog.Default);
       var request = new LookupItemsRequest("city", ParentId: parent, LanguageCode: "en-US", Take: 1, SelectedId: saved.Id);
 
-      var items = await repository.GetItemsAsync(request, tenant, LookupSortBy.Code, token);
+      var items = await repository.GetItemsAsync(request, LookupSortBy.Code, token);
 
       items.Select(x => x.Id).Should().Equal(first.Id, saved.Id);
       items.Should().OnlyContain(x => x.Value == "Porto");

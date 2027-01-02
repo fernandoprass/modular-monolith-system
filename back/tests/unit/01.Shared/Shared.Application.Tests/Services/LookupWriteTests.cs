@@ -150,9 +150,9 @@ public class LookupWriteTests
    {
       var request = new LookupSearchRequest(OrganizationId: Guid.NewGuid());
       (await Service().GetAsync(request, Token)).HasError.Should().BeTrue();
-      await _queries.DidNotReceive().GetAsync(Arg.Any<LookupSearchRequest>(), Arg.Any<Guid?>(), Token);
+      await _queries.DidNotReceive().GetAsync(Arg.Any<LookupSearchRequest>(), Token);
       _user.IsSystemAdmin.Returns(true);
       await Service().GetAsync(request, Token);
-      await _queries.Received(1).GetAsync(Arg.Is<LookupSearchRequest>(r => r.OrganizationId == request.OrganizationId), null, Token);
+      await _queries.Received(1).GetAsync(Arg.Is<LookupSearchRequest>(r => r.OrganizationId == request.OrganizationId), Token);
    }
 }

@@ -14,7 +14,7 @@ public class LookupTypeCatalogTests
       catalog.Find(" Country ").Should().BeEquivalentTo(
          new LookupTypeDefinition("country", null, false, LookupCodeFormat.Text, 3));
       catalog.Find("country-subdivision").Should().BeEquivalentTo(
-         new LookupTypeDefinition("country-subdivision", "country", false, LookupCodeFormat.Text, 2));
+         new LookupTypeDefinition("country-subdivision", "country", true, LookupCodeFormat.Text, 2));
       catalog.Find("unknown").Should().BeNull();
       catalog.All.Should().BeInAscendingOrder(x => x.Type, StringComparer.Ordinal);
    }

@@ -17,20 +17,18 @@ internal class LookupService(
    ISharedUnitOfWork unitOfWork, ILookupRepository repository, ILookupQueryRepository queryRepository,
    ILookupValidator validator, IUserContext userContext, IEventLogger eventLogger, LookupTypeCatalog catalog) : BaseService(userContext, eventLogger), ILookupService
 {
-   private Guid? ReadScope => _userContext.IsSystemAdmin ? null : _userContext.OrganizationId;
-
    private bool CanReadScope(Guid? organizationId) => !organizationId.HasValue ||
    _userContext.IsSystemAdmin || organizationId == _userContext.OrganizationId;
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-      queryRepository.ExistsAsync(id, _userContext.OrganizationId, cancellationToken);
+      queryRepository.ExistsAsync(id, cancellationToken);
 
    public Result<IReadOnlyList<LookupTypeDto>> GetTypes() =>
       Result<IReadOnlyList<LookupTypeDto>>.Success(catalog.All.Select(x => x.ToLookupTypeDto()).ToArray());
 
    public async Task<Result<LookupDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      var lookup = await queryRepository.GetByIdAsync(id, ReadScope, cancellationToken);
+      var lookup = await queryRepository.GetByIdAsync(id, cancellationToken);
       return lookup == null
          ? Result<LookupDto>.Failure(new NotFoundError(SharedConst.Entity.Lookup))
          : Result<LookupDto>.Success(lookup);
@@ -62,13 +60,13 @@ internal class LookupService(
       LookupParentDto? parent = null;
       if (normalized.ParentId.HasValue)
       {
-         parent = await queryRepository.GetParentAsync(normalized.ParentId.Value, normalized.LanguageCode, ReadScope, cancellationToken);
+         parent = await queryRepository.GetParentAsync(normalized.ParentId.Value, normalized.LanguageCode, cancellationToken);
 
          if (parent == null || parent.Type != type.ParentType)
             return Result<LookupItemsResponse>.Failure(new LookupInvalidParentError());
       }
 
-      var items = await queryRepository.GetItemsAsync(normalized, ReadScope, type.SortedBy, cancellationToken);
+      var items = await queryRepository.GetItemsAsync(normalized, type.SortedBy, cancellationToken);
       return Result<LookupItemsResponse>.Success(new(type.ToLookupTypeDto(), normalized.LanguageCode, parent, items));
    }
 
@@ -84,7 +82,7 @@ internal class LookupService(
 
       var normalized = request with { LanguageCode = request.LanguageCode ?? _userContext.Language };
 
-      return Result<PagedResultDto<LookupLiteDto>>.Success(await queryRepository.GetAsync(normalized, ReadScope, cancellationToken));
+      return Result<PagedResultDto<LookupLiteDto>>.Success(await queryRepository.GetAsync(normalized, cancellationToken));
    }
 
    public Task<Result<LookupDto>> CreateAsync(LookupCreateRequest request, CancellationToken cancellationToken = default) =>

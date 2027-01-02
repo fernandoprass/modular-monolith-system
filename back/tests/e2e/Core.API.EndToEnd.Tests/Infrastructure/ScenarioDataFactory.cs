@@ -1,5 +1,4 @@
 using IAM.Domain.DTOs.Requests;
-using IAM.Domain.Enums;
 using Shared.Domain;
 
 namespace Core.API.EndToEnd.Tests.Infrastructure;
@@ -14,11 +13,11 @@ internal static class ScenarioDataFactory
       var suffix = Guid.NewGuid().ToString("N")[..8];
 
       return new OrganizationCreateRequest(
-         OrganizationType.Company,
          $"E2E Test - Acme {suffix}",
          $"acme{suffix}",
          $"E2E Test - Organization {suffix}",
          LanguageOptions.English,
+         Guid.NewGuid(),
          new OrganizationUserCreateRequest(
             $"E2E Test - Admin {suffix}",
             $"admin-{suffix}@example.com",
@@ -33,7 +32,8 @@ internal static class ScenarioDataFactory
          $"E2E Test - Updated Acme {suffix}",
          $"E2E Test - Updated organization {suffix}",
          true,
-         LanguageOptions.English);
+         LanguageOptions.English,
+         Guid.NewGuid());
    }
 
    public static OrganizationUpdateCodeRequest UpdateOrganizationCode()

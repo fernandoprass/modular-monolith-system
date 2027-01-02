@@ -105,7 +105,8 @@ public class UserEndToEndTests(IamFixture fixture)
       finally
       {
          await adminApi.UpdateOrganizationProfileAsync(new OrganizationUpdateRequest(
-            organization.Name, organization.Description, organization.IsActive, organization.DefaultLanguage), CancellationToken.None);
+            organization.Name, organization.Description, organization.IsActive, organization.DefaultLanguage,
+            organization.CountryLkpId), CancellationToken.None);
       }
 
       await adminApi.DeleteUserAsync(user.Id, TestContext.Current.CancellationToken);

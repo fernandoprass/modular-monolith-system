@@ -6,12 +6,15 @@ namespace Shared.Domain.Catalogs;
 
 internal sealed class LookupTypeCatalog
 {
-   public static LookupTypeCatalog Default { get; } = new([
-      new(SharedConst.Lookup.Country, null, false, LookupCodeFormat.Text, 3),
-      new(SharedConst.Lookup.CountrySubdivision, SharedConst.Lookup.Country, false, LookupCodeFormat.Text, 2)
-   ]);
-
    private readonly FrozenDictionary<string, LookupTypeDefinition> _byType;
+   private const bool _allowTenantEdit = true;
+   private const bool _dontAllowTenantEdit = false;
+
+
+   public static LookupTypeCatalog Default { get; } = new([
+   new(SharedConst.Lookup.Country, null, _dontAllowTenantEdit, LookupCodeFormat.Text, 3),
+      new(SharedConst.Lookup.CountrySubdivision, SharedConst.Lookup.Country, _allowTenantEdit, LookupCodeFormat.Text, 2)
+]);
    public IReadOnlyList<LookupTypeDefinition> All { get; }
 
    internal LookupTypeCatalog(IEnumerable<LookupTypeDefinition> definitions)

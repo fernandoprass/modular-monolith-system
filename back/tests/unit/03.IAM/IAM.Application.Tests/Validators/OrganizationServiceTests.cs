@@ -1,7 +1,6 @@
 ﻿using FluentAssertions;
 using IAM.Application.Validators;
 using IAM.Domain.DTOs.Requests;
-using IAM.Domain.Messages;
 using Shared.Domain;
 
 namespace IAM.Application.Tests.Validators;
@@ -40,7 +39,7 @@ public class OrganizationValidatorTests
 
       if (!expectedSuccess && codeExists)
       {
-           result.Messages.Should().Contain(m => m.Text == "fix it");
+           result.Messages.Should().Contain(m => m.Code == "OrganizationDuplicateCodeError");
       }
    }
 

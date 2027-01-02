@@ -1,6 +1,5 @@
 using DatabaseSeeder.Interfaces;
 using IAM.Domain.Entities;
-using IAM.Domain.Enums;
 using IAM.Domain.Interfaces;
 using IAM.Domain.Repositories;
 using Isopoh.Cryptography.Argon2;
@@ -39,11 +38,11 @@ public class SeederOrganizations(
       } 
 
       var organization = Organization.Create(
-         OrganizationType.Company,
          organizationCode,
          "SaaS Internal Administration",
          "Internal system management and support", 
-         LanguageOptions.English);
+         LanguageOptions.English,
+         seederData.CountryIdUS);
 
       seederData.SaaSOrganizationId= organization.Id;
 
@@ -85,11 +84,11 @@ public class SeederOrganizations(
       }
 
       var organization = Organization.Create(
-         OrganizationType.Company,
          organizationCode,
          "Computing Pioneers Society",
          "Foundation of modern Computer Science",
-         LanguageOptions.English);
+         LanguageOptions.English,
+         seederData.CountryIdUS);
 
       seederData.TestOrganizationId = organization.Id;
 
