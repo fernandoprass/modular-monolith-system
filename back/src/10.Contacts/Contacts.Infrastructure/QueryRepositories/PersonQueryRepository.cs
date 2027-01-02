@@ -1,5 +1,6 @@
 using Contacts.Domain.DTOs.Requests;
 using Contacts.Domain.DTOs.Responses;
+using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Mappers;
 using Contacts.Domain.QueryRepositories;
@@ -7,18 +8,15 @@ using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
 using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
-using System.Reflection.Metadata;
+using Shared.Infrastructure.QueryRepositories;
 
 namespace Contacts.Infrastructure.QueryRepositories;
 
-public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserContext userContext) : IPersonQueryRepository
+public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserContext userContext)
+   : OrganizationOwnedQueryRepository<Person>(dbContext, userContext), IPersonQueryRepository
 {
-   private readonly ContactsDbContext _dbContext = dbContext;
-   private readonly IUserContext _userContext = userContext;
-
    public async Task<PersonDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-      await _dbContext.People
-         .AsNoTracking()
+      await GetQuery()
          .Where(x => x.Id == id)
          .Select(x => x.ToPersonDto(x.Addresses.SingleOrDefault()))
          .FirstOrDefaultAsync(cancellationToken);
@@ -27,9 +25,7 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
       PersonSearchRequest request,
       CancellationToken cancellationToken = default)
    {
-      var query = _dbContext.People.AsNoTracking();
-
-      query = query.Where(x => x.OrganizationId == _userContext.OrganizationId);
+      var query = GetQueryForUserOrganization();
 
       if (request.Type.HasValue)
       {
@@ -73,16 +69,9 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
    }
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-      _dbContext.People
-         .AsNoTracking()
-         .AnyAsync(x => x.Id == id && 
-                   x.OrganizationId == _userContext.OrganizationId, cancellationToken);
+      GetQueryForUserOrganization().AnyAsync(x => x.Id == id, cancellationToken);
 
    public Task<bool> IsDocumentNumberUsedAsync(Guid id, DocumentType documentType, string documentNumber, CancellationToken cancellationToken = default) =>
-      _dbContext.People
-         .AsNoTracking()
-         .AnyAsync(x => x.Id != id && 
-                   x.DocumentType == documentType && 
-                   x.DocumentNumber == documentNumber && 
-                   x.OrganizationId == _userContext.OrganizationId, cancellationToken);
+      GetQueryForUserOrganization().AnyAsync(x => x.Id != id &&
+         x.DocumentType == documentType && x.DocumentNumber == documentNumber, cancellationToken);
 }

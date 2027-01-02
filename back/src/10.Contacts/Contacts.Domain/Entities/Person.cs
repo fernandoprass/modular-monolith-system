@@ -1,9 +1,10 @@
 using Contacts.Domain.Enums;
 using Shared.Domain.Entities;
+using Shared.Domain.Interfaces;
 
 namespace Contacts.Domain.Entities;
 
-public class Person : EntityAudited
+public class Person : EntityAudited, IOrganizationOwned
 {
    public required PersonType Type { get; set; }
    public required string Name { get; set; }

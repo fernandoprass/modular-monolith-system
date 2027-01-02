@@ -1,8 +1,9 @@
 using Shared.Domain.Entities;
+using Shared.Domain.Interfaces;
 
 namespace IAM.Domain.Entities;
 
-public class Role : EntityAudited
+public class Role : EntityAudited, IOrganizationScoped
 {
    public string Name { get; private set; }
    public string Description { get; private set; }

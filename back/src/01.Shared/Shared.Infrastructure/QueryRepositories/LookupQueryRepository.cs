@@ -13,15 +13,15 @@ using System.Linq.Expressions;
 namespace Shared.Infrastructure.QueryRepositories;
 
 internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext userContext, LookupTypeCatalog catalog)
-   : BaseQueryRepository<Lookup>(dbContext, userContext), ILookupQueryRepository
+   : OrganizationScopedQueryRepository<Lookup>(dbContext, userContext), ILookupQueryRepository
 {
    // Validating a selection always uses the caller's organization, even for system administrators.
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-      GetQueryForCurrentOrganization().AnyAsync(x => x.Id == id && x.IsActive, cancellationToken);
+      GetQueryForCurrentAndGlobalOrganization().AnyAsync(x => x.Id == id && x.IsActive, cancellationToken);
 
    public async Task<LookupDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      var lookup = await GetQueryWithOrganizationFilter()
+      var lookup = await GetQueryForAccessibleOrganizations()
          .Include(x => x.Translations)
          .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
@@ -33,7 +33,7 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
       if (ids.Count == 0)
          return [];
 
-      var baseQuery = GetQueryWithOrganizationFilter()
+      var baseQuery = GetQueryForAccessibleOrganizations()
          .Where(x => ids.Contains(x.Id) && (x.IsActive || includeInactive));
 
       return await ApplyOrdering(Localize(baseQuery, languageCode))
@@ -43,7 +43,7 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
 
    public async Task<LookupParentDto?> GetParentAsync(Guid id, string? languageCode, CancellationToken cancellationToken = default)
    {
-      var query = GetQueryWithOrganizationFilter().Where(x => x.Id == id);
+      var query = GetQueryForAccessibleOrganizations().Where(x => x.Id == id);
       return await Localize(query, languageCode)
          .Select(x => new LookupParentDto(x.Lookup.Id, x.Lookup.Code, x.Value, x.Lookup.Type))
          .SingleOrDefaultAsync(cancellationToken);
@@ -118,7 +118,7 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
 
    private IQueryable<Lookup> BuildScopedQuery(LookupSearchRequest request)
    {
-      var query = GetQueryWithOrganizationFilter();
+      var query = GetQueryForAccessibleOrganizations();
 
       if (request.OrganizationId.HasValue)
       {

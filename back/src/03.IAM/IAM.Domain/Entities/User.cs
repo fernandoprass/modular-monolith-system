@@ -1,8 +1,9 @@
 using Shared.Domain;
 using Shared.Domain.Entities;
+using Shared.Domain.Interfaces;
 
 namespace IAM.Domain.Entities;
-public class User : EntityAudited
+public class User : EntityAudited, IOrganizationOwned
 {
    public string Name { get; set; } = string.Empty;
    public string Email { get; set; } = string.Empty;

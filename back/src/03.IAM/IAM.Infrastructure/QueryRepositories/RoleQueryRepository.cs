@@ -5,19 +5,17 @@ using IAM.Domain.Mappers;
 using IAM.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
-using static IAM.Domain.IamPermission;
+using Shared.Infrastructure.QueryRepositories;
 
 namespace IAM.Infrastructure.QueryRepositories;
 
-public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContext) : IRoleQueryRepository
+public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContext)
+   : OrganizationScopedQueryRepository<Role>(dbContext, userContext), IRoleQueryRepository
 {
-   private readonly IamDbContext _dbContext = dbContext;
-   private readonly IUserContext _userContext = userContext;
-
    public Task<bool> HasPermissionAsync(Guid[] roleIds, string code, CancellationToken cancellationToken = default)
    {
-      var organizationId = _userContext.OrganizationId;
-      return _dbContext.RolePermissions.AnyAsync(link =>
+      var organizationId = UserContext.OrganizationId;
+      return Context.Set<RolePermission>().AnyAsync(link =>
          roleIds.Contains(link.RoleId) && link.Role.IsActive &&
          (link.Role.OrganizationId == null || link.Role.OrganizationId == organizationId) &&
          link.Permission.IsActive && link.Permission.Code == code, cancellationToken);
@@ -35,8 +33,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
 
    public async Task<Role?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      return await _dbContext.Roles
-         .AsNoTracking()
+      return await GetQuery()
          .Include(r => r.RolePermissions)
             .ThenInclude(rf => rf.Permission)
          .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
@@ -69,12 +66,9 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
 
    public async Task<IEnumerable<Guid>> GetDefaultRolesByOrganizationIdAsync(Guid organizationId, CancellationToken cancellationToken = default)
    {
-      organizationId = _userContext.IsSystemAdmin ? organizationId : _userContext.OrganizationId;
-
-      return await _dbContext.Roles
-         .AsNoTracking()
-         .Where(r => r.OrganizationId == organizationId && r.IsDefault && r.IsActive)
-         .Select(r =>  r.Id)
+      return await GetQueryForSpecificOrganization(organizationId)
+         .Where(r => r.IsDefault && r.IsActive)
+         .Select(r => r.Id)
          .ToListAsync(cancellationToken);
    }
 
@@ -82,9 +76,9 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string systemUserName = "System";
 
-      userId = GetUserWithSecurityContext(userId);
+      userId = GetUserIdWithSecurityContext(userId);
 
-      var query = _dbContext.UserRoles.AsNoTracking()
+      var query = Context.Set<UserRole>().AsNoTracking()
           .OrderBy(ur => ur.Role.Name)
           .Where(ur => ur.UserId == userId)
           .Select(ur => new UserRoleDto(
@@ -96,7 +90,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
               ur.StartsAt,
               ur.ExpiresAt,
               AssignedBy: ur.CreatedBy != Guid.Empty
-                   ? _dbContext.Users.Where(u => u.Id == ur.CreatedBy).Select(u => u.Name).FirstOrDefault() ?? systemUserName
+                   ? Context.Set<User>().Where(u => u.Id == ur.CreatedBy).Select(u => u.Name).FirstOrDefault() ?? systemUserName
                    : systemUserName,
               AssignedAt: ur.Role.CreatedAt
           ));
@@ -106,21 +100,18 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
 
    public async Task<IEnumerable<RoleDto>> GetAvailableRolesByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
    {
-      userId = GetUserWithSecurityContext(userId);
+      userId = GetUserIdWithSecurityContext(userId);
 
-      // 1. Get a flat subquery list of all RoleIds the user currently possesses
-      var assignedRoleIds = _dbContext.UserRoles
+      var assignedRoleIds = Context.Set<UserRole>()
           .Where(ur => ur.UserId == userId)
           .Select(ur => ur.RoleId);
 
+      var availableRoles = UserContext.IsSystemAdmin
+         ? GetQueryForCurrentAndGlobalOrganization()
+         : GetQuery().Where(r => r.OrganizationId == UserContext.OrganizationId);
 
-
-      // 2. Query the master Roles table, filtering out the ones they already have
-      var query = _dbContext.Roles.AsNoTracking()
-          .Where(r => r.IsActive && 
-                      (r.OrganizationId == _userContext.OrganizationId ||
-                       r.OrganizationId == (_userContext.IsSystemAdmin ? null : _userContext.OrganizationId)) &&
-                      !assignedRoleIds.Contains(r.Id)) // Core logic change
+      var query = availableRoles
+          .Where(r => r.IsActive && !assignedRoleIds.Contains(r.Id))
           .OrderBy(r => r.Name)
           .Select(r => new RoleDto(
               r.Id,          
@@ -138,9 +129,9 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       var now = DateTime.UtcNow;
 
-      userId = GetUserWithSecurityContext(userId);
+      userId = GetUserIdWithSecurityContext(userId);
 
-      return await _dbContext.UserRoles
+      return await Context.Set<UserRole>()
           .AsNoTracking()
           .Where(ur => ur.UserId == userId &&
                        ur.Role.IsActive &&
@@ -159,7 +150,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
       Guid roleId,
       CancellationToken cancellationToken = default)
    {
-      return await _dbContext.RolePermissions
+      return await Context.Set<RolePermission>()
          .AsNoTracking()
          .Where(rp => rp.RoleId == roleId && rp.Role.IsActive && rp.Permission.IsActive)
          .Select(rp => rp.Permission.ToPermissionDto())
@@ -170,9 +161,9 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       var now = DateTime.UtcNow;
 
-      userId = GetUserWithSecurityContext(userId);
+      userId = GetUserIdWithSecurityContext(userId);
 
-      return await _dbContext.UserRoles
+      return await Context.Set<UserRole>()
           .AsNoTracking()
           .Where(ur => ur.UserId == userId &&
                        ur.Role.IsActive &&
@@ -188,30 +179,18 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
       Guid? organizationId,
       CancellationToken cancellationToken = default)
    {
-      return await _dbContext.Roles.AsNoTracking()
+      return await GetQuery()
          .AnyAsync(r => r.Name == name && r.OrganizationId == organizationId, cancellationToken);
-   }
-
-   private Guid GetUserWithSecurityContext(Guid userId)
-   {
-      userId = _userContext.IsSystemAdmin || _userContext.IsOrganizationAdmin ? userId : _userContext.UserId;
-      return userId;
    }
 
    private IQueryable<Role> CreateQueryWithSecurityContextFilter()
    {
-      var query = _dbContext.Roles.AsNoTracking();
+      if (UserContext.IsSystemAdmin)
+         return GetQueryForCurrentAndGlobalOrganization();
 
-      // 1. System Admins bypass security filters entirely
-      if (_userContext.IsSystemAdmin)
-      {
-         return query.Where(r => r.OrganizationId == null || r.OrganizationId == _userContext.OrganizationId);
-      }
-
-      // 2. Regular users must be explicitly assigned to the role.
-      //    Organization admins also get roles belonging to their organization.
-      return query.Where(role =>
-          _dbContext.UserRoles.Any(ru => ru.RoleId == role.Id && ru.UserId == _userContext.UserId) ||
-          (_userContext.IsOrganizationAdmin && role.OrganizationId == _userContext.OrganizationId));
+      // Organization admins also see their organization's roles without an explicit assignment.
+      return GetQuery().Where(role =>
+          Context.Set<UserRole>().Any(ru => ru.RoleId == role.Id && ru.UserId == UserContext.UserId) ||
+          (UserContext.IsOrganizationAdmin && role.OrganizationId == UserContext.OrganizationId));
    }
 }

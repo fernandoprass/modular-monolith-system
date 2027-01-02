@@ -8,18 +8,16 @@ using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
 using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
+using Shared.Infrastructure.QueryRepositories;
 
 namespace IAM.Infrastructure.QueryRepositories;
 
-public class UserQueryRepository(IamDbContext dbContext, IUserContext userContext) : IUserQueryRepository
+public class UserQueryRepository(IamDbContext dbContext, IUserContext userContext)
+   : OrganizationOwnedQueryRepository<User>(dbContext, userContext), IUserQueryRepository
 {
-   private readonly IamDbContext _dbContext = dbContext;
-   private readonly IUserContext _userContext = userContext;
-
    public async Task<UserDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      return await _dbContext.Users
-          .AsNoTracking()
+      return await GetQuery()
           .Include(u => u.Organization)
           .Where(u => u.Id == id)
           .Select(u => u.ToUserDto())
@@ -30,11 +28,9 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string normalizedEmail = NormalizeEmail(email);
 
-      return await _dbContext.Users
-          .AsNoTracking()
+      return await GetQuery()
           .Include(u => u.Organization)
           .Where(u => u.Email == normalizedEmail)
-          .Select(u => u)
           .SingleOrDefaultAsync(cancellationToken);
    }
 
@@ -42,8 +38,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string normalizedEmail = NormalizeEmail(email);
 
-      return _dbContext.Users
-          .AsNoTracking()
+      return GetQuery()
           .Where(u => u.Email == normalizedEmail)
           .Select(u => u.Id)
           .SingleOrDefaultAsync(cancellationToken);
@@ -53,8 +48,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string normalizedEmail = NormalizeEmail(email);
 
-      return await _dbContext.Users
-          .AsNoTracking()
+      return await GetQuery()
           .Where(u => u.Email == normalizedEmail)
           .Select(u => new UserPasswordDto
           {
@@ -87,7 +81,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
 
    public async Task<PagedResultDto<UserLiteDto>> GetAsync(UserSearchRequest request, CancellationToken cancellationToken = default)
    {
-      var query = CreateQueryWithSecurityContextFilter(request.OrganizationId);
+      var query = GetQueryForSpecificOrganization(request.OrganizationId);
 
       if (!string.IsNullOrWhiteSpace(request.Name))
       {
@@ -129,7 +123,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
 
    public async Task<IEnumerable<UserLookupDto>> GetLookupAsync(UserLookupRequest request, CancellationToken cancellationToken = default)
    {
-      var query = CreateQueryWithSecurityContextFilter(_userContext.OrganizationId);
+      var query = GetQueryForUserOrganization();
 
       if (request.Id.HasValue)
       {
@@ -156,17 +150,6 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
              ))
           .Take(request.Take)
           .ToListAsync(cancellationToken);
-   }
-
-   private IQueryable<User> CreateQueryWithSecurityContextFilter(Guid organizationId)
-   {
-      var query = _dbContext.Users.AsNoTracking();
-
-      organizationId = _userContext.IsSystemAdmin ? organizationId : _userContext.OrganizationId;
-
-      query = query.Where(u => u.OrganizationId == organizationId);
-
-      return query;
    }
 
    private static string NormalizeEmail(string email)
