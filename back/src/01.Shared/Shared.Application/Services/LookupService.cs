@@ -66,7 +66,7 @@ internal class LookupService(
             return Result<LookupItemsResponse>.Failure(new LookupInvalidParentError());
       }
 
-      var items = await queryRepository.GetItemsAsync(normalized, type.SortedBy, cancellationToken);
+      var items = await queryRepository.GetItemsAsync(normalized, cancellationToken);
       return Result<LookupItemsResponse>.Success(new(type.ToLookupTypeDto(), normalized.LanguageCode, parent, items));
    }
 

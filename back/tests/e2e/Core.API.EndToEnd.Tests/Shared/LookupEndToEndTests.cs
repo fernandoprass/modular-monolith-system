@@ -23,6 +23,7 @@ public class LookupEndToEndTests(IamFixture fixture)
    // When an ordinary caller and a system administrator validate choices for the same organization
    // Then both may use active global and local choices only
    // And only the system administrator may read the other organization's record individually or in a batch
+   // And each batch returns visible choices in code order
    [Fact]
    public async Task Lookup_ShouldSeparateManagementAccessFromValidationScope()
    {
@@ -69,9 +70,9 @@ public class LookupEndToEndTests(IamFixture fixture)
             Assert.Equal(systemAdmin, (await service.GetByIdAsync(foreign, ct)).IsSuccess);
 
             var queries = requestScope.ServiceProvider.GetRequiredService<ILookupQueryRepository>();
-            var batch = await queries.GetByIdsAsync(LanguageOptions.English, false, [global, own, foreign, inactive], ct);
+            var batch = await queries.GetByIdsAsync(LanguageOptions.English, false, [inactive, foreign, own, global], ct);
             Guid[] expected = systemAdmin ? [global, own, foreign] : [global, own];
-            Assert.Equal(expected.Order(), batch.Select(item => item.Id).Order());
+            Assert.Equal(expected, batch.Select(item => item.Id));
          }
       }
       finally
@@ -109,6 +110,37 @@ public class LookupEndToEndTests(IamFixture fixture)
       Assert.Equal(label.Value, Assert.Single(result.Items).Value);
    }
 
+   // Scenario: Rank the displayed Portuguese names before limiting the selector
+   // Given prefix, substring and hidden code matches
+   // When the user searches for ro
+   // Then the prefix comes first and the other names are alphabetical
+   // And a match on the hidden code alone is excluded
+   [Fact]
+   public async Task SelectorRanksDisplayedNamesBeforeTake()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var admin = await fixture.LoginSystemAdministratorAsync(ct);
+      foreach (var (code, value) in new[] { ("ROX", "Brasil"), ("MAR", "Marrocos"), ("HRV", "Cro?cia"), ("ROU", "Rom?nia") })
+      {
+         var label = new LookupTranslationRequest(LanguageOptions.PortugueseBrazil, code, value, null, true);
+         using var response = await admin.SendAsync(HttpMethod.Post, Route,
+            new LookupCreateRequest("e2e-scope", null, null, true, [label]), ct);
+         await response.EnsureSuccessStatusCodeAsync(ct);
+      }
+
+      async Task<string[]> SearchAsync(int take)
+      {
+         using var response = await admin.SendAsync(HttpMethod.Get,
+            $"{Route}/items?type=e2e-scope&languageCode=pt-Br&search=ro&take={take}", cancellationToken: ct);
+         await response.EnsureSuccessStatusCodeAsync(ct);
+         var result = await response.ReadResultDataAsync<LookupItemsResponse>(ct);
+         return result.Items.Select(x => x.Value).ToArray();
+      }
+
+      Assert.Equal(new[] { "Rom?nia", "Cro?cia", "Marrocos" }, await SearchAsync(25));
+      Assert.Equal(new[] { "Rom?nia" }, await SearchAsync(1));
+   }
+
    // Scenario: Load the first page of a code-sorted selector
    // Given a Portuguese-only name and a later code
    // When the English selector requests one item without a search term
@@ -136,6 +168,12 @@ public class LookupEndToEndTests(IamFixture fixture)
       var result = await response.ReadResultDataAsync<LookupItemsResponse>(ct);
       Assert.Equal(new[] { first, selected }, result.Items.Select(x => x.Id));
       Assert.Equal("Verde", result.Items[0].Value);
+
+      using var search = await admin.SendAsync(HttpMethod.Get,
+         $"{Route}/items?type={Type}&languageCode=en-US&search=zz", cancellationToken: ct);
+      await search.EnsureSuccessStatusCodeAsync(ct);
+      var matches = await search.ReadResultDataAsync<LookupItemsResponse>(ct);
+      Assert.Equal(selected, Assert.Single(matches.Items).Id);
    }
 
    // Scenario: Manage an editable lookup through the Core host

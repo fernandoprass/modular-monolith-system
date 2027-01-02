@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Shared.Domain.DTOs.Requests;
+using Shared.Domain.Interfaces;
 
 namespace Shared.Domain.Entities;
 
-internal class Lookup : EntityAudited
+internal class Lookup : EntityAudited, IOrganizationScoped
 {
    private readonly List<LookupTranslation> _translations = [];
    private readonly List<Lookup> _children = [];

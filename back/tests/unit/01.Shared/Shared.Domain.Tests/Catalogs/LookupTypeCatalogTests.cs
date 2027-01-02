@@ -12,9 +12,9 @@ public class LookupTypeCatalogTests
    {
       var catalog = LookupTypeCatalog.Default;
       catalog.Find(" Country ").Should().BeEquivalentTo(
-         new LookupTypeDefinition("country", null, false, LookupCodeFormat.Text, 3));
+         new LookupTypeDefinition("country", null, false, LookupCodeFormat.Text, 3, SortedBy: LookupSortBy.Value));
       catalog.Find("country-subdivision").Should().BeEquivalentTo(
-         new LookupTypeDefinition("country-subdivision", "country", true, LookupCodeFormat.Text, 2));
+         new LookupTypeDefinition("country-subdivision", "country", true, LookupCodeFormat.Text, 2, SortedBy: LookupSortBy.Value));
       catalog.Find("unknown").Should().BeNull();
       catalog.All.Should().BeInAscendingOrder(x => x.Type, StringComparer.Ordinal);
    }

@@ -13,5 +13,5 @@ internal sealed record LookupTypeDefinition(
    bool PadCodeWithZeros = false,
    LookupCodeGenerationMode CodeGenerationMode = LookupCodeGenerationMode.Manual,
    JsonElement? MetadataSchema = null,
-   LookupSortBy SortedBy = LookupSortBy.Code,
+   LookupSortBy SortedBy = LookupSortBy.Value,
    bool ShowCode = false);

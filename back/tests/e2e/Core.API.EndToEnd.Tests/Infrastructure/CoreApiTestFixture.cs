@@ -78,7 +78,7 @@ public sealed class CoreApiTestFixture : WebApplicationFactory<CoreApi::Program>
          services.AddSingleton(new LookupTypeCatalog([
             .. LookupTypeCatalog.Default.All,
             new("e2e-scope", null, true, LookupCodeFormat.Text, 12),
-            new("e2e-colour", null, true, LookupCodeFormat.Text, 12)
+            new("e2e-colour", null, true, LookupCodeFormat.Text, 12, SortedBy: LookupSortBy.Code, ShowCode: true)
          ]));
          services.RemoveHostedService<AuditLogConsumer>();
          services.RemoveHostedService<SystemLogConsumer>();
