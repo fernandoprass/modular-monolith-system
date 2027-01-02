@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useTranslate } from '../../app/i18n/i18n';
 import type { SelectOption, SetState } from "../../types";
-import { CheckIcon, ChevronDown, X } from "lucide-react";
+import { CheckIcon, ChevronDown, Plus, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Button } from "../../components/ui/button";
 import {
@@ -43,6 +43,7 @@ export const InputSelect: React.FC<{
   className?: string;
   searchValue?: string;
   loading?: boolean;
+  addAction?: { label: string; onClick: () => void };
   onSearchChange?: (v: string) => void;
   style?: React.CSSProperties;
   children: (v: InputSelectProvided) => React.ReactNode;
@@ -56,6 +57,7 @@ export const InputSelect: React.FC<{
   className,
   searchValue,
   loading = false,
+  addAction,
   onSearchChange,
   children,
   ...restProps
@@ -118,6 +120,7 @@ export const InputSelect: React.FC<{
                 return (
                   <CommandItem
                     key={option.value}
+                    value={option.value}
                     onSelect={() => onOptionSelect(option.value)}
                     className="cursor-pointer"
                   >
@@ -132,7 +135,7 @@ export const InputSelect: React.FC<{
                     {option.icon && (
                       <option.icon className="w-4 h-4 mr-2 text-muted-foreground" />
                     )}
-                    <span>{option.label}</span>
+                    <span className="truncate" title={option.label}>{option.label}</span>
                   </CommandItem>
                 );
               })}
@@ -140,6 +143,17 @@ export const InputSelect: React.FC<{
             </>}
           </CommandList>
         </Command>
+        {addAction && !disabled && (
+          <div className="input-select-footer">
+            <Button type="button" variant="ghost" aria-haspopup="dialog" onClick={() => {
+              setIsPopoverOpen(false);
+              addAction.onClick();
+            }}>
+              <Plus data-icon="inline-start" />
+              {addAction.label}
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

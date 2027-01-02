@@ -47,6 +47,9 @@ export const iamMessages = {
     login: {
       signUp: 'New here? Sign up',
     },
+    organizations: {
+      previewLocation: 'Country and subdivision are for testing only. Your selections will not be saved.',
+    },
     userAccess: {
       noUserSelected: 'Select a user to manage access.',
     },

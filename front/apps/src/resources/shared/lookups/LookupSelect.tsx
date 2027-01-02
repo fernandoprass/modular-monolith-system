@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useTranslate } from '../../../app/i18n/i18n'
-import { useNotifyError } from '../../../auth/AuthProvider'
+import { useAuth, useNotifyError } from '../../../auth/AuthProvider'
 import { InputSelect, InputSelectTrigger } from '../../../components/ui/input-select'
 import type { LanguageCode } from '../../../shared/languages'
+import { LookupAddDialog } from './LookupAddDialog'
+import { canAddLookup } from './lookupUi'
 import { useLookupItems } from './useLookupItems'
 
 export type LookupSelectProps = Pick<ComponentProps<'button'>,
@@ -24,6 +26,8 @@ export function LookupSelect({ type, parentId, organizationId, value, onValueCha
   clearable = false, includeInactive = false, languageCode, placeholder, take, ...triggerProps }: LookupSelectProps) {
   const t = useTranslate()
   const notifyError = useNotifyError()
+  const { user } = useAuth()
+  const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const context = JSON.stringify([type.trim().toLowerCase(), parentId?.trim() || null, organizationId])
   const previousContext = useRef(context)
@@ -55,12 +59,20 @@ export function LookupSelect({ type, parentId, organizationId, value, onValueCha
     onValueChange(nextValue)
   }
 
+  const allowAdd = !disabled && canAddLookup(data?.type, user)
+
   return (
-    <InputSelect clearable={clearable} disabled={disabled || !type.trim()} loading={isLoading}
-      onSearchChange={setSearch} onValueChange={handleValueChange} options={options}
-      placeholder={placeholder ?? t('common.actions.lookupSelect')}
-      searchValue={contextChanged ? '' : search} value={effectiveValue}>
-      {selectProps => <InputSelectTrigger {...selectProps} {...triggerProps} />}
-    </InputSelect>
+    <>
+      <InputSelect className="lookup-select-content" clearable={clearable} disabled={disabled || !type.trim()}
+        loading={isLoading} onSearchChange={setSearch} onValueChange={handleValueChange} options={options}
+        addAction={allowAdd ? { label: t('features.shared.actions.addNew'), onClick: () => setAdding(true) } : undefined}
+        placeholder={placeholder ?? t('common.actions.lookupSelect')}
+        searchValue={contextChanged ? '' : search} value={effectiveValue}>
+        {selectProps => <InputSelectTrigger {...selectProps} {...triggerProps} />}
+      </InputSelect>
+      {allowAdd && adding && data && (
+        <LookupAddDialog codeMaxLength={data.type.codeMaxLength} onClose={() => setAdding(false)} />
+      )}
+    </>
   )
 }

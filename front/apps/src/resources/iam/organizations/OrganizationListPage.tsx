@@ -1,4 +1,3 @@
-import { toTranslatedOptions } from '../../../shared/translatedOptions'
 import type { SortingState } from '@tanstack/react-table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -19,7 +18,13 @@ import { DEFAULT_PAGINATION, type PagedResultDto } from '../../../shared/paginat
 import { hasPermissionCode } from '../../../shared/permissions'
 import { deleteOrganization, getOrganizations } from './organizationApi'
 import { createOrganizationTableColumns } from './OrganizationListPageColumns'
-import { ORGANIZATION_TYPE_OPTIONS, type OrganizationDto } from './organizationTypes'
+import { LANGUAGE_CODES, LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../../shared/languages'
+import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
+import { LookupSelect } from '../../shared/lookups/LookupSelect'
+import { getCountryNames } from '../../shared/lookups/lookupApi'
+import { LOOKUP_TYPE_ENUM } from '../../shared/lookups/lookupTypes'
+import { getLookupTypeEnum } from '../../shared/lookups/lookupUi'
+import type { OrganizationDto } from './organizationTypes'
 
 const ORGANIZATION_FILTER_VALUES = {
   all: 'all',
@@ -29,14 +34,14 @@ type OrganizationSearchForm = {
   code: string
   isActive: string
   name: string
-  type: string
+  countryLkpId: string
 }
 
 const EMPTY_ORGANIZATION_SEARCH: OrganizationSearchForm = {
   code: '',
   isActive: ORGANIZATION_FILTER_VALUES.all,
   name: '',
-  type: ORGANIZATION_FILTER_VALUES.all,
+  countryLkpId: '',
 }
 
 export function OrganizationListPage() {
@@ -44,7 +49,12 @@ export function OrganizationListPage() {
   const navigate = useNavigate()
   const notifyError = useNotifyError()
   const { showSuccess } = useToast()
-  const { permissions } = useAuth()
+  const { permissions, user } = useAuth()
+  const canReadLookups = user?.isSystemAdmin === true || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.read)
+  const language = normalizeLanguageCode(user?.language ?? LANGUAGE_CODES.english)
+  const languageCode = LANGUAGE_OPTIONS.find(option => option.value === language)?.value ?? LANGUAGE_CODES.english
+  const countryLabel = getLookupTypeEnum(LOOKUP_TYPE_ENUM.country, t)
+  const [countryNames, setCountryNames] = useState<ReadonlyMap<string, string>>(new Map())
   const [appliedFilters, setAppliedFilters] = useState<OrganizationSearchForm>(EMPTY_ORGANIZATION_SEARCH)
   const [pageNumber, setPageNumber] = useState<number>(DEFAULT_PAGINATION.pageNumber)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGINATION.pageSize)
@@ -62,10 +72,12 @@ export function OrganizationListPage() {
     canDelete,
     canUpdate,
     canView,
+    countryLabel,
+    countryNames,
     navigate,
     setDeleteTarget,
     t,
-  }), [canDelete, canUpdate, canView, navigate, t])
+  }), [canDelete, canUpdate, canView, countryLabel, countryNames, navigate, t])
   const loadOrganizations = useCallback(async (targetPage: number) => {
     setIsLoading(true)
 
@@ -76,7 +88,7 @@ export function OrganizationListPage() {
         name: appliedFilters.name,
         pageNumber: targetPage,
         pageSize,
-        type: appliedFilters.type === ORGANIZATION_FILTER_VALUES.all ? null : appliedFilters.type,
+        countryLkpId: appliedFilters.countryLkpId || null,
       }))
     } catch (error) {
       notifyError(error, t('common.messages.errors.generic'))
@@ -88,6 +100,15 @@ export function OrganizationListPage() {
   useEffect(() => {
     void loadOrganizations(pageNumber)
   }, [loadOrganizations, pageNumber])
+
+  useEffect(() => {
+    if (!canReadLookups) return
+    let cancelled = false
+    void getCountryNames(languageCode)
+      .then(names => { if (!cancelled) setCountryNames(names) })
+      .catch(error => { if (!cancelled) notifyError(error, t('common.messages.errors.generic')) })
+    return () => { cancelled = true }
+  }, [canReadLookups, languageCode, notifyError, t])
 
   function handleReset() {
     reset(EMPTY_ORGANIZATION_SEARCH)
@@ -128,20 +149,28 @@ export function OrganizationListPage() {
         <h1 className="page-title">{t('features.iam.labels.organizations')}</h1>
       </div>
       <FilterToolbar onReset={handleReset} onSubmit={handleSubmit(handleSearch)}>
-        <Controller
-          control={control}
-          name="type"
-          render={({ field }) => (
-            <Field>
-              <FieldLabel>{t('common.labels.type')}</FieldLabel>
-              <Select
-                onValueChange={field.onChange}
-                options={[{ label: t('common.actions.all'), value: ORGANIZATION_FILTER_VALUES.all }, ...toTranslatedOptions(ORGANIZATION_TYPE_OPTIONS, t)]}
-                value={field.value}
-              />
-            </Field>
-          )}
-        />
+        {canReadLookups && (
+          <Controller
+            control={control}
+            name="countryLkpId"
+            render={({ field }) => (
+              <Field>
+                <FieldLabel htmlFor="organization-filter-country">{countryLabel}</FieldLabel>
+                <LookupSelect
+                  id="organization-filter-country"
+                  type={LOOKUP_TYPE_ENUM.country}
+                  clearable
+                  languageCode={languageCode}
+                  placeholder={t('common.actions.all')}
+                  onBlur={field.onBlur}
+                  onValueChange={field.onChange}
+                  ref={field.ref}
+                  value={field.value}
+                />
+              </Field>
+            )}
+          />
+        )}
         <Field>
           <FieldLabel htmlFor="code">{t('common.labels.code')}</FieldLabel>
           <Input id="code" {...register('code')} />

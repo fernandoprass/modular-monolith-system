@@ -15,7 +15,10 @@ after(async () => {
   globalThis.fetch = originalFetch
 })
 const { tokenStorage } = await server.ssrLoadModule('/src/auth/tokenStorage.ts')
-const { deleteLookup, getLookups, getLookupItems, getLookup, updateLookup, createLookup, getLookupTypes } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupApi.ts')
+const { canAddLookup } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupUi.ts')
+const { getOrganizations } = await server.ssrLoadModule('/src/resources/iam/organizations/organizationApi.ts')
+const { createOrganizationTableColumns } = await server.ssrLoadModule('/src/resources/iam/organizations/OrganizationListPageColumns.tsx')
+const { getCountryNames, deleteLookup, getLookups, getLookupItems, getLookup, updateLookup, createLookup, getLookupTypes } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupApi.ts')
 const { toLookupForm, toLookupUpdateRequest, createLookupFormSchema, createLookupEditorSchema, toLookupCreateRequest } = await server.ssrLoadModule('/src/resources/shared/lookups/lookupForm.ts')
 const { createTranslate } = await server.ssrLoadModule('/src/app/i18n/i18n.ts')
 const { createLookupTableColumns } = await server.ssrLoadModule('/src/resources/shared/lookups/LookupListPageColumns.tsx')
@@ -60,6 +63,18 @@ const lookupItemsResponse = {
   items: [{ id: 'rs', code: 'RS', value: 'Rio Grande do Sul', isActive: true }],
 }
 
+test('Add new requires an editable lookup type and either administrator role', () => {
+  const editable = lookupItemsResponse.type
+  const protectedType = { ...editable, allowTenantEdit: false }
+  for (const user of [{ isSystemAdmin: true }, { isOrganizationAdmin: true }]) {
+    assert.equal(canAddLookup(editable, user), true)
+    assert.equal(canAddLookup(protectedType, user), false)
+    assert.equal(canAddLookup(undefined, user), false)
+  }
+  assert.equal(canAddLookup(editable, { isSystemAdmin: false, isOrganizationAdmin: false }), false)
+  assert.equal(canAddLookup(editable, null), false)
+})
+
 test('lookup items sends selection and parent filters and preserves settings and parent context', async () => {
   let requested
   globalThis.fetch = async url => {
@@ -75,7 +90,7 @@ test('lookup items sends selection and parent filters and preserves settings and
   })
   assert.deepEqual(result, lookupItemsResponse)
   await getLookupItems({ type: 'country', parentId: null, selectedId: '', search: ' ' })
-  assert.deepEqual(Object.fromEntries(requested.searchParams), { type: 'country', take: '25', includeInactive: 'false' })
+  assert.deepEqual(Object.fromEntries(requested.searchParams), { type: 'country', take: '30', includeInactive: 'false' })
 })
 
 test('lookup items rejects malformed payloads instead of displaying incorrect options', async () => {
@@ -258,4 +273,43 @@ test('lookup list accepts the current lite contract and sends the parent filter'
   const result = await getLookups({ code: '', value: '', type: 'all', languageCode: 'en-US',
     pageNumber: 1, pageSize: 25, isActive: 'all', organizationId: '', parentId: 'brazil' })
   assert.deepEqual(result.items, [item])
+})
+
+test('organization search sends the selected country and omits it after reset', async () => {
+  const requests = []
+  globalThis.fetch = async url => {
+    requests.push(new URL(url).searchParams)
+    return Response.json({ isSuccess: true, messages: [], data: {
+      items: [], pageNumber: 1, pageSize: 25, totalCount: 0, totalPages: 0,
+    } })
+  }
+  const filters = { code: '', name: '', isActive: null, pageNumber: 1, pageSize: 25 }
+  await getOrganizations({ ...filters, countryLkpId: 'country-id' })
+  await getOrganizations({ ...filters, countryLkpId: null })
+  assert.equal(requests[0].get('CountryLkpId'), 'country-id')
+  assert.equal(requests[1].has('CountryLkpId'), false)
+  assert.ok(requests.every(query => !query.has('Type')))
+})
+
+test('organization country column uses localized names from every lookup page', async () => {
+  const pages = []
+  globalThis.fetch = async url => {
+    const params = new URL(url).searchParams
+    assert.equal(params.get('Type'), 'country')
+    assert.equal(params.get('LanguageCode'), 'pt-BR')
+    const pageNumber = Number(params.get('PageNumber'))
+    pages.push(pageNumber)
+    const item = { type: 'country', languageCode: 'pt-BR', isActive: true, parentId: null, organizationId: null, revision: 1,
+      ...(pageNumber === 1 ? { id: 'br', code: 'BRA', value: 'Brasil' } : { id: 'us', code: 'USA', value: 'Estados Unidos' }) }
+    return Response.json({ isSuccess: true, messages: [], data: {
+      items: [item], pageNumber, pageSize: 1, totalCount: 2, totalPages: 2,
+    } })
+  }
+  const countryNames = await getCountryNames('pt-BR')
+  const columns = createOrganizationTableColumns({ countryNames, countryLabel: 'Country', t: createTranslate('en-US') })
+  assert.equal(columns.some(column => column.accessorKey === 'type'), false)
+  const column = columns.find(column => column.accessorKey === 'countryLkpId')
+  assert.equal(column.cell({ row: { original: { countryLkpId: 'us' } } }), 'Estados Unidos')
+  assert.equal(column.cell({ row: { original: { countryLkpId: 'br' } } }), 'Brasil')
+  assert.deepEqual(pages, [1, 2])
 })

@@ -109,6 +109,7 @@ function OrganizationProfileFormPanel({
 
     try {
       const message = await updateOwnOrganization({
+        [ORGANIZATION_REQUEST_FIELDS.countryLkpId]: organization.countryLkpId,
         [ORGANIZATION_REQUEST_FIELDS.name]: value.name,
         [ORGANIZATION_REQUEST_FIELDS.description]: value.description,
         [ORGANIZATION_REQUEST_FIELDS.isActive]: value.isActive,

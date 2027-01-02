@@ -3,9 +3,9 @@ import { API_PATHS } from '../../../data/apiPaths'
 import { deleteJson, getJson, getJsonWithQuery, postJson, putJson } from '../../../data/httpClient'
 import { getApiSuccessText, unwrapResult } from '../../../data/result'
 import type { LookupCreateRequest, LookupDto, LookupUpdateRequest, LookupTypeDto } from './lookupTypes'
-import { normalizeLanguageCode } from '../../../shared/languages'
+import { normalizeLanguageCode, type LanguageCode } from '../../../shared/languages'
 import type { PagedResultDto } from '../../../shared/pagination'
-import { LOOKUP_FILTER_VALUES, type LookupListQuery, type LookupLiteDto } from './lookupTypes'
+import { LOOKUP_TYPE_ENUM, LOOKUP_FILTER_VALUES, type LookupListQuery, type LookupLiteDto } from './lookupTypes'
 import { LOOKUP_ITEMS_DEFAULTS, LOOKUP_ITEMS_QUERY_PARAMS, type LookupItemsRequest, type LookupItemsResponse } from './lookupTypes'
 
 const lookupTypeSchema = z.object({
@@ -75,6 +75,22 @@ export async function updateLookup(id: string, request: LookupUpdateRequest): Pr
 export async function createLookup(request: LookupCreateRequest) {
   const response = await postJson(API_PATHS.shared.lookups.list, request)
   return { data: lookupDetailSchema.parse(unwrapResult<unknown>(response)), message: getApiSuccessText(response) }
+}
+
+const COUNTRY_PAGE_SIZE = 200
+
+export async function getCountryNames(languageCode: LanguageCode): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  let pageNumber = 1
+  while (true) {
+    const page = await getLookups({
+      type: LOOKUP_TYPE_ENUM.country, languageCode, pageNumber, pageSize: COUNTRY_PAGE_SIZE,
+      code: '', value: '', parentId: '', organizationId: '', isActive: 'all',
+    })
+    for (const country of page.items) names.set(country.id, country.value)
+    if (pageNumber >= page.totalPages) return names
+    pageNumber++
+  }
 }
 
 export async function getLookups(request: LookupListQuery): Promise<PagedResultDto<LookupLiteDto>> {

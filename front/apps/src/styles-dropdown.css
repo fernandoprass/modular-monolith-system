@@ -172,6 +172,50 @@
   min-width: 20rem;
 }
 
+.lookup-select-content {
+  --lookup-row-height: 2rem;
+  display: flex;
+  flex-direction: column;
+  max-height: var(--radix-popover-content-available-height);
+}
+
+.lookup-select-content [cmdk-root] {
+  height: auto;
+  min-height: 0;
+}
+
+.lookup-select-content [cmdk-input-wrapper],
+.input-select-footer {
+  flex-shrink: 0;
+}
+
+.lookup-select-content [cmdk-list] {
+  max-height: calc(15 * var(--lookup-row-height) + 0.5rem);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.lookup-select-content [cmdk-group] {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+
+.lookup-select-content [cmdk-item] {
+  box-sizing: border-box;
+  height: var(--lookup-row-height);
+}
+
+.input-select-footer {
+  border-top: 1px solid var(--border);
+  padding: 0.25rem;
+}
+
+.input-select-footer .btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+
 .input-select-trigger {
   height: 31px;
   min-height: 31px;

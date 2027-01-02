@@ -7,12 +7,13 @@ import { APP_ROUTES } from '../../../app/routes'
 import { Badge } from '../../../components/ui/badge'
 import { DATA_TABLE_ROW_ACTION_KINDS, DataTableRowActions } from '../../../components/ui/data-table-row-actions'
 import type { OrganizationDto } from './organizationTypes'
-import { getOrganizationTypeEnum } from './organizationUi'
 
 type OrganizationTableColumnsOptions = {
   canDelete: boolean
   canUpdate: boolean
   canView: boolean
+  countryLabel: string
+  countryNames: ReadonlyMap<string, string>
   navigate: NavigateFunction
   setDeleteTarget: (organization: OrganizationDto) => void
   t: Translate
@@ -22,17 +23,19 @@ export function createOrganizationTableColumns({
   canDelete,
   canUpdate,
   canView,
+  countryLabel,
+  countryNames,
   navigate,
   setDeleteTarget,
   t,
 }: OrganizationTableColumnsOptions): ColumnDef<OrganizationDto>[] {
   return [
     {
-      accessorKey: 'type',
-      cell: ({ row }) => getOrganizationTypeEnum(row.original.type, t),
-      header: t('common.labels.type'),
+      accessorKey: 'countryLkpId',
+      cell: ({ row }) => countryNames.get(row.original.countryLkpId) ?? row.original.countryLkpId,
+      header: countryLabel,
       sortingFn: (left, right) =>
-        getOrganizationTypeEnum(left.original.type, t).localeCompare(getOrganizationTypeEnum(right.original.type, t)),
+        (countryNames.get(left.original.countryLkpId) ?? '').localeCompare(countryNames.get(right.original.countryLkpId) ?? ''),
     },
     {
       accessorKey: 'code',

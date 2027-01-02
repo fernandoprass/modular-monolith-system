@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { createValidationErrorMap } from '../../../shared/validation'
 import { ArrowLeft, Edit } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 
@@ -14,7 +14,7 @@ import { useAuth, useNotifyError } from '../../../auth/AuthProvider'
 import { Button } from '../../../components/ui/button'
 import { Card, CardContent } from '../../../components/ui/card'
 import { Checkbox } from '../../../components/ui/checkbox'
-import { Field, FieldError, FieldGroup, FieldLabel } from '../../../components/ui/form'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '../../../components/ui/form'
 import { Input } from '../../../components/ui/input'
 import { Select } from '../../../components/ui/select'
 import { Textarea } from '../../../components/ui/textarea'
@@ -22,14 +22,18 @@ import { LANGUAGE_OPTIONS } from '../../../shared/languages'
 import { hasPermissionCode } from '../../../shared/permissions'
 import { SHARED_PERMISSIONS } from '../../../shared/sharedConstants'
 import { LookupSelect } from '../../shared/lookups/LookupSelect'
+import { getLookupItems } from '../../shared/lookups/lookupApi'
 import { LOOKUP_TYPE_ENUM } from '../../shared/lookups/lookupTypes'
 import { getLookupTypeEnum } from '../../shared/lookups/lookupUi'
 import { OrganizationCodeEditDialog } from './OrganizationCodeEditDialog'
 import { getOrganization, updateOrganization } from './organizationApi'
 import { ORGANIZATION_REQUEST_FIELDS, type OrganizationDto } from './organizationTypes'
 
+const TEST_COUNTRY_CODE = 'USA'
+
 type OrganizationEditForm = {
   countryLkpId: string
+  countrySubdivisionLkpId: string
   defaultLanguage: string
   description: string
   isActive: boolean
@@ -38,6 +42,7 @@ type OrganizationEditForm = {
 
 const organizationEditSchema = z.object({
   countryLkpId: z.string(),
+  countrySubdivisionLkpId: z.string(),
   defaultLanguage: z.string().trim().min(1),
   description: z.string().trim().min(1),
   isActive: z.boolean(),
@@ -47,6 +52,7 @@ const organizationEditSchema = z.object({
 function toForm(organization: OrganizationDto): OrganizationEditForm {
   return {
     countryLkpId: '',
+    countrySubdivisionLkpId: '',
     defaultLanguage: organization.defaultLanguage,
     description: organization.description ?? '',
     isActive: organization.isActive,
@@ -131,22 +137,46 @@ function OrganizationEditForm({
   const { permissions, user } = useAuth()
   const canReadLookups = user?.isSystemAdmin === true || hasPermissionCode(permissions, SHARED_PERMISSIONS.lookups.read)
   const countryLabel = getLookupTypeEnum(LOOKUP_TYPE_ENUM.country, t)
+  const subdivisionLabel = getLookupTypeEnum(LOOKUP_TYPE_ENUM.countrySubdivision, t)
+  const [loadingCountry, setLoadingCountry] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const {
     formState: { errors },
     control,
     handleSubmit,
     register,
+    resetField,
   } = useForm<OrganizationEditForm>({
     defaultValues: toForm(organization),
     resolver: zodResolver(organizationEditSchema, { error: createValidationErrorMap(t) }),
   })
+
+  const countryId = useWatch({ control, name: 'countryLkpId' })
+
+  useEffect(() => {
+    if (!canReadLookups) return
+    let cancelled = false
+    async function loadTestCountry() {
+      try {
+        const { items } = await getLookupItems({ type: LOOKUP_TYPE_ENUM.country, search: TEST_COUNTRY_CODE })
+        const country = items.find(item => item.code === TEST_COUNTRY_CODE)
+        if (!cancelled && country) resetField('countryLkpId', { defaultValue: country.id })
+      } catch (error) {
+        if (!cancelled) notifyError(error, t('common.messages.errors.generic'))
+      } finally {
+        if (!cancelled) setLoadingCountry(false)
+      }
+    }
+    void loadTestCountry()
+    return () => { cancelled = true }
+  }, [canReadLookups, notifyError, resetField, t])
 
   async function handleSave(value: OrganizationEditForm) {
     setIsSaving(true)
 
     try {
       const message = await updateOrganization(organization.id, {
+        [ORGANIZATION_REQUEST_FIELDS.countryLkpId]: organization.countryLkpId,
         [ORGANIZATION_REQUEST_FIELDS.name]: value.name,
         [ORGANIZATION_REQUEST_FIELDS.description]: value.description,
         [ORGANIZATION_REQUEST_FIELDS.isActive]: value.isActive,
@@ -185,13 +215,37 @@ function OrganizationEditForm({
                   id="OrganizationEditPage-countryLkpId"
                   type={LOOKUP_TYPE_ENUM.country}
                   clearable
-                  disabled={isSaving}
+                  disabled={isSaving || loadingCountry}
                   placeholder={t('common.actions.select', { label: countryLabel })}
                   onBlur={field.onBlur}
                   onValueChange={field.onChange}
                   ref={field.ref}
                   value={field.value}
                 />
+              </Field>
+            )}
+          />
+        )}
+        {canReadLookups && (
+          <Controller
+            control={control}
+            name="countrySubdivisionLkpId"
+            render={({ field }) => (
+              <Field>
+                <FieldLabel htmlFor="OrganizationEditPage-countrySubdivisionLkpId">{subdivisionLabel}</FieldLabel>
+                <LookupSelect
+                  id="OrganizationEditPage-countrySubdivisionLkpId"
+                  type={LOOKUP_TYPE_ENUM.countrySubdivision}
+                  parentId={countryId}
+                  clearable
+                  disabled={isSaving || !countryId}
+                  placeholder={t('common.actions.select', { label: subdivisionLabel })}
+                  onBlur={field.onBlur}
+                  onValueChange={field.onChange}
+                  ref={field.ref}
+                  value={field.value}
+                />
+                <FieldDescription>{t('features.iam.messages.organizations.previewLocation')}</FieldDescription>
               </Field>
             )}
           />

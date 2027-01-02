@@ -2,6 +2,7 @@ import { LOOKUP_TYPE_ENUM } from './enums'
 
 export const sharedMessages = {
   actions: {
+    addNew: 'Add new',
     addTranslation: 'Add language',
     applyTranslation: 'Apply',
     editTranslation: 'Edit translation',
@@ -20,6 +21,7 @@ export const sharedMessages = {
     translations: 'Translations',
   },
   messages: {
+    addPreview: 'Preview only. Adding a lookup will not save it or change your selection.',
     atLeastOne: 'Keep at least one translation.',
     cannotEdit: 'You cannot edit this lookup.',
     deleted: 'Lookup deleted.',

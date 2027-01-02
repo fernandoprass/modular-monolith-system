@@ -1,6 +1,6 @@
 import type { LanguageCode } from '../../../shared/languages'
 
-export const LOOKUP_ITEMS_DEFAULTS = { debounceMs: 350, take: 25 } as const
+export const LOOKUP_ITEMS_DEFAULTS = { debounceMs: 350, take: 30 } as const
 export const LOOKUP_ITEMS_QUERY_PARAMS = {
   type: 'type', parentId: 'parentId', search: 'search', languageCode: 'languageCode',
   selectedId: 'selectedId', includeInactive: 'includeInactive', take: 'take',

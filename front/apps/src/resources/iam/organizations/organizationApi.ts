@@ -26,7 +26,7 @@ export type OrganizationListQuery = {
   name: string
   pageNumber: number
   pageSize: number
-  type: string | null
+  countryLkpId: string | null
 }
 
 export type OrganizationLookupQuery = {
@@ -50,7 +50,7 @@ function buildOrganizationQuery(request: OrganizationListQuery): URLSearchParams
   appendOptional(query, ORGANIZATION_QUERY_PARAMS.code, request.code)
   appendOptional(query, ORGANIZATION_QUERY_PARAMS.isActive, request.isActive)
   appendOptional(query, ORGANIZATION_QUERY_PARAMS.name, request.name)
-  appendOptional(query, ORGANIZATION_QUERY_PARAMS.type, request.type)
+  appendOptional(query, ORGANIZATION_QUERY_PARAMS.countryLkpId, request.countryLkpId)
 
   return query
 }

@@ -14,11 +14,12 @@ export const ORGANIZATION_QUERY_PARAMS = {
   pageSize: 'PageSize',
   search: 'Search',
   take: 'Take',
-  type: 'Type',
+  countryLkpId: 'CountryLkpId',
 } as const
 
 export const ORGANIZATION_REQUEST_FIELDS = {
   code: 'Code',
+  countryLkpId: 'CountryLkpId',
   defaultLanguage: 'DefaultLanguage',
   description: 'Description',
   isActive: 'IsActive',
@@ -32,6 +33,7 @@ export const ORGANIZATION_REQUEST_FIELDS = {
 
 export type OrganizationDto = {
   id: string
+  countryLkpId: string
   type: number
   code: string
   name: string
@@ -72,6 +74,7 @@ export type OrganizationCreateRequest = {
 }
 
 export type OrganizationUpdateRequest = {
+  CountryLkpId: string
   Name: string
   Description: string
   IsActive: boolean
