@@ -9,8 +9,8 @@ public abstract class OrganizationOwnedQueryRepository<T>(DbContext dbContext, I
    where T : class, IOrganizationOwned
 {
    private protected override IQueryable<T> FilterByOrganization(Guid organizationId) =>
-      GetQuery().Where(x => x.OrganizationId == organizationId);
+      GetUnrestrictedQuery().Where(x => x.OrganizationId == organizationId);
 
    protected override IQueryable<T> GetQueryForAccessibleOrganizations() =>
-      UserContext.IsSystemAdmin ? GetQuery() : GetQueryForUserOrganization();
+      UserContext.IsSystemAdmin ? GetUnrestrictedQuery() : GetQueryForUserOrganization();
 }

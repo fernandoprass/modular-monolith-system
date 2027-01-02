@@ -15,7 +15,7 @@ public abstract class BaseQueryRepository<T>(DbContext dbContext, IUserContext u
       UserContext.IsSystemAdmin || UserContext.IsOrganizationAdmin ? userId : UserContext.UserId;
 
    /// <summary>Returns all records without organization filtering or change tracking.</summary>
-   protected IQueryable<T> GetQuery() => Context.Set<T>().AsNoTracking();
+   protected IQueryable<T> GetUnrestrictedQuery() => Context.Set<T>().AsNoTracking();
 
    private protected abstract IQueryable<T> FilterByOrganization(Guid organizationId);
 

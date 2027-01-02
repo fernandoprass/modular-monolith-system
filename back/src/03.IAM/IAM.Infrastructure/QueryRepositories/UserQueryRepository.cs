@@ -6,7 +6,6 @@ using IAM.Domain.Mappers;
 using IAM.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
-using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
 using Shared.Infrastructure.QueryRepositories;
 
@@ -17,7 +16,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
 {
    public async Task<UserDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      return await GetQuery()
+      return await GetUnrestrictedQuery()
           .Include(u => u.Organization)
           .Where(u => u.Id == id)
           .Select(u => u.ToUserDto())
@@ -28,7 +27,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string normalizedEmail = NormalizeEmail(email);
 
-      return await GetQuery()
+      return await GetUnrestrictedQuery()
           .Include(u => u.Organization)
           .Where(u => u.Email == normalizedEmail)
           .SingleOrDefaultAsync(cancellationToken);
@@ -38,7 +37,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string normalizedEmail = NormalizeEmail(email);
 
-      return GetQuery()
+      return GetUnrestrictedQuery()
           .Where(u => u.Email == normalizedEmail)
           .Select(u => u.Id)
           .SingleOrDefaultAsync(cancellationToken);
@@ -48,7 +47,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
    {
       string normalizedEmail = NormalizeEmail(email);
 
-      return await GetQuery()
+      return await GetUnrestrictedQuery()
           .Where(u => u.Email == normalizedEmail)
           .Select(u => new UserPasswordDto
           {
@@ -85,12 +84,14 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
 
       if (!string.IsNullOrWhiteSpace(request.Name))
       {
-         query = query.Where(u => EF.Functions.ILike(u.Name, $"%{request.Name}%"));
+         var pattern = SearchPattern.Contains(request.Name);
+         query = query.Where(u => EF.Functions.ILike(u.Name, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (!string.IsNullOrWhiteSpace(request.Email))
       {
-         query = query.Where(u => EF.Functions.ILike(u.Email, $"%{request.Email}%"));
+         var pattern = SearchPattern.Contains(request.Email);
+         query = query.Where(u => EF.Functions.ILike(u.Email, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (request.IsActive.HasValue)
@@ -98,14 +99,9 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
          query = query.Where(u => u.IsActive == request.IsActive.Value);
       }
 
-      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
-      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
-      var totalCount = await query.LongCountAsync(cancellationToken);
-
-      var items = await query
+      return await query
          .OrderBy(u => u.Name)
-         .Skip((pageNumber - 1) * pageSize)
-         .Take(pageSize)
+         .ThenBy(u => u.Id)
          .Select(u => new UserLiteDto
          {
             Id = u.Id,
@@ -114,11 +110,7 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
             Language = u.Language,
             IsActive = u.IsActive
          })
-         .ToListAsync(cancellationToken);
-
-      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
-
-      return new PagedResultDto<UserLiteDto>(items, pageNumber, pageSize, totalCount, totalPages);
+         .ToPagedResultAsync(request.PageNumber, request.PageSize, cancellationToken);
    }
 
    public async Task<IEnumerable<UserLookupDto>> GetLookupAsync(UserLookupRequest request, CancellationToken cancellationToken = default)
@@ -132,7 +124,8 @@ public class UserQueryRepository(IamDbContext dbContext, IUserContext userContex
 
       if (!string.IsNullOrWhiteSpace(request.Search))
       {
-         query = query.Where(u => EF.Functions.ILike(u.Name, $"%{request.Search}%"));
+         var pattern = SearchPattern.Contains(request.Search);
+         query = query.Where(u => EF.Functions.ILike(u.Name, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (!request.IncludeInactive)

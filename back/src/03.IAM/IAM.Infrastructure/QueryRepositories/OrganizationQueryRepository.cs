@@ -2,8 +2,8 @@ using IAM.Domain.DTOs.Requests;
 using IAM.Domain.DTOs.Responses;
 using IAM.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
-using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
+using Shared.Infrastructure.QueryRepositories;
 
 namespace IAM.Infrastructure.QueryRepositories;
 
@@ -31,12 +31,14 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
 
       if (!string.IsNullOrWhiteSpace(request.Code))
       {
-         query = query.Where(org => EF.Functions.ILike(org.Code, $"%{request.Code}%"));
+         var pattern = SearchPattern.Contains(request.Code);
+         query = query.Where(org => EF.Functions.ILike(org.Code, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (!string.IsNullOrWhiteSpace(request.Name))
       {
-         query = query.Where(org => EF.Functions.ILike(org.Name, $"%{request.Name}%"));
+         var pattern = SearchPattern.Contains(request.Name);
+         query = query.Where(org => EF.Functions.ILike(org.Name, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (request.IsActive.HasValue)
@@ -49,20 +51,11 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
          query = query.Where(org => org.CountryLkpId == request.CountryLkpId.Value);
       }
 
-      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
-      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
-      var totalCount = await query.LongCountAsync(cancellationToken);
-
-      var items = await query
+      return await query
          .OrderBy(org => org.Name)
-         .Skip((pageNumber - 1) * pageSize)
-         .Take(pageSize)
+         .ThenBy(org => org.Id)
          .Select(org => new OrganizationDto(org.Id, org.Code, org.Name, org.Description, org.DefaultLanguage, org.IsActive, org.CountryLkpId))
-         .ToListAsync(cancellationToken);
-
-      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
-
-      return new PagedResultDto<OrganizationDto>(items, pageNumber, pageSize, totalCount, totalPages);
+         .ToPagedResultAsync(request.PageNumber, request.PageSize, cancellationToken);
    }
 
    public async Task<IEnumerable<OrganizationLookupDto>> GetLookupAsync(OrganizationLookupRequest request, CancellationToken cancellationToken = default)
@@ -76,8 +69,9 @@ public class OrganizationQueryRepository(IamDbContext dbContext) : IOrganization
 
       if (!string.IsNullOrWhiteSpace(request.Search))
       {
-         query = query.Where(org => EF.Functions.ILike(org.Code, $"%{request.Search}%") ||
-                                    EF.Functions.ILike(org.Name, $"%{request.Search}%"));
+         var pattern = SearchPattern.Contains(request.Search);
+         query = query.Where(org => EF.Functions.ILike(org.Code, pattern, SearchPattern.EscapeCharacter) ||
+                                    EF.Functions.ILike(org.Name, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (!request.IncludeInactive)

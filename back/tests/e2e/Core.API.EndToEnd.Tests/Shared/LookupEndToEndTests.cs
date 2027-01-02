@@ -110,6 +110,35 @@ public class LookupEndToEndTests(IamFixture fixture)
       Assert.Equal(label.Value, Assert.Single(result.Items).Value);
    }
 
+   // Scenario: Search for literal PostgreSQL pattern characters
+   // Given a label containing percent, underscore and backslash
+   // And a similar label without these characters
+   // When the selector searches for each character
+   // Then only the literal match is returned
+   [Fact]
+   public async Task SelectorTreatsPatternCharactersAsLiteralText()
+   {
+      var ct = TestContext.Current.CancellationToken;
+      var admin = await fixture.LoginSystemAdministratorAsync(ct);
+      const string literal = @"A%_B\C";
+      foreach (var (code, value) in new[] { ("LITERAL", literal), ("PLAIN", "A12BC") })
+      {
+         var label = new LookupTranslationRequest(LanguageOptions.English, code, value, null, true);
+         using var create = await admin.SendAsync(HttpMethod.Post, Route,
+            new LookupCreateRequest("e2e-scope", null, null, true, [label]), ct);
+         await create.EnsureSuccessStatusCodeAsync(ct);
+      }
+
+      foreach (var term in new[] { "%", "_", @"\", @"a%_b\c" })
+      {
+         using var search = await admin.SendAsync(HttpMethod.Get,
+            $"{Route}/items?type=e2e-scope&languageCode=en-US&search={Uri.EscapeDataString(term)}", cancellationToken: ct);
+         await search.EnsureSuccessStatusCodeAsync(ct);
+         var result = await search.ReadResultDataAsync<LookupItemsResponse>(ct);
+         Assert.Equal(literal, Assert.Single(result.Items).Value);
+      }
+   }
+
    // Scenario: Rank the displayed Portuguese names before limiting the selector
    // Given prefix, substring and hidden code matches
    // When the user searches for ro

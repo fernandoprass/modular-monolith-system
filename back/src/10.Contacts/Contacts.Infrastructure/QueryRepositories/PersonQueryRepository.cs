@@ -6,7 +6,6 @@ using Contacts.Domain.Mappers;
 using Contacts.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
-using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
 using Shared.Infrastructure.QueryRepositories;
 
@@ -16,7 +15,7 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
    : OrganizationOwnedQueryRepository<Person>(dbContext, userContext), IPersonQueryRepository
 {
    public async Task<PersonDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-      await GetQuery()
+      await GetUnrestrictedQuery()
          .Where(x => x.Id == id)
          .Select(x => x.ToPersonDto(x.Addresses.SingleOrDefault()))
          .FirstOrDefaultAsync(cancellationToken);
@@ -34,12 +33,14 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
 
       if (!string.IsNullOrWhiteSpace(request.Name))
       {
-         query = query.Where(p => EF.Functions.ILike(p.Name, $"%{request.Name}%"));
+         var pattern = SearchPattern.Contains(request.Name);
+         query = query.Where(p => EF.Functions.ILike(p.Name, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (!string.IsNullOrWhiteSpace(request.Email))
       {
-         query = query.Where(p => EF.Functions.ILike(p.Email, $"{request.Email}%"));
+         var pattern = SearchPattern.StartsWith(request.Email);
+         query = query.Where(p => EF.Functions.ILike(p.Email, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (request.DocumentType.HasValue)
@@ -49,23 +50,15 @@ public sealed class PersonQueryRepository(ContactsDbContext dbContext, IUserCont
 
       if (!string.IsNullOrWhiteSpace(request.DocumentNumber))
       {
-         query = query.Where(u => EF.Functions.ILike(u.DocumentNumber, $"%{request.DocumentNumber}%"));
+         var pattern = SearchPattern.Contains(request.DocumentNumber);
+         query = query.Where(u => EF.Functions.ILike(u.DocumentNumber, pattern, SearchPattern.EscapeCharacter));
       }
 
-      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
-      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
-      var totalCount = await query.LongCountAsync(cancellationToken);
-
-      var items = await query
+      return await query
          .OrderBy(x => x.Name)
-         .Skip((pageNumber - 1) * pageSize)
-         .Take(pageSize)
+         .ThenBy(x => x.Id)
          .Select(x => x.ToPersonLiteDto())
-         .ToListAsync(cancellationToken);
-
-      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
-
-      return new PagedResultDto<PersonLiteDto>(items, pageNumber, pageSize, totalCount, totalPages);
+         .ToPagedResultAsync(request.PageNumber, request.PageSize, cancellationToken);
    }
 
    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>

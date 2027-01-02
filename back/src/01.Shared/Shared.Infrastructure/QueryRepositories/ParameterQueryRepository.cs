@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
-using Shared.Domain;
 using Shared.Domain.DTOs.Requests;
 using Shared.Domain.DTOs.Responses;
 using Shared.Domain.Enums;
@@ -30,29 +29,37 @@ internal class ParameterQueryRepository(SharedDbContext dbContext, IUserContext 
          query = query.Where(p => p.Module == request.Module);
 
       if (!string.IsNullOrWhiteSpace(request.Group))
-         query = query.Where(p => EF.Functions.ILike(p.Group, $"%{request.Group}%"));
+      {
+         var pattern = SearchPattern.Contains(request.Group);
+         query = query.Where(p => EF.Functions.ILike(p.Group, pattern, SearchPattern.EscapeCharacter));
+      }
 
       if (!string.IsNullOrWhiteSpace(request.Name))
-         query = query.Where(p => EF.Functions.ILike(p.Name, $"%{request.Name}%"));
+      {
+         var pattern = SearchPattern.Contains(request.Name);
+         query = query.Where(p => EF.Functions.ILike(p.Name, pattern, SearchPattern.EscapeCharacter));
+      }
 
       if (!string.IsNullOrWhiteSpace(request.Key))
-         query = query.Where(p => EF.Functions.ILike(p.Key, $"%{request.Key}%"));
+      {
+         var pattern = SearchPattern.Contains(request.Key);
+         query = query.Where(p => EF.Functions.ILike(p.Key, pattern, SearchPattern.EscapeCharacter));
+      }
 
       if (!string.IsNullOrWhiteSpace(request.Title))
-         query = query.Where(p => EF.Functions.ILike(p.Title, $"%{request.Title}%"));
+      {
+         var pattern = SearchPattern.Contains(request.Title);
+         query = query.Where(p => EF.Functions.ILike(p.Title, pattern, SearchPattern.EscapeCharacter));
+      }
 
       if (!_userContext.IsSystemAdmin && !_userContext.IsSupportUser)
          query = query.Where(p => p.IsVisible && p.OverrideType != ParameterOverrideType.None);
 
-      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
-      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
-
-      var totalCount = await query.LongCountAsync(cancellationToken);
-
-      var items = await query
+      return await query
          .OrderBy(p => p.Module)
          .ThenBy(p => p.Group)
          .ThenBy(p => p.Name)
+         .ThenBy(p => p.Id)
          .Select(p => new ParameterLiteDto
          {
             Id = p.Id,
@@ -67,11 +74,8 @@ internal class ParameterQueryRepository(SharedDbContext dbContext, IUserContext 
             ParameterOverrideId = null,
             OverrideType = p.OverrideType,
             IsOverridden = false
-         }).ToListAsync(cancellationToken);
-
-      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
-
-      return new PagedResultDto<ParameterLiteDto>(items, pageNumber, pageSize, totalCount, totalPages);
+         })
+         .ToPagedResultAsync(request.PageNumber, request.PageSize, cancellationToken);
    }
 
    public async Task<IEnumerable<ParameterLiteDto>> GetOwnerByAsync(ParameterOverrideType overrideType, CancellationToken cancellationToken = default)

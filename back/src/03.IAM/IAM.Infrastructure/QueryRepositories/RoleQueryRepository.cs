@@ -33,7 +33,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
 
    public async Task<Role?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
    {
-      return await GetQuery()
+      return await GetUnrestrictedQuery()
          .Include(r => r.RolePermissions)
             .ThenInclude(rf => rf.Permission)
          .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
@@ -45,7 +45,8 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
 
       if (!string.IsNullOrWhiteSpace(request.Name))
       {
-         query = query.Where(r => EF.Functions.ILike(r.Name, $"%{request.Name}%"));
+         var pattern = SearchPattern.Contains(request.Name);
+         query = query.Where(r => EF.Functions.ILike(r.Name, pattern, SearchPattern.EscapeCharacter));
       }
 
       if (request.UserId.HasValue)
@@ -108,7 +109,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
 
       var availableRoles = UserContext.IsSystemAdmin
          ? GetQueryForCurrentAndGlobalOrganization()
-         : GetQuery().Where(r => r.OrganizationId == UserContext.OrganizationId);
+         : GetUnrestrictedQuery().Where(r => r.OrganizationId == UserContext.OrganizationId);
 
       var query = availableRoles
           .Where(r => r.IsActive && !assignedRoleIds.Contains(r.Id))
@@ -179,7 +180,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
       Guid? organizationId,
       CancellationToken cancellationToken = default)
    {
-      return await GetQuery()
+      return await GetUnrestrictedQuery()
          .AnyAsync(r => r.Name == name && r.OrganizationId == organizationId, cancellationToken);
    }
 
@@ -189,7 +190,7 @@ public class RoleQueryRepository(IamDbContext dbContext, IUserContext userContex
          return GetQueryForCurrentAndGlobalOrganization();
 
       // Organization admins also see their organization's roles without an explicit assignment.
-      return GetQuery().Where(role =>
+      return GetUnrestrictedQuery().Where(role =>
           Context.Set<UserRole>().Any(ru => ru.RoleId == role.Id && ru.UserId == UserContext.UserId) ||
           (UserContext.IsOrganizationAdmin && role.OrganizationId == UserContext.OrganizationId));
    }

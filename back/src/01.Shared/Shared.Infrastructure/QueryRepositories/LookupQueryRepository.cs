@@ -64,9 +64,9 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
       if (!string.IsNullOrWhiteSpace(request.Search))
       {
          var showCode = catalog.Find(request.Type)?.ShowCode == true;
-         var prefix = EscapeLike(request.Search.Trim()) + "%";
-         matches = matches.Where(Matches("%" + prefix, showCode));
-         startsWith = Matches(prefix, showCode);
+         var search = request.Search.Trim();
+         matches = matches.Where(Matches(SearchPattern.Contains(search), showCode));
+         startsWith = Matches(SearchPattern.StartsWith(search), showCode);
       }
 
       var items = await ApplyOrdering(matches, request.Type, startsWith)
@@ -94,26 +94,23 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
       }
       if (!string.IsNullOrWhiteSpace(request.Code))
       {
-         var pattern = "%" + EscapeLike(request.Code.Trim()) + "%";
-         query = query.Where(x => EF.Functions.ILike(x.Code, pattern, "\\"));
+         var pattern = SearchPattern.Contains(request.Code.Trim());
+         query = query.Where(x => EF.Functions.ILike(x.Code, pattern, SearchPattern.EscapeCharacter));
       }
       var localized = Localize(query, request.LanguageCode);
       var filterByValue = !string.IsNullOrWhiteSpace(request.Value);
       if (filterByValue)
       {
-         var pattern = "%" + EscapeLike(request.Value!.Trim()) + "%";
-         localized = localized.Where(x => EF.Functions.ILike(x.Value, pattern, "\\"));
+         var pattern = SearchPattern.Contains(request.Value!.Trim());
+         localized = localized.Where(x => EF.Functions.ILike(x.Value, pattern, SearchPattern.EscapeCharacter));
       }
-      var pageSize = Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
       var count = filterByValue
          ? await localized.LongCountAsync(cancellationToken)
          : await query.LongCountAsync(cancellationToken);
-      var items = await ApplyOrdering(localized, request.Type)
-         .Skip(checked((request.PageNumber - 1) * pageSize)).Take(pageSize)
+      return await ApplyOrdering(localized, request.Type)
          .Select(x => new LookupLiteDto(x.Lookup.Id, x.Lookup.Type, x.Lookup.Code, x.Value, x.LanguageCode,
                                         x.Lookup.IsActive, x.Lookup.ParentId, x.Lookup.OrganizationId, x.Lookup.Revision))
-         .ToListAsync(cancellationToken);
-      return new(items, request.PageNumber, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
+         .ToPagedResultAsync(request.PageNumber, request.PageSize, count, cancellationToken);
    }
 
    private IQueryable<Lookup> BuildScopedQuery(LookupSearchRequest request)
@@ -158,8 +155,8 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
    }
 
    private static Expression<Func<LocalizedLookup, bool>> Matches(string pattern, bool showCode) =>
-      x => EF.Functions.ILike(x.Value, pattern, "\\") ||
-         (showCode && EF.Functions.ILike(x.Lookup.Code, pattern, "\\"));
+      x => EF.Functions.ILike(x.Value, pattern, SearchPattern.EscapeCharacter) ||
+         (showCode && EF.Functions.ILike(x.Lookup.Code, pattern, SearchPattern.EscapeCharacter));
 
    private IOrderedQueryable<LocalizedLookup> ApplyOrdering(IQueryable<LocalizedLookup> query,
       string? type = null, Expression<Func<LocalizedLookup, bool>>? startsWith = null)
@@ -189,7 +186,4 @@ internal class LookupQueryRepository(SharedDbContext dbContext, IUserContext use
       public string Value { get; init; } = string.Empty;
       public string? LanguageCode { get; init; }
    }
-
-   private static string EscapeLike(string value) =>
-      value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }

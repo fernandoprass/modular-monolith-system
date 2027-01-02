@@ -4,8 +4,8 @@ using IAM.Domain.Mappers;
 using IAM.Domain.QueryRepositories;
 using Microsoft.EntityFrameworkCore;
 using Shared.Application.Contracts;
-using Shared.Domain;
 using Shared.Domain.DTOs.Responses;
+using Shared.Infrastructure.QueryRepositories;
 
 namespace IAM.Infrastructure.QueryRepositories;
 
@@ -43,30 +43,27 @@ public class PermissionQueryRepository(IamDbContext dbContext, IUserContext user
          query = query.Where(p => p.Resource == request.Resource);
 
       if (!string.IsNullOrWhiteSpace(request.Action))
-         query = query.Where(p => EF.Functions.ILike(p.Action, $"%{request.Action}%"));
+      {
+         var pattern = SearchPattern.Contains(request.Action);
+         query = query.Where(p => EF.Functions.ILike(p.Action, pattern, SearchPattern.EscapeCharacter));
+      }
 
       if (!string.IsNullOrWhiteSpace(request.Title))
-         query = query.Where(p => EF.Functions.ILike(p.Title, $"%{request.Title}%"));
+      {
+         var pattern = SearchPattern.Contains(request.Title);
+         query = query.Where(p => EF.Functions.ILike(p.Title, pattern, SearchPattern.EscapeCharacter));
+      }
 
       if (!request.IncludeInactive)
          query = query.Where(p => p.IsActive);
 
-      var pageNumber = request.PageNumber < 1 ? SharedConst.Pagination.DefaultPageNumber : request.PageNumber;
-      var pageSize = request.PageSize < 1 ? SharedConst.Pagination.DefaultPageSize : Math.Min(request.PageSize, SharedConst.Pagination.MaxPageSize);
-      var totalCount = await query.LongCountAsync(cancellationToken);
-
-      var items = await query
+      return await query
          .OrderBy(p => p.Module)
          .ThenBy(p => p.Resource)
          .ThenBy(p => p.Action)
-         .Skip((pageNumber - 1) * pageSize)
-         .Take(pageSize)
+         .ThenBy(p => p.Id)
          .Select(p => p.ToPermissionDto())
-         .ToListAsync(cancellationToken);
-
-      var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
-
-      return new PagedResultDto<PermissionDto>(items, pageNumber, pageSize, totalCount, totalPages);
+         .ToPagedResultAsync(request.PageNumber, request.PageSize, cancellationToken);
    }
 
    public async Task<IEnumerable<PermissionDto>> GetByRoleIdAsync(Guid roleId, RolePermissionRequest request, CancellationToken cancellationToken = default)
